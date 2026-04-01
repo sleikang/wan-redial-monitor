@@ -33,6 +33,14 @@ function cloneEvent(event: WanEvent): WanEvent {
   return { ...event };
 }
 
+function toGlobalConfigPayload(config: AppConfigPayload["global"]): AppConfigPayload["global"] {
+  return {
+    event_buffer_size: config.event_buffer_size,
+    command_timeout_seconds: config.command_timeout_seconds,
+    default_cooldown_seconds: config.default_cooldown_seconds,
+  };
+}
+
 function toWanConfigPayload(wan: WanConfigPayload): WanConfigPayload {
   const {
     id,
@@ -110,7 +118,7 @@ function toRecoveryPayload(recovery: RecoveryConfig): RecoveryConfig {
 
 function toAppConfigPayload(config: AppConfigPayload): AppConfigPayload {
   return {
-    global: { ...config.global },
+    global: toGlobalConfigPayload(config.global),
     wans: config.wans.map(toWanConfigPayload),
   };
 }
@@ -120,10 +128,6 @@ function toWanConfigPatchPayload(
   patch: Partial<WanConfigPayload>,
 ): Partial<WanConfigPayload> {
   const payload: Partial<WanConfigPayload> = {};
-
-  if (Object.prototype.hasOwnProperty.call(patch, "id") && patch.id !== currentWan.id) {
-    payload.id = patch.id;
-  }
 
   if (Object.prototype.hasOwnProperty.call(patch, "enabled") && patch.enabled !== currentWan.enabled) {
     payload.enabled = patch.enabled;

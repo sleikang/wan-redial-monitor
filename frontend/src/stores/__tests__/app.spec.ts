@@ -114,7 +114,10 @@ test("clears a stale save error when a retry succeeds", async () => {
 test("saveWholeConfig strips runtime and nested WAN fields before saving", async () => {
   const store = useAppStore();
   const config = {
-    global: { ...store.global },
+    global: {
+      ...store.global,
+      extra_global_field: "ignored",
+    },
     wans: [
       {
         id: "wan-main",
@@ -255,6 +258,38 @@ test("saveWanPatch skips the API call when sanitization removes everything", asy
   expect(api.patchWan).not.toHaveBeenCalled();
   expect(store.savingWanId).toBeNull();
   expect(store.error).toBeNull();
+});
+
+test("saveWanPatch skips the API call for unchanged config fields", async () => {
+  const store = useAppStore();
+  store.wans = [createWan()];
+
+  await store.saveWanPatch("wan-main", {
+    display_name: "Main WAN",
+    failure_threshold: 3,
+  });
+
+  expect(api.patchWan).not.toHaveBeenCalled();
+});
+
+test("saveWanPatch ignores id changes and still rolls back other fields on failure", async () => {
+  const store = useAppStore();
+  store.wans = [createWan()];
+
+  api.patchWan.mockRejectedValueOnce(new Error("save failed"));
+
+  await expect(
+    store.saveWanPatch("wan-main", {
+      id: "wan-renamed",
+      display_name: "Primary WAN",
+    }),
+  ).rejects.toThrow("save failed");
+
+  expect(api.patchWan).toHaveBeenCalledWith("wan-main", {
+    display_name: "Primary WAN",
+  });
+  expect(store.wans[0].id).toBe("wan-main");
+  expect(store.wans[0].display_name).toBe("Main WAN");
 });
 
 test("rolls back nested check arrays after a failed optimistic save", async () => {
