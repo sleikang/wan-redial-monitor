@@ -1,8 +1,10 @@
-import { createPinia, setActivePinia } from "pinia";
 import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { t } from "./i18n";
 import App from "./App.vue";
+import { router } from "./router";
 import { useLocaleStore } from "./stores/locale";
 
 const api = vi.hoisted(() => ({
@@ -32,21 +34,23 @@ beforeEach(() => {
   api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
 });
 
-test("renders the shell in Chinese when the locale is zh-CN", () => {
+test("renders the shell in Chinese when the locale is zh-CN", async () => {
   const pinia = createPinia();
   setActivePinia(pinia);
 
   const localeStore = useLocaleStore();
   localeStore.setLocaleMode("zh-CN");
 
+  router.push("/monitor");
+  await router.isReady();
+
   const wrapper = mount(App, {
     global: {
-      plugins: [pinia],
+      plugins: [pinia, router],
     },
   });
 
-  expect(wrapper.text()).toContain("WAN 监控");
-  expect(wrapper.text()).toContain("OpenWrt 控制台");
-  expect(wrapper.text()).toContain("事件流");
-  expect(wrapper.text()).toContain("等待 WAN 检测、恢复动作和配置更新事件。");
+  expect(wrapper.text()).toContain(t("zh-CN", "nav.monitor"));
+  expect(wrapper.text()).toContain(t("zh-CN", "app.title"));
+  expect(wrapper.text()).toContain(t("zh-CN", "app.subtitle"));
 });

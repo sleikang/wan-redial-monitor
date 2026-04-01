@@ -35,7 +35,7 @@ export function t(
     return template;
   }
 
-  return template.replace(/\{(\w+)\}/g, (_match, token: string) => {
+  return template.replace(/\{(\w+)\}/g, (_match: string, token: string) => {
     const value = params[token];
     return value === undefined ? `{${token}}` : String(value);
   });
