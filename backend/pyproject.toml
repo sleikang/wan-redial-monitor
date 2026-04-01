@@ -1,0 +1,17 @@
+[project]
+name = "wan-redial-monitor"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "sanic>=24.6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.5",
+  "sanic-testing>=24.6.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
