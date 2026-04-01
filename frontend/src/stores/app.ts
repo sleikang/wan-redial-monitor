@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 
 import { fetchConfig, fetchEvents, fetchStatus, patchWan, saveConfig } from "../lib/api";
+import { WAN_EVENT_KEY } from "../types";
 import type {
   AppConfigPayload,
   HttpCheckConfig,
@@ -29,7 +30,84 @@ function cloneWan(wan: WanConfigPayload | WanConfig): WanConfig {
 }
 
 function cloneEvent(event: WanEvent): WanEvent {
-  return { ...event };
+  const clone = { ...event } as WanEvent & { [WAN_EVENT_KEY]?: string };
+  const eventKey = (event as WanEvent & { [WAN_EVENT_KEY]?: string })[WAN_EVENT_KEY];
+
+  if (eventKey !== undefined) {
+    clone[WAN_EVENT_KEY] = eventKey;
+  }
+
+  return clone;
+}
+
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableStringify(item)).join(",")}]`;
+  }
+
+  const entries = Object.entries(value as Record<string, unknown>)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`);
+
+  return `{${entries.join(",")}}`;
+}
+
+function fingerprintEvent(event: WanEvent): string {
+  return stableStringify(event);
+}
+
+let nextEventKeyId = 0;
+
+function createEventKey(usedKeys: Set<string>): string {
+  let key = `log-event-${nextEventKeyId++}`;
+  while (usedKeys.has(key)) {
+    key = `log-event-${nextEventKeyId++}`;
+  }
+  usedKeys.add(key);
+  return key;
+}
+
+function assignEventKeys(previousEvents: WanEvent[], nextEvents: WanEvent[]): WanEvent[] {
+  const previousKeysByFingerprint = new Map<string, string[]>();
+  const usedKeys = new Set<string>();
+
+  for (const event of previousEvents) {
+    const fingerprint = fingerprintEvent(event);
+    const key = (event as WanEvent & { [WAN_EVENT_KEY]?: string })[WAN_EVENT_KEY];
+
+    if (!key) {
+      continue;
+    }
+
+    const keys = previousKeysByFingerprint.get(fingerprint);
+    if (keys) {
+      keys.push(key);
+    } else {
+      previousKeysByFingerprint.set(fingerprint, [key]);
+    }
+    usedKeys.add(key);
+  }
+
+  const nextEventsWithKeys = nextEvents.map(cloneEvent) as Array<WanEvent & { [WAN_EVENT_KEY]?: string }>;
+
+  for (let index = nextEventsWithKeys.length - 1; index >= 0; index--) {
+    const event = nextEventsWithKeys[index];
+    const fingerprint = fingerprintEvent(event);
+    const keys = previousKeysByFingerprint.get(fingerprint);
+
+    if (keys && keys.length > 0) {
+      event[WAN_EVENT_KEY] = keys.pop();
+      continue;
+    }
+
+    event[WAN_EVENT_KEY] = createEventKey(usedKeys);
+  }
+
+  return nextEventsWithKeys;
 }
 
 function toGlobalConfigPayload(config: AppConfigPayload["global"]): AppConfigPayload["global"] {
@@ -248,10 +326,17 @@ export const useAppStore = defineStore("app", {
       this.wans = mergeWanRuntimeState(this.wans, config.wans);
     },
     setEvents(events: WanEvent[]) {
-      this.events = events.map(cloneEvent);
+      this.events = assignEventKeys(this.events, events);
     },
     appendEvent(event: WanEvent) {
-      this.events = [cloneEvent(event), ...this.events].slice(0, this.global.event_buffer_size);
+      const nextEvent = cloneEvent(event) as WanEvent & { [WAN_EVENT_KEY]?: string };
+      const usedKeys = new Set(
+        this.events
+          .map((item) => (item as WanEvent & { [WAN_EVENT_KEY]?: string })[WAN_EVENT_KEY])
+          .filter((key): key is string => Boolean(key)),
+      );
+      nextEvent[WAN_EVENT_KEY] = createEventKey(usedKeys);
+      this.events = [nextEvent, ...this.events].slice(0, this.global.event_buffer_size);
     },
     openWanEditor(wanId: string) {
       this.selectedWanId = wanId;

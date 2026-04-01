@@ -1,0 +1,107 @@
+import { defineStore } from "pinia";
+
+import { useAppStore } from "./app";
+import { WAN_EVENT_KEY } from "../types";
+import type { WanEvent } from "../types";
+
+export type LogOutcomeFilter = "all" | "ok" | "error";
+export type LogTypeFilter = "all" | string;
+
+type AnnotatedLogEvent = {
+  event: WanEvent;
+  key: string;
+};
+
+export function getEventKey(event: WanEvent): string {
+  return (event as WanEvent & { [WAN_EVENT_KEY]?: string })[WAN_EVENT_KEY] ?? "";
+}
+
+function annotateEvent(event: WanEvent): AnnotatedLogEvent {
+  return {
+    event,
+    key: getEventKey(event),
+  };
+}
+
+function matchesOutcome(event: WanEvent, outcomeFilter: LogOutcomeFilter): boolean {
+  if (outcomeFilter === "all") {
+    return true;
+  }
+
+  if (outcomeFilter === "ok") {
+    return event.ok === true;
+  }
+
+  return event.ok === false;
+}
+
+export const useLogsStore = defineStore("logs", {
+  state: () => ({
+    search: "",
+    outcomeFilter: "all" as LogOutcomeFilter,
+    typeFilter: "all" as LogTypeFilter,
+    selectedEventKey: null as string | null,
+  }),
+  getters: {
+    events(): WanEvent[] {
+      return useAppStore().events;
+    },
+    annotatedEvents(): AnnotatedLogEvent[] {
+      return this.events.map((event) => annotateEvent(event));
+    },
+    eventTypes(): string[] {
+      return Array.from(new Set(this.events.map((event) => event.type))).sort((left, right) =>
+        left.localeCompare(right),
+      );
+    },
+    filteredEvents(): WanEvent[] {
+      const search = this.search.trim().toLowerCase();
+
+      return this.events.filter((event) => {
+        if (this.typeFilter !== "all" && event.type !== this.typeFilter) {
+          return false;
+        }
+
+        if (!matchesOutcome(event, this.outcomeFilter)) {
+          return false;
+        }
+
+        if (!search) {
+          return true;
+        }
+
+        return JSON.stringify(event).toLowerCase().includes(search);
+      });
+    },
+    selectedEvent(): WanEvent | null {
+      if (!this.selectedEventKey) {
+        return null;
+      }
+
+      return (
+        this.annotatedEvents.find((item) => item.key === this.selectedEventKey)?.event ??
+        null
+      );
+    },
+  },
+  actions: {
+    setSearch(search: string) {
+      this.search = search;
+    },
+    setOutcomeFilter(outcomeFilter: LogOutcomeFilter) {
+      this.outcomeFilter = outcomeFilter;
+    },
+    setTypeFilter(typeFilter: LogTypeFilter) {
+      this.typeFilter = typeFilter;
+    },
+    selectEvent(event: WanEvent) {
+      this.selectedEventKey = getEventKey(event);
+    },
+    clearFilters() {
+      this.search = "";
+      this.outcomeFilter = "all";
+      this.typeFilter = "all";
+      this.selectedEventKey = null;
+    },
+  },
+});

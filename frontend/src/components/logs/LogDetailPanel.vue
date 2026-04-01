@@ -1,0 +1,119 @@
+<template>
+  <section class="log-detail-panel" aria-label="Event details">
+    <div class="log-detail-panel__header">
+      <h2>{{ t(resolvedLocale, "logs.detail.title") }}</h2>
+      <p v-if="selectedEvent" class="log-detail-panel__summary">
+        {{ selectedEvent.type }}
+      </p>
+    </div>
+
+    <p v-if="!selectedEvent" class="log-detail-panel__empty">
+      {{ t(resolvedLocale, "logs.detail.empty") }}
+    </p>
+
+    <div v-else class="log-detail-panel__body">
+      <dl class="log-detail-panel__meta">
+        <div>
+          <dt>{{ t(resolvedLocale, "logs.detail.meta.wan") }}</dt>
+          <dd>{{ selectedEvent.wan_id ?? "—" }}</dd>
+        </div>
+        <div>
+          <dt>{{ t(resolvedLocale, "logs.detail.meta.timestamp") }}</dt>
+          <dd>{{ selectedEvent.timestamp ?? "—" }}</dd>
+        </div>
+        <div>
+          <dt>{{ t(resolvedLocale, "logs.detail.meta.outcome") }}</dt>
+          <dd>
+            <span v-if="selectedEvent.ok === true">{{ t(resolvedLocale, "logs.detail.outcome.ok") }}</span>
+            <span v-else-if="selectedEvent.ok === false">{{ t(resolvedLocale, "logs.detail.outcome.error") }}</span>
+            <span v-else>{{ t(resolvedLocale, "logs.detail.outcome.neutral") }}</span>
+          </dd>
+        </div>
+      </dl>
+
+      <section class="log-detail-panel__payload">
+        <h3>{{ t(resolvedLocale, "logs.detail.raw") }}</h3>
+        <pre>{{ payload }}</pre>
+      </section>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed } from "vue";
+import { storeToRefs } from "pinia";
+
+import { t } from "../../i18n";
+import { useLocaleStore } from "../../stores/locale";
+import { useLogsStore } from "../../stores/logs";
+
+const localeStore = useLocaleStore();
+const { resolvedLocale } = storeToRefs(localeStore);
+
+const logsStore = useLogsStore();
+const { selectedEvent } = storeToRefs(logsStore);
+
+const payload = computed(() => JSON.stringify(selectedEvent.value, null, 2));
+</script>
+
+<style scoped>
+.log-detail-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 24px;
+  border: 1px solid var(--surface-border);
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+
+.log-detail-panel__header {
+  display: grid;
+  gap: 6px;
+}
+
+.log-detail-panel h2,
+.log-detail-panel h3 {
+  margin: 0;
+}
+
+.log-detail-panel__summary,
+.log-detail-panel__empty,
+.log-detail-panel__meta dt,
+.log-detail-panel__meta dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.log-detail-panel__meta {
+  display: grid;
+  gap: 12px;
+}
+
+.log-detail-panel__meta > div {
+  display: grid;
+  gap: 4px;
+}
+
+.log-detail-panel__meta dd {
+  color: var(--text);
+}
+
+.log-detail-panel__payload {
+  display: grid;
+  gap: 10px;
+}
+
+.log-detail-panel pre {
+  margin: 0;
+  padding: 16px;
+  border-radius: 18px;
+  overflow: auto;
+  background: rgba(6, 12, 24, 0.18);
+  color: var(--text);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+</style>

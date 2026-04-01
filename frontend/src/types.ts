@@ -4,6 +4,8 @@ export type RecoveryType =
   | "custom_command"
   | "reboot_device";
 
+export const WAN_EVENT_KEY = Symbol("wan-event-key");
+
 export type CheckType = "ping" | "http" | "ip_regex";
 
 export interface GlobalConfig {
