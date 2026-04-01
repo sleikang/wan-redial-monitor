@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable, Sequence
+from typing import Any
+
+
+def _decode_output(output: bytes) -> str:
+    return output.decode(errors="replace").strip()
+
+
+def build_redial_commands(interface_name: str, delay_seconds: int) -> list[list[str]]:
+    return [
+        ["ifdown", interface_name],
+        ["sleep", str(delay_seconds)],
+        ["ifup", interface_name],
+    ]
+
+
+async def run_command_sequence(
+    commands: Sequence[Sequence[str]],
+    *,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    create_subprocess_exec: Callable[..., Awaitable[Any]] = asyncio.create_subprocess_exec,
+) -> tuple[bool, list[dict[str, Any]]]:
+    results: list[dict[str, Any]] = []
+
+    for command in commands:
+        if not command:
+            continue
+
+        if command[0] == "sleep":
+            await sleep(float(command[1]))
+            results.append({"command": list(command), "returncode": 0, "stdout": "", "stderr": ""})
+            continue
+
+        try:
+            process = await create_subprocess_exec(
+                *command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, stderr = await process.communicate()
+        except OSError as exc:
+            record = {
+                "command": list(command),
+                "returncode": None,
+                "stdout": "",
+                "stderr": f"{exc.__class__.__name__}: {exc}",
+            }
+            results.append(record)
+            return False, results
+        record = {
+            "command": list(command),
+            "returncode": process.returncode,
+            "stdout": _decode_output(stdout),
+            "stderr": _decode_output(stderr),
+        }
+        results.append(record)
+
+        if process.returncode != 0:
+            return False, results
+
+    return True, results
