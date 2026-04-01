@@ -8,7 +8,7 @@
         <p class="wan-card__eyebrow">{{ t(resolvedLocale, "wan.card.eyebrow") }}</p>
         <h2>{{ wan.display_name }}</h2>
       </div>
-      <button class="wan-card__button" type="button" @click="emit('edit')">
+      <button v-if="editable" class="wan-card__button" type="button" @click="emit('edit')">
         {{ t(resolvedLocale, "wan.card.edit") }}
       </button>
     </header>
@@ -51,6 +51,7 @@ const props = defineProps<{
   wan: WanConfig;
   selected?: boolean;
   compact?: boolean;
+  editable?: boolean;
 }>();
 
 const emit = defineEmits<{

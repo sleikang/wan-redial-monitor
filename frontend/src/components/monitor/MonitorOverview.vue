@@ -6,19 +6,11 @@
         :key="wan.id"
         :wan="wan"
         compact
-        @edit="openEditor(wan.id)"
+        :editable="false"
       />
     </div>
 
     <EventStream :items="events" compact />
-
-    <WanEditorDrawer
-      :open="Boolean(selectedWan)"
-      :saving="Boolean(selectedWan && savingWanId === selectedWan.id)"
-      :wan="selectedWan"
-      @close="closeEditor"
-      @save="handleSave"
-    />
   </section>
 </template>
 
@@ -28,13 +20,11 @@ import { onBeforeUnmount, onMounted } from "vue";
 
 import { connectEventStream } from "../../lib/stream";
 import { useAppStore } from "../../stores/app";
-import type { WanConfig } from "../../types";
 import EventStream from "../EventStream.vue";
 import WanCard from "../WanCard.vue";
-import WanEditorDrawer from "../WanEditorDrawer.vue";
 
 const appStore = useAppStore();
-const { events, savingWanId, selectedWan, wans } = storeToRefs(appStore);
+const { events, wans } = storeToRefs(appStore);
 
 let disconnectStream = () => {};
 
@@ -57,23 +47,6 @@ onBeforeUnmount(() => {
   disconnectStream();
   appStore.setStreamStatus("idle");
 });
-
-function openEditor(wanId: string) {
-  appStore.openWanEditor(wanId);
-}
-
-function closeEditor() {
-  appStore.closeWanEditor();
-}
-
-async function handleSave(nextWan: WanConfig) {
-  if (!selectedWan.value) {
-    return;
-  }
-
-  await appStore.saveWanPatch(selectedWan.value.id, nextWan);
-  appStore.closeWanEditor();
-}
 </script>
 
 <style scoped>

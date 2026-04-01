@@ -56,15 +56,12 @@ test("renders the shell in Chinese when the locale is zh-CN", async () => {
   expect(wrapper.text()).toContain(t("zh-CN", "app.subtitle"));
 });
 
-test("renders the monitor overview with WAN cards, event stream, and editor drawer", async () => {
+test("renders the monitor overview without monitor-page editing UI", async () => {
   const pinia = createPinia();
   setActivePinia(pinia);
 
   const localeStore = useLocaleStore();
   localeStore.setLocaleMode("zh-CN");
-
-  const appStore = useAppStore();
-  appStore.openWanEditor("wan-main");
 
   api.fetchConfig.mockResolvedValue({
     global: {
@@ -141,6 +138,81 @@ test("renders the monitor overview with WAN cards, event stream, and editor draw
   expect(wrapper.text()).toContain("Main WAN");
   expect(wrapper.text()).toContain(t("zh-CN", "wan.card.interface"));
   expect(wrapper.text()).toContain(t("zh-CN", "events.title"));
+  expect(wrapper.text()).not.toContain(t("zh-CN", "wan.card.edit"));
+  expect(wrapper.text()).not.toContain(t("zh-CN", "drawer.eyebrow"));
+  expect(wrapper.text()).not.toContain(t("zh-CN", "drawer.close"));
+});
+
+test("preserves settings editing context when navigating through the monitor route", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  api.fetchConfig.mockResolvedValue({
+    global: {
+      event_buffer_size: 200,
+      command_timeout_seconds: 20,
+      default_cooldown_seconds: 60,
+    },
+    wans: [
+      {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: {
+          type: "redial",
+          delay_seconds: 3,
+        },
+      },
+    ],
+  });
+  api.fetchEvents.mockResolvedValue({ items: [] });
+  api.fetchStatus.mockResolvedValue({
+    running_wan_ids: ["wan-main"],
+    wans: [],
+  });
+
+  router.push("/settings");
+  await router.isReady();
+
+  const wrapper = mount(App, {
+    global: {
+      plugins: [pinia, router],
+      stubs: {
+        teleport: true,
+      },
+    },
+  });
+
+  await flushPromises();
+
+  const appStore = useAppStore();
+  appStore.openWanEditor("wan-main");
+  await flushPromises();
+
+  expect(wrapper.text()).toContain(t("zh-CN", "drawer.eyebrow"));
+  expect(appStore.selectedWanId).toBe("wan-main");
+  expect(appStore.selectedSettingsTab).toBe("wan");
+
+  router.push("/monitor");
+  await flushPromises();
+
+  expect(wrapper.text()).not.toContain(t("zh-CN", "wan.card.edit"));
+  expect(wrapper.text()).not.toContain(t("zh-CN", "drawer.eyebrow"));
+  expect(wrapper.text()).not.toContain(t("zh-CN", "drawer.close"));
+
+  router.push("/settings");
+  await flushPromises();
+
+  expect(appStore.selectedWanId).toBe("wan-main");
+  expect(appStore.selectedSettingsTab).toBe("wan");
   expect(wrapper.text()).toContain(t("zh-CN", "drawer.eyebrow"));
   expect(wrapper.text()).toContain(t("zh-CN", "drawer.close"));
 });
