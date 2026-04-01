@@ -1,10 +1,20 @@
 import type { AppConfigPayload, WanConfigPayload, WanEvent, WanStatus } from "../types";
+import { useLocaleStore } from "../stores/locale";
 
 const API_BASE = "/api";
+
+function getResolvedLocale(): string {
+  try {
+    return useLocaleStore().resolvedLocale;
+  } catch {
+    return "en-US";
+  }
+}
 
 async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
+  headers.set("X-Locale", getResolvedLocale());
 
   if (init.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");

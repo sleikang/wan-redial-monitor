@@ -12,6 +12,7 @@ from wan_monitor.config.models import AppConfig, RecoveryType, WanConfig
 from wan_monitor.device.openwrt import parse_interface_dump
 from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
 
+from .responses import error_response
 from .schemas import (
     deep_merge_mapping,
     find_wan,
@@ -34,8 +35,8 @@ def build_api_blueprint() -> Blueprint:
     async def put_config(request: Request):
         try:
             config = _coerce_app_config(request.json)
-        except ValueError as exc:
-            return json({"error": str(exc)}, status=400)
+        except ValueError:
+            return error_response(request, status=400, code="request.invalid_body")
         await _save_config(request, config)
         return json(serialize_config(config))
 
@@ -86,19 +87,19 @@ def build_api_blueprint() -> Blueprint:
         config = _get_config(request)
         wan = find_wan(config, wan_id)
         if wan is None:
-            return json({"error": f"wan {wan_id} not found"}, status=404)
+            return error_response(request, status=404, code="wan.not_found")
 
         try:
             patch = _coerce_mapping(request.json)
-        except ValueError as exc:
-            return json({"error": str(exc)}, status=400)
+        except ValueError:
+            return error_response(request, status=400, code="request.invalid_body")
         if "id" in patch and patch["id"] != wan_id:
-            return json({"error": "wan id cannot be changed"}, status=400)
+            return error_response(request, status=400, code="wan.id_immutable")
         merged_wan = deep_merge_mapping(wan.to_dict(), patch)
         try:
             updated_wan = _coerce_wan_config(merged_wan)
-        except ValueError as exc:
-            return json({"error": str(exc)}, status=400)
+        except ValueError:
+            return error_response(request, status=400, code="wan.invalid_config")
 
         updated_wans = [updated_wan if item.id == wan_id else item for item in config.wans]
         updated_config = AppConfig.from_dict(
@@ -112,12 +113,12 @@ def build_api_blueprint() -> Blueprint:
         config = _get_config(request)
         wan = find_wan(config, wan_id)
         if wan is None:
-            return json({"error": f"wan {wan_id} not found"}, status=404)
+            return error_response(request, status=404, code="wan.not_found")
 
         try:
             commands = _build_recovery_commands(wan)
-        except ValueError as exc:
-            return json({"error": str(exc)}, status=400)
+        except ValueError:
+            return error_response(request, status=400, code="wan.recovery_invalid")
         event_bus = request.app.ctx.event_bus
         await event_bus.publish(
             {

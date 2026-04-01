@@ -182,9 +182,14 @@ def test_get_system_interfaces_returns_items():
 
 def test_manual_recovery_returns_404_for_unknown_wan():
     app = create_app()
-    request, response = SanicTestClient(app).post("/api/wans/unknown/actions/run-recovery")
+    request, response = SanicTestClient(app).post(
+        "/api/wans/unknown/actions/run-recovery",
+        headers={"X-Locale": "zh-CN"},
+    )
 
     assert response.status_code == 404
+    assert response.json["code"] == "wan.not_found"
+    assert response.json["message"] == "未找到 WAN 配置。"
 
 
 def test_patch_wan_config_rejects_id_change(tmp_path: Path):
@@ -197,7 +202,8 @@ def test_patch_wan_config_rejects_id_change(tmp_path: Path):
     )
 
     assert response.status_code == 400
-    assert "id" in response.json["error"]
+    assert response.json["code"] == "wan.id_immutable"
+    assert response.json["message"] == "wan.id_immutable"
 
 
 def test_put_config_saves_to_disk(tmp_path):
