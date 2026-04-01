@@ -47,14 +47,24 @@ def build_api_blueprint() -> Blueprint:
     @blueprint.get("/stream")
     async def stream_events(request: Request):
         event_bus = request.app.ctx.event_bus
+        subscriber = event_bus.subscribe()
+        idle_timeout = getattr(request.app.ctx, "stream_idle_timeout_seconds", None)
 
         async def streaming(response):
-            while True:
-                try:
-                    event = await asyncio.wait_for(event_bus.queue.get(), timeout=0.25)
-                except asyncio.TimeoutError:
-                    break
-                await response.write(f"data: {json_module.dumps(event)}\n\n")
+            try:
+                for event in event_bus.snapshot():
+                    await response.write(f"data: {json_module.dumps(event)}\n\n")
+                while True:
+                    if idle_timeout is None:
+                        event = await subscriber.get()
+                    else:
+                        try:
+                            event = await asyncio.wait_for(subscriber.get(), timeout=idle_timeout)
+                        except asyncio.TimeoutError:
+                            break
+                    await response.write(f"data: {json_module.dumps(event)}\n\n")
+            finally:
+                event_bus.unsubscribe(subscriber)
 
         return ResponseStream(streaming, content_type="text/event-stream")
 

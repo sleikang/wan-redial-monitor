@@ -122,8 +122,36 @@ def test_create_app_serves_frontend_asset_from_static_dir(tmp_path: Path):
     assert response.text == "body { color: red; }"
 
 
+def test_create_app_serves_root_level_static_file_from_static_dir(tmp_path: Path):
+    static_dir = tmp_path / "dist"
+    static_dir.mkdir()
+    (static_dir / "index.html").write_text("<html><body>WAN UI</body></html>", encoding="utf-8")
+    (static_dir / "favicon.ico").write_text("ico", encoding="utf-8")
+
+    app = create_app(static_dir=static_dir)
+
+    request, response = SanicTestClient(app).get("/favicon.ico")
+
+    assert response.status_code == 200
+    assert response.text == "ico"
+
+
+def test_create_app_falls_back_to_index_for_frontend_routes(tmp_path: Path):
+    static_dir = tmp_path / "dist"
+    static_dir.mkdir()
+    (static_dir / "index.html").write_text("<html><body>WAN UI</body></html>", encoding="utf-8")
+
+    app = create_app(static_dir=static_dir)
+
+    request, response = SanicTestClient(app).get("/dashboard/wan-main")
+
+    assert response.status_code == 200
+    assert "WAN UI" in response.text
+
+
 def test_events_stream_endpoint_streams_live_events():
     app = create_app()
+    app.ctx.stream_idle_timeout_seconds = 0.01
     asyncio.run(app.ctx.event_bus.publish({"type": "boot"}))
 
     request, response = SanicTestClient(app).get("/api/stream")

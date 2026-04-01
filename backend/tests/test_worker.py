@@ -167,6 +167,20 @@ async def test_event_bus_bounds_history_and_queue():
     await asyncio.wait_for(bus.queue.join(), timeout=0.1)
 
 
+@pytest.mark.asyncio
+async def test_event_bus_broadcasts_to_all_subscribers():
+    bus = EventBus(buffer_size=2)
+    first = bus.subscribe()
+    second = bus.subscribe()
+
+    await bus.publish({"id": 1})
+
+    assert await first.get() == {"id": 1}
+    assert await second.get() == {"id": 1}
+    bus.unsubscribe(first)
+    bus.unsubscribe(second)
+
+
 def test_create_app_attaches_event_bus_and_supervisor():
     app: Sanic = create_app()
 

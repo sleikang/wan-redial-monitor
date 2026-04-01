@@ -26,6 +26,7 @@ def create_app(config_path: str | Path | None = None, static_dir: str | Path | N
     app.ctx.monitor_supervisor = MonitorSupervisor()
     app.ctx.interface_dump_provider = lambda: None
     app.ctx.recovery_runner = run_command_sequence
+    app.ctx.stream_idle_timeout_seconds = None
     app.blueprint(build_api_blueprint())
 
     @app.before_server_start
@@ -42,8 +43,11 @@ def create_app(config_path: str | Path | None = None, static_dir: str | Path | N
         async def frontend_index(_request):
             return await file(static_root / "index.html")
 
-        @app.get("/assets/<asset_path:path>")
+        @app.get("/<asset_path:path>")
         async def frontend_asset(_request, asset_path: str):
-            return await file(static_root / "assets" / asset_path)
+            asset = static_root / asset_path
+            if asset.is_file():
+                return await file(asset)
+            return await file(static_root / "index.html")
 
     return app
