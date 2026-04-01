@@ -1,0 +1,9 @@
+services:
+  wan-redial-monitor:
+    build:
+      context: .
+    network_mode: host
+    privileged: true
+    restart: unless-stopped
+    volumes:
+      - ./backend/config:/app/backend/config

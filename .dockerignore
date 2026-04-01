@@ -1,0 +1,17 @@
+.git
+.worktrees
+backend/.pytest_cache
+backend/__pycache__
+backend/**/*.pyc
+backend/.venv
+backend/dist
+frontend/node_modules
+frontend/.vite
+frontend/dist
+frontend/.vue-global-types
+.pytest_cache
+__pycache__
+*.pyc
+*.log
+docs
+README.md
