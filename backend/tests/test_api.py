@@ -1,4 +1,5 @@
 from pathlib import Path
+import asyncio
 
 from sanic import Sanic
 from sanic_testing.testing import SanicTestClient
@@ -81,6 +82,55 @@ def test_get_events_returns_items():
 
     assert response.status_code == 200
     assert response.json == {"items": []}
+
+
+def test_events_endpoint_returns_buffer():
+    app = create_app()
+    app.ctx.event_bus.events = [{"type": "boot"}]
+
+    request, response = SanicTestClient(app).get("/api/events")
+
+    assert response.status_code == 200
+    assert response.json["items"] == [{"type": "boot"}]
+
+
+def test_create_app_serves_frontend_index_from_static_dir(tmp_path: Path):
+    static_dir = tmp_path / "dist"
+    static_dir.mkdir()
+    (static_dir / "index.html").write_text("<html><body>WAN UI</body></html>", encoding="utf-8")
+
+    app = create_app(static_dir=static_dir)
+
+    request, response = SanicTestClient(app).get("/")
+
+    assert response.status_code == 200
+    assert "WAN UI" in response.text
+
+
+def test_create_app_serves_frontend_asset_from_static_dir(tmp_path: Path):
+    static_dir = tmp_path / "dist"
+    assets_dir = static_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    (static_dir / "index.html").write_text("<html><body>WAN UI</body></html>", encoding="utf-8")
+    (assets_dir / "app.css").write_text("body { color: red; }", encoding="utf-8")
+
+    app = create_app(static_dir=static_dir)
+
+    request, response = SanicTestClient(app).get("/assets/app.css")
+
+    assert response.status_code == 200
+    assert response.text == "body { color: red; }"
+
+
+def test_events_stream_endpoint_streams_live_events():
+    app = create_app()
+    asyncio.run(app.ctx.event_bus.publish({"type": "boot"}))
+
+    request, response = SanicTestClient(app).get("/api/stream")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert "data: {\"type\": \"boot\"}" in response.text
 
 
 def test_get_status_returns_wans(tmp_path: Path):

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import json as json_module
 from collections.abc import Mapping
 from typing import Any
 
 from sanic import Blueprint, Request, json
+from sanic.response import ResponseStream
 
 from wan_monitor.config.models import AppConfig, RecoveryType, WanConfig
 from wan_monitor.device.openwrt import parse_interface_dump
@@ -41,6 +43,20 @@ def build_api_blueprint() -> Blueprint:
     async def get_events(request: Request):
         event_bus = request.app.ctx.event_bus
         return json(serialize_events(event_bus.snapshot()))
+
+    @blueprint.get("/stream")
+    async def stream_events(request: Request):
+        event_bus = request.app.ctx.event_bus
+
+        async def streaming(response):
+            while True:
+                try:
+                    event = await asyncio.wait_for(event_bus.queue.get(), timeout=0.25)
+                except asyncio.TimeoutError:
+                    break
+                await response.write(f"data: {json_module.dumps(event)}\n\n")
+
+        return ResponseStream(streaming, content_type="text/event-stream")
 
     @blueprint.get("/status")
     async def get_status(request: Request):
