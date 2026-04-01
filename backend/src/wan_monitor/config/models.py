@@ -1,0 +1,317 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Any, TypeAlias
+
+
+class ConfigValidationError(ValueError):
+    pass
+
+
+class IpRegexMode(StrEnum):
+    ALLOW = "allow"
+    DENY = "deny"
+
+
+class RecoveryType(StrEnum):
+    REDIAL = "redial"
+    RESTART_INTERFACE = "restart_interface"
+    CUSTOM_COMMAND = "custom_command"
+    REBOOT_DEVICE = "reboot_device"
+
+
+def _require_mapping(value: Any, section: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ConfigValidationError(f"{section} must be a mapping")
+    return value
+
+
+def _require_str(value: Any, field_name: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigValidationError(f"{field_name} must be a non-empty string")
+    return value
+
+
+def _require_bool(value: Any, field_name: str) -> bool:
+    if not isinstance(value, bool):
+        raise ConfigValidationError(f"{field_name} must be a boolean")
+    return value
+
+
+def _require_int(value: Any, field_name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ConfigValidationError(f"{field_name} must be an integer")
+    return value
+
+
+def _require_positive_int(value: Any, field_name: str) -> int:
+    integer = _require_int(value, field_name)
+    if integer <= 0:
+        raise ConfigValidationError(f"{field_name} must be greater than 0")
+    return integer
+
+
+def _require_non_negative_int(value: Any, field_name: str) -> int:
+    integer = _require_int(value, field_name)
+    if integer < 0:
+        raise ConfigValidationError(f"{field_name} must be greater than or equal to 0")
+    return integer
+
+
+def _require_list(value: Any, field_name: str) -> list[Any]:
+    if not isinstance(value, list):
+        raise ConfigValidationError(f"{field_name} must be a list")
+    return value
+
+
+def _require_enum(value: Any, field_name: str, enum_cls: type[StrEnum]) -> StrEnum:
+    raw_value = _require_str(value, field_name)
+    try:
+        return enum_cls(raw_value)
+    except ValueError as exc:
+        allowed = ", ".join(member.value for member in enum_cls)
+        raise ConfigValidationError(f"{field_name} must be one of: {allowed}") from exc
+
+
+@dataclass(frozen=True, slots=True)
+class GlobalSettings:
+    event_buffer_size: int = 200
+    command_timeout_seconds: int = 20
+    default_cooldown_seconds: int = 60
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "GlobalSettings":
+        mapping = _require_mapping(data, "global")
+        return cls(
+            event_buffer_size=_require_positive_int(
+                mapping.get("event_buffer_size", 200),
+                "global.event_buffer_size",
+            ),
+            command_timeout_seconds=_require_positive_int(
+                mapping.get("command_timeout_seconds", 20),
+                "global.command_timeout_seconds",
+            ),
+            default_cooldown_seconds=_require_non_negative_int(
+                mapping.get("default_cooldown_seconds", 60),
+                "global.default_cooldown_seconds",
+            ),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "event_buffer_size": self.event_buffer_size,
+            "command_timeout_seconds": self.command_timeout_seconds,
+            "default_cooldown_seconds": self.default_cooldown_seconds,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryConfig:
+    type: RecoveryType
+    delay_seconds: int
+    command: str | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "RecoveryConfig":
+        mapping = _require_mapping(data, "recovery")
+        recovery_type = _require_enum(mapping.get("type"), "recovery.type", RecoveryType)
+        command = mapping.get("command")
+        if recovery_type is RecoveryType.CUSTOM_COMMAND:
+            command = _require_str(command, "recovery.command")
+        elif command is not None:
+            raise ConfigValidationError(
+                "recovery.command is only valid when recovery.type is custom_command"
+            )
+        return cls(
+            type=recovery_type,
+            delay_seconds=_require_positive_int(
+                mapping.get("delay_seconds"), "recovery.delay_seconds"
+            ),
+            command=command,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "type": self.type.value,
+            "delay_seconds": self.delay_seconds,
+        }
+        if self.command is not None:
+            payload["command"] = self.command
+        return payload
+
+
+@dataclass(frozen=True, slots=True)
+class PingCheckConfig:
+    type: str = field(init=False, default="ping")
+    targets: list[str]
+    enabled: bool = True
+    timeout_seconds: int = 3
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "PingCheckConfig":
+        mapping = _require_mapping(data, "ping check")
+        targets = [_require_str(target, "ping.targets[]") for target in _require_list(
+            mapping.get("targets"), "ping.targets"
+        )]
+        return cls(
+            enabled=_require_bool(mapping.get("enabled", True), "ping.enabled"),
+            targets=targets,
+            timeout_seconds=_require_positive_int(
+                mapping.get("timeout_seconds", 3), "ping.timeout_seconds"
+            ),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "type": self.type,
+            "enabled": self.enabled,
+            "targets": list(self.targets),
+            "timeout_seconds": self.timeout_seconds,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class HttpCheckConfig:
+    type: str = field(init=False, default="http")
+    urls: list[str]
+    enabled: bool = True
+    timeout_seconds: int = 5
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "HttpCheckConfig":
+        mapping = _require_mapping(data, "http check")
+        urls = [_require_str(url, "http.urls[]") for url in _require_list(
+            mapping.get("urls"), "http.urls"
+        )]
+        return cls(
+            enabled=_require_bool(mapping.get("enabled", True), "http.enabled"),
+            urls=urls,
+            timeout_seconds=_require_positive_int(
+                mapping.get("timeout_seconds", 5), "http.timeout_seconds"
+            ),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "type": self.type,
+            "enabled": self.enabled,
+            "urls": list(self.urls),
+            "timeout_seconds": self.timeout_seconds,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class IpRegexCheckConfig:
+    type: str = field(init=False, default="ip_regex")
+    patterns: list[str]
+    enabled: bool = True
+    mode: IpRegexMode = IpRegexMode.ALLOW
+    ipv4_only: bool = True
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "IpRegexCheckConfig":
+        mapping = _require_mapping(data, "ip_regex check")
+        patterns = [_require_str(pattern, "ip_regex.patterns[]") for pattern in _require_list(
+            mapping.get("patterns"), "ip_regex.patterns"
+        )]
+        return cls(
+            enabled=_require_bool(mapping.get("enabled", True), "ip_regex.enabled"),
+            mode=_require_enum(mapping.get("mode"), "ip_regex.mode", IpRegexMode),
+            patterns=patterns,
+            ipv4_only=_require_bool(mapping.get("ipv4_only", True), "ip_regex.ipv4_only"),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "type": self.type,
+            "enabled": self.enabled,
+            "mode": self.mode.value,
+            "patterns": list(self.patterns),
+            "ipv4_only": self.ipv4_only,
+        }
+
+
+WanCheckConfig: TypeAlias = PingCheckConfig | HttpCheckConfig | IpRegexCheckConfig
+
+
+def _check_from_dict(data: Any) -> WanCheckConfig:
+    mapping = _require_mapping(data, "check")
+    check_type = _require_str(mapping.get("type"), "check.type")
+    if check_type == "ping":
+        return PingCheckConfig.from_dict(mapping)
+    if check_type == "http":
+        return HttpCheckConfig.from_dict(mapping)
+    if check_type == "ip_regex":
+        return IpRegexCheckConfig.from_dict(mapping)
+    raise ConfigValidationError(
+        "check.type must be one of: ping, http, ip_regex"
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class WanConfig:
+    id: str
+    enabled: bool
+    display_name: str
+    interface_name: str
+    check_interval_seconds: int
+    failure_threshold: int
+    cooldown_seconds: int
+    checks: list[WanCheckConfig]
+    recovery: RecoveryConfig
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "WanConfig":
+        mapping = _require_mapping(data, "wan")
+        checks = [_check_from_dict(check) for check in _require_list(mapping.get("checks"), "wan.checks")]
+        return cls(
+            id=_require_str(mapping.get("id"), "wan.id"),
+            enabled=_require_bool(mapping.get("enabled"), "wan.enabled"),
+            display_name=_require_str(mapping.get("display_name"), "wan.display_name"),
+            interface_name=_require_str(mapping.get("interface_name"), "wan.interface_name"),
+            check_interval_seconds=_require_positive_int(
+                mapping.get("check_interval_seconds"), "wan.check_interval_seconds"
+            ),
+            failure_threshold=_require_positive_int(
+                mapping.get("failure_threshold"), "wan.failure_threshold"
+            ),
+            cooldown_seconds=_require_non_negative_int(
+                mapping.get("cooldown_seconds"), "wan.cooldown_seconds"
+            ),
+            checks=checks,
+            recovery=RecoveryConfig.from_dict(mapping.get("recovery")),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "enabled": self.enabled,
+            "display_name": self.display_name,
+            "interface_name": self.interface_name,
+            "check_interval_seconds": self.check_interval_seconds,
+            "failure_threshold": self.failure_threshold,
+            "cooldown_seconds": self.cooldown_seconds,
+            "checks": [check.to_dict() for check in self.checks],
+            "recovery": self.recovery.to_dict(),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class AppConfig:
+    global_settings: GlobalSettings
+    wans: list[WanConfig]
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "AppConfig":
+        mapping = _require_mapping(data, "config")
+        return cls(
+            global_settings=GlobalSettings.from_dict(mapping.get("global")),
+            wans=[WanConfig.from_dict(wan) for wan in _require_list(mapping.get("wans"), "config.wans")],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "global": self.global_settings.to_dict(),
+            "wans": [wan.to_dict() for wan in self.wans],
+        }

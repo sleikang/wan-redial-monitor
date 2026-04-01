@@ -1,9 +1,14 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "wan-redial-monitor"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
   "sanic>=24.6.0",
+  "PyYAML>=6.0.3",
 ]
 
 [project.optional-dependencies]
@@ -15,3 +20,11 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["wan_monitor*"]
+namespaces = true
