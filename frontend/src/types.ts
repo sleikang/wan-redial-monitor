@@ -1,0 +1,85 @@
+export type RecoveryType =
+  | "redial"
+  | "restart_interface"
+  | "custom_command"
+  | "reboot_device";
+
+export type CheckType = "ping" | "http" | "ip_regex";
+
+export interface GlobalConfig {
+  event_buffer_size: number;
+  command_timeout_seconds: number;
+  default_cooldown_seconds: number;
+}
+
+export interface PingCheckConfig {
+  type: "ping";
+  enabled: boolean;
+  targets: string[];
+  timeout_seconds: number;
+}
+
+export interface HttpCheckConfig {
+  type: "http";
+  enabled: boolean;
+  urls: string[];
+  timeout_seconds: number;
+  allowed_status_codes?: number[];
+}
+
+export interface IpRegexCheckConfig {
+  type: "ip_regex";
+  enabled: boolean;
+  mode: "allow" | "deny";
+  patterns: string[];
+  ipv4_only: boolean;
+}
+
+export type WanCheckConfig = PingCheckConfig | HttpCheckConfig | IpRegexCheckConfig;
+
+export interface RecoveryConfig {
+  type: RecoveryType;
+  delay_seconds: number;
+  command?: string | null;
+}
+
+export interface WanConfig {
+  id: string;
+  enabled: boolean;
+  display_name: string;
+  interface_name: string;
+  check_interval_seconds: number;
+  failure_threshold: number;
+  cooldown_seconds: number;
+  checks: WanCheckConfig[];
+  recovery: RecoveryConfig;
+  current_ip?: string | null;
+  consecutive_failures?: number;
+  last_result?: string | null;
+  running?: boolean;
+}
+
+export interface AppConfig {
+  global: GlobalConfig;
+  wans: WanConfig[];
+}
+
+export interface WanEvent {
+  type: string;
+  wan_id?: string | null;
+  message?: string;
+  ok?: boolean;
+  timestamp?: string;
+  [key: string]: unknown;
+}
+
+export interface WanStatus extends WanConfig {
+  running: boolean;
+}
+
+export interface SystemInterface {
+  interface_name: string;
+  device_name?: string | null;
+  is_up: boolean;
+  current_ip?: string | null;
+}

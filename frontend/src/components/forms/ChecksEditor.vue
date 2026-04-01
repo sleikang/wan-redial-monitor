@@ -1,0 +1,373 @@
+<template>
+  <section class="editor-section">
+    <div class="editor-section__header">
+      <div>
+        <p class="editor-section__eyebrow">Checks</p>
+        <h3>Health checks</h3>
+      </div>
+      <button class="action-button" type="button" @click="addCheck('ping')">Add check</button>
+    </div>
+
+    <div v-if="checks.length === 0" class="empty-state">
+      No checks yet. Add ping, HTTP, or IP regex rules to monitor this WAN.
+    </div>
+
+    <article v-for="(check, index) in checks" :key="`${check.type}-${index}`" class="check-card">
+      <div class="check-card__header">
+        <BaseField :label="`Check ${index + 1}`" class="check-card__field">
+          <select
+            :value="check.type"
+            class="field-control"
+            @change="onTypeChange(index, $event)"
+          >
+            <option value="ping">Ping</option>
+            <option value="http">HTTP</option>
+            <option value="ip_regex">IP regex</option>
+          </select>
+        </BaseField>
+
+        <button class="link-button" type="button" @click="removeCheck(index)">Remove</button>
+      </div>
+
+      <div class="check-card__grid">
+        <BaseField label="Enabled">
+          <label class="toggle">
+            <input
+              :checked="check.enabled"
+              type="checkbox"
+              @change="onEnabledChange(index, $event)"
+            />
+            <span>Enabled</span>
+          </label>
+        </BaseField>
+
+        <BaseField v-if="check.type === 'ping' || check.type === 'http'" label="Timeout seconds">
+          <input
+            :value="check.timeout_seconds"
+            class="field-control"
+            min="0"
+            type="number"
+            @input="onTimeoutInput(index, $event)"
+          />
+        </BaseField>
+
+        <BaseField v-if="check.type === 'ping'" label="Targets" hint="One target per line.">
+          <textarea
+            :value="check.targets.join('\n')"
+            class="field-control field-control--textarea"
+            rows="3"
+            @input="onTargetsInput(index, $event)"
+          ></textarea>
+        </BaseField>
+
+        <BaseField v-if="check.type === 'http'" label="URLs" hint="One URL per line.">
+          <textarea
+            :value="check.urls.join('\n')"
+            class="field-control field-control--textarea"
+            rows="3"
+            @input="onUrlsInput(index, $event)"
+          ></textarea>
+        </BaseField>
+
+        <BaseField v-if="check.type === 'http'" label="Allowed status codes">
+          <input
+            :value="(check.allowed_status_codes ?? []).join(', ')"
+            class="field-control"
+            placeholder="200, 204, 301, 302"
+            type="text"
+            @input="onAllowedStatusCodesInput(index, $event)"
+          />
+        </BaseField>
+
+        <BaseField v-if="check.type === 'ip_regex'" label="Mode">
+          <select
+            :value="check.mode"
+            class="field-control"
+            @change="onModeChange(index, $event)"
+          >
+            <option value="allow">Allow</option>
+            <option value="deny">Deny</option>
+          </select>
+        </BaseField>
+
+        <BaseField v-if="check.type === 'ip_regex'" label="Patterns" hint="One regex per line.">
+          <textarea
+            :value="check.patterns.join('\n')"
+            class="field-control field-control--textarea"
+            rows="3"
+            @input="onPatternsInput(index, $event)"
+          ></textarea>
+        </BaseField>
+
+        <BaseField v-if="check.type === 'ip_regex'" label="IPv4 only">
+          <label class="toggle">
+            <input
+              :checked="check.ipv4_only"
+              type="checkbox"
+              @change="onIpv4OnlyChange(index, $event)"
+            />
+            <span>Prefer IPv4 addresses</span>
+          </label>
+        </BaseField>
+      </div>
+    </article>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed } from "vue";
+
+import type { HttpCheckConfig, IpRegexCheckConfig, PingCheckConfig, WanCheckConfig } from "../../types";
+import BaseField from "../ui/BaseField.vue";
+
+const props = defineProps<{
+  modelValue: WanCheckConfig[];
+}>();
+
+const emit = defineEmits<{
+  (event: "update:modelValue", value: WanCheckConfig[]): void;
+}>();
+
+const checks = computed(() => props.modelValue ?? []);
+
+function createCheck(type: WanCheckConfig["type"]): WanCheckConfig {
+  if (type === "http") {
+    return {
+      type: "http",
+      enabled: true,
+      urls: [],
+      timeout_seconds: 5,
+      allowed_status_codes: [200, 204, 301, 302],
+    } satisfies HttpCheckConfig;
+  }
+
+  if (type === "ip_regex") {
+    return {
+      type: "ip_regex",
+      enabled: true,
+      mode: "deny",
+      patterns: [],
+      ipv4_only: true,
+    } satisfies IpRegexCheckConfig;
+  }
+
+  return {
+    type: "ping",
+    enabled: true,
+    targets: [],
+    timeout_seconds: 3,
+  } satisfies PingCheckConfig;
+}
+
+function splitLines(value: string) {
+  return value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function splitNumbers(value: string) {
+  return value
+    .split(/[,\s]+/)
+    .map((item) => Number(item))
+    .filter((item) => Number.isFinite(item));
+}
+
+function emitChecks(nextChecks: WanCheckConfig[]) {
+  emit("update:modelValue", nextChecks);
+}
+
+function eventTarget<T extends HTMLElement>(event: Event) {
+  return event.target as T;
+}
+
+function addCheck(type: WanCheckConfig["type"]) {
+  emitChecks([...checks.value, createCheck(type)]);
+}
+
+function removeCheck(index: number) {
+  emitChecks(checks.value.filter((_, itemIndex) => itemIndex !== index));
+}
+
+function updateType(index: number, type: WanCheckConfig["type"]) {
+  const nextChecks = checks.value.slice();
+  nextChecks[index] = createCheck(type);
+  emitChecks(nextChecks);
+}
+
+function updateField(index: number, key: string, value: unknown) {
+  const nextChecks = checks.value.map((check, itemIndex) => {
+    if (itemIndex !== index) {
+      return check;
+    }
+
+    return {
+      ...check,
+      [key]: value,
+    } as WanCheckConfig;
+  });
+
+  emitChecks(nextChecks);
+}
+
+function onTypeChange(index: number, event: Event) {
+  updateType(index, eventTarget<HTMLSelectElement>(event).value as WanCheckConfig["type"]);
+}
+
+function onEnabledChange(index: number, event: Event) {
+  updateField(index, "enabled", eventTarget<HTMLInputElement>(event).checked);
+}
+
+function onTimeoutInput(index: number, event: Event) {
+  updateField(index, "timeout_seconds", Number(eventTarget<HTMLInputElement>(event).value || 0));
+}
+
+function onTargetsInput(index: number, event: Event) {
+  updateField(index, "targets", splitLines(eventTarget<HTMLTextAreaElement>(event).value));
+}
+
+function onUrlsInput(index: number, event: Event) {
+  updateField(index, "urls", splitLines(eventTarget<HTMLTextAreaElement>(event).value));
+}
+
+function onAllowedStatusCodesInput(index: number, event: Event) {
+  updateField(
+    index,
+    "allowed_status_codes",
+    splitNumbers(eventTarget<HTMLInputElement>(event).value),
+  );
+}
+
+function onModeChange(index: number, event: Event) {
+  updateField(index, "mode", eventTarget<HTMLSelectElement>(event).value as "allow" | "deny");
+}
+
+function onPatternsInput(index: number, event: Event) {
+  updateField(index, "patterns", splitLines(eventTarget<HTMLTextAreaElement>(event).value));
+}
+
+function onIpv4OnlyChange(index: number, event: Event) {
+  updateField(index, "ipv4_only", eventTarget<HTMLInputElement>(event).checked);
+}
+</script>
+
+<style scoped>
+.editor-section {
+  display: grid;
+  gap: 16px;
+}
+
+.editor-section__header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.editor-section__eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.editor-section h3 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.check-card {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.check-card__header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.check-card__field {
+  min-width: 220px;
+}
+
+.check-card__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.action-button,
+.link-button {
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 700;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+
+.action-button {
+  padding: 10px 14px;
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+.link-button {
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.action-button:hover,
+.link-button:hover {
+  transform: translateY(-1px);
+}
+
+.empty-state {
+  padding: 18px;
+  border: 1px dashed var(--surface-border);
+  border-radius: 20px;
+  color: var(--muted);
+}
+
+.field-control {
+  width: 100%;
+  border: 1px solid var(--surface-border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.2);
+  color: var(--text);
+  padding: 12px 14px;
+  outline: none;
+}
+
+.field-control--textarea {
+  resize: vertical;
+  min-height: 88px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .check-card__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-section__header,
+  .check-card__header {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+</style>

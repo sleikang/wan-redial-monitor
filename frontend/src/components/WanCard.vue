@@ -1,0 +1,178 @@
+<template>
+  <article class="wan-card" :class="[`wan-card--${tone}`, { 'wan-card--selected': selected }]">
+    <header class="wan-card__header">
+      <div>
+        <p class="wan-card__eyebrow">WAN</p>
+        <h2>{{ wan.display_name }}</h2>
+      </div>
+      <button class="wan-card__button" type="button" @click="emit('edit')">Edit</button>
+    </header>
+
+    <div class="wan-card__status">
+      <span class="wan-card__dot" aria-hidden="true"></span>
+      <span>{{ statusLabel }}</span>
+    </div>
+
+    <dl class="wan-card__details">
+      <div>
+        <dt>Interface</dt>
+        <dd>{{ wan.interface_name }}</dd>
+      </div>
+      <div>
+        <dt>Current IP</dt>
+        <dd>{{ wan.current_ip || "Unavailable" }}</dd>
+      </div>
+      <div>
+        <dt>Failures</dt>
+        <dd>{{ wan.consecutive_failures ?? 0 }}</dd>
+      </div>
+      <div>
+        <dt>Recovery</dt>
+        <dd>{{ wan.recovery.type }}</dd>
+      </div>
+    </dl>
+  </article>
+</template>
+
+<script setup lang="ts">
+import { computed } from "vue";
+
+import type { WanConfig } from "../types";
+
+const props = defineProps<{
+  wan: WanConfig;
+  selected?: boolean;
+}>();
+
+const emit = defineEmits<{
+  (event: "edit"): void;
+}>();
+
+const tone = computed(() => {
+  if (!props.wan.enabled) {
+    return "paused";
+  }
+
+  return props.wan.running ? "healthy" : "watching";
+});
+
+const statusLabel = computed(() => {
+  if (!props.wan.enabled) {
+    return "Paused";
+  }
+
+  return props.wan.running ? "Healthy" : "Monitoring";
+});
+</script>
+
+<style scoped>
+.wan-card {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 26px;
+  border: 1px solid var(--surface-border);
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.wan-card:hover {
+  transform: translateY(-2px);
+}
+
+.wan-card--selected {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--surface-border));
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.wan-card__header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wan-card__eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.wan-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.wan-card__button {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 14px;
+  cursor: pointer;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.3);
+  font-weight: 700;
+}
+
+.wan-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.wan-card__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--success);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--success) 16%, transparent);
+}
+
+.wan-card--watching .wan-card__dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.wan-card--paused .wan-card__dot {
+  background: color-mix(in srgb, var(--muted) 70%, white);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--muted) 10%, transparent);
+}
+
+.wan-card__details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  margin: 0;
+}
+
+.wan-card__details dt {
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wan-card__details dd {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .wan-card__details {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

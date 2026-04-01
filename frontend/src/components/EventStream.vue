@@ -1,0 +1,147 @@
+<template>
+  <section class="event-stream">
+    <div class="event-stream__header">
+      <div>
+        <p class="event-stream__eyebrow">Realtime</p>
+        <h2>Event stream</h2>
+      </div>
+      <p class="event-stream__summary">{{ items.length }} recent events</p>
+    </div>
+
+    <div v-if="items.length === 0" class="event-stream__empty">
+      Waiting for WAN checks, recovery runs, and configuration updates.
+    </div>
+
+    <ul v-else class="event-stream__list">
+      <li
+        v-for="(event, index) in items"
+        :key="`${event.type}-${event.timestamp ?? index}`"
+        class="event-stream__item"
+      >
+        <div class="event-stream__item-top">
+          <strong>{{ event.type }}</strong>
+          <span v-if="event.ok === true" class="event-stream__badge event-stream__badge--ok">ok</span>
+          <span v-else-if="event.ok === false" class="event-stream__badge event-stream__badge--error">error</span>
+        </div>
+        <p class="event-stream__message">
+          {{ event.message || event.reason || `WAN ${event.wan_id ?? "event"}` }}
+        </p>
+        <p class="event-stream__meta">
+          <span v-if="event.wan_id">{{ event.wan_id }}</span>
+          <span v-if="event.timestamp">{{ event.timestamp }}</span>
+        </p>
+      </li>
+    </ul>
+  </section>
+</template>
+
+<script setup lang="ts">
+import type { WanEvent } from "../types";
+
+defineProps<{
+  items: WanEvent[];
+}>();
+</script>
+
+<style scoped>
+.event-stream {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+  padding: 18px;
+  border-radius: 24px;
+  border: 1px solid var(--surface-border);
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+
+.event-stream__header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.event-stream__eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.event-stream h2 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.event-stream__summary {
+  margin: 0;
+  color: var(--muted);
+}
+
+.event-stream__empty {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.event-stream__list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-stream__item {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.event-stream__item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.event-stream__badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.event-stream__badge--ok {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+}
+
+.event-stream__badge--error {
+  color: #cf5b78;
+  background: color-mix(in srgb, #cf5b78 15%, transparent);
+}
+
+.event-stream__message,
+.event-stream__meta {
+  margin: 0;
+  color: var(--muted);
+}
+
+.event-stream__message {
+  color: var(--text);
+}
+
+.event-stream__meta {
+  display: flex;
+  gap: 12px;
+  font-size: 0.84rem;
+}
+</style>
