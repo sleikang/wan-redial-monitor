@@ -82,15 +82,6 @@ const DrawerContent = defineComponent({
             h("p", { class: "drawer-panel__eyebrow" }, t(resolvedLocale.value, "drawer.eyebrow")),
             h("h2", draft.value?.display_name ?? ""),
           ]),
-          h(
-            "button",
-            {
-              class: "drawer-panel__close",
-              type: "button",
-              onClick: () => emit("close"),
-            },
-            t(resolvedLocale.value, "drawer.close"),
-          ),
         ]),
         h(
           "form",
@@ -259,6 +250,8 @@ const DrawerContent = defineComponent({
   border-left: 1px solid var(--surface-border);
   background: linear-gradient(180deg, var(--surface-strong), var(--surface));
   box-shadow: var(--shadow);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 32%, transparent) transparent;
 }
 
 .drawer-panel--inline {
@@ -293,26 +286,46 @@ const DrawerContent = defineComponent({
   font-size: 1.5rem;
 }
 
-.drawer-panel__close,
 .primary-button,
 .secondary-button {
-  border: 0;
+  border: 1px solid var(--surface-border);
   border-radius: 999px;
   cursor: pointer;
   font-weight: 700;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
 }
 
-.drawer-panel__close,
 .secondary-button {
-  padding: 10px 14px;
+  padding: 11px 16px;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 24px rgba(16, 33, 63, 0.1);
 }
 
 .primary-button {
-  padding: 12px 18px;
+  padding: 11px 18px;
   color: white;
-  background: var(--accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, white), var(--accent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 14px 30px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.primary-button:hover,
+.secondary-button:hover {
+  transform: translateY(-1px);
+}
+
+.primary-button:focus-visible,
+.secondary-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, white);
+  outline-offset: 2px;
 }
 
 .drawer-panel__body {
@@ -333,20 +346,25 @@ const DrawerContent = defineComponent({
   padding-top: 4px;
 }
 
-.field-control {
-  width: 100%;
-  border: 1px solid var(--surface-border);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.2);
-  color: var(--text);
-  padding: 12px 14px;
-  outline: none;
-}
-
 .toggle {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+}
+
+.drawer-panel::-webkit-scrollbar {
+  width: 10px;
+}
+
+.drawer-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.drawer-panel::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.08));
+  background-clip: padding-box;
 }
 
 @media (max-width: 720px) {

@@ -331,23 +331,31 @@ function onIpv4OnlyChange(index: number, event: Event) {
 
 .action-button,
 .link-button {
-  border: 0;
+  border: 1px solid var(--surface-border);
   border-radius: 999px;
   cursor: pointer;
   font-weight: 700;
-  transition: transform 160ms ease, opacity 160ms ease;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease;
 }
 
 .action-button {
   padding: 10px 14px;
   color: var(--text);
-  background: var(--accent-soft);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 10px 24px rgba(16, 33, 63, 0.08);
 }
 
 .link-button {
   padding: 8px 10px;
-  background: transparent;
-  color: var(--muted);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
 }
 
 .action-button:hover,
@@ -360,21 +368,6 @@ function onIpv4OnlyChange(index: number, event: Event) {
   border: 1px dashed var(--surface-border);
   border-radius: 20px;
   color: var(--muted);
-}
-
-.field-control {
-  width: 100%;
-  border: 1px solid var(--surface-border);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.2);
-  color: var(--text);
-  padding: 12px 14px;
-  outline: none;
-}
-
-.field-control--textarea {
-  resize: vertical;
-  min-height: 88px;
 }
 
 .toggle {

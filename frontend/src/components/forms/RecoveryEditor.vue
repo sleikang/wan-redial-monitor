@@ -150,21 +150,6 @@ watch(
   gap: 12px;
 }
 
-.field-control {
-  width: 100%;
-  border: 1px solid var(--surface-border);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.2);
-  color: var(--text);
-  padding: 12px 14px;
-  outline: none;
-}
-
-.field-control--textarea {
-  resize: vertical;
-  min-height: 88px;
-}
-
 @media (max-width: 720px) {
   .editor-section__grid {
     grid-template-columns: 1fr;

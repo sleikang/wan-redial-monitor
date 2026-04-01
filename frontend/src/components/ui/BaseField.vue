@@ -74,4 +74,74 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 .base-field__error {
   color: #b83d5d;
 }
+
+.base-field :deep(.field-control) {
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--surface-border) 88%, rgba(255, 255, 255, 0.14));
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.12));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 30px rgba(16, 33, 63, 0.08);
+  color: var(--text);
+  padding: 12px 14px;
+  outline: none;
+  backdrop-filter: blur(18px) saturate(150%);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.base-field :deep(.field-control::placeholder) {
+  color: color-mix(in srgb, var(--muted) 82%, transparent);
+}
+
+.base-field :deep(.field-control:hover) {
+  border-color: color-mix(in srgb, var(--accent) 20%, var(--surface-border));
+}
+
+.base-field :deep(.field-control:focus-visible) {
+  border-color: color-mix(in srgb, var(--accent) 45%, white);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent),
+    0 14px 34px rgba(16, 33, 63, 0.12);
+}
+
+.base-field :deep(select.field-control) {
+  appearance: none;
+  padding-right: 40px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 22px) calc(50% - 3px),
+    calc(100% - 16px) calc(50% - 3px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
+
+.base-field :deep(.field-control--textarea) {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.55;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 32%, transparent) transparent;
+}
+
+.base-field :deep(.field-control--textarea::-webkit-scrollbar) {
+  width: 10px;
+}
+
+.base-field :deep(.field-control--textarea::-webkit-scrollbar-track) {
+  background: transparent;
+}
+
+.base-field :deep(.field-control--textarea::-webkit-scrollbar-thumb) {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.08));
+  background-clip: padding-box;
+}
 </style>

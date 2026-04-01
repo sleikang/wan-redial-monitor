@@ -56,7 +56,9 @@ test("emits a saved patch for the WAN name", async () => {
   });
   expect(wrapper.text()).toContain(t("zh-CN", "form.displayName"));
   expect(wrapper.text()).toContain(t("zh-CN", "field.required"));
-  expect(wrapper.text()).toContain(t("zh-CN", "drawer.close"));
+  expect(wrapper.find(".drawer-panel__close").exists()).toBe(false);
+  expect(wrapper.find(".drawer-panel__footer").exists()).toBe(true);
+  expect(wrapper.text()).toContain(t("zh-CN", "drawer.cancel"));
   expect(wrapper.text()).toContain(t("zh-CN", "drawer.save"));
 });
 
@@ -118,6 +120,58 @@ test("does not show a timeout field for ip regex checks", () => {
   expect(wrapper.text()).toContain(t("zh-CN", "checks.type.ip_regex"));
   expect(wrapper.text()).toContain(t("zh-CN", "checks.eyebrow"));
   expect(wrapper.text()).toContain(t("zh-CN", "recovery.title"));
+});
+
+test("emits close when the footer cancel button is clicked", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const wrapper = mount(WanEditorDrawer, {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        teleport: true,
+      },
+    },
+    props: {
+      open: true,
+      wan: createWan(),
+    },
+  });
+
+  await wrapper.get(".secondary-button").trigger("click");
+
+  expect(wrapper.emitted("close")).toHaveLength(1);
+});
+
+test("emits close when the backdrop itself is clicked in overlay mode", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const wrapper = mount(WanEditorDrawer, {
+    attachTo: document.body,
+    global: {
+      plugins: [pinia],
+    },
+    props: {
+      open: true,
+      wan: createWan(),
+    },
+  });
+
+  const backdrop = document.body.querySelector(".drawer-backdrop");
+  expect(backdrop).not.toBeNull();
+  backdrop?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  await nextTick();
+
+  expect(wrapper.emitted("close")).toHaveLength(1);
+  wrapper.unmount();
 });
 
 test("switches between the global tab and a WAN editor in the settings workspace", async () => {
