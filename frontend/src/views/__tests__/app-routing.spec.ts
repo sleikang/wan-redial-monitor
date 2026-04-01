@@ -2,9 +2,10 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { t } from "../../i18n";
 import App from "../../App.vue";
 import { router } from "../../router";
-import { t } from "../../i18n";
+import { useAppStore } from "../../stores/app";
 
 const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
@@ -118,5 +119,25 @@ describe("app routing", () => {
     expect(wrapper.text()).toContain(t("en-US", "page.logsTitle"));
     expect(wrapper.text()).toContain("Main WAN");
     expect(wrapper.text()).toContain("Main WAN healthy");
+  });
+
+  it("shows stream health in the logs page status pill after loading completes", async () => {
+    router.push("/logs");
+    await flushPromises();
+
+    const pinia = createPinia();
+    const wrapper = mount(App, {
+      global: {
+        plugins: [pinia, router],
+      },
+    });
+
+    await flushPromises();
+
+    const appStore = useAppStore();
+    appStore.setStreamStatus("error");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(t("en-US", "status.streamError"));
   });
 });
