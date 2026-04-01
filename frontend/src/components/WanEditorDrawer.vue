@@ -264,15 +264,19 @@ const DrawerContent = defineComponent({
   box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
 }
 
-.drawer-panel__header {
+:deep(.drawer-panel__content) {
+  display: grid;
+  gap: 20px;
+}
+
+:deep(.drawer-panel__header) {
   display: flex;
   align-items: start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 24px;
 }
 
-.drawer-panel__eyebrow {
+:deep(.drawer-panel__eyebrow) {
   margin: 0 0 6px;
   font-size: 0.72rem;
   font-weight: 800;
@@ -281,13 +285,13 @@ const DrawerContent = defineComponent({
   color: var(--accent);
 }
 
-.drawer-panel h2 {
+:deep(.drawer-panel h2) {
   margin: 0;
   font-size: 1.5rem;
 }
 
-.primary-button,
-.secondary-button {
+:deep(.primary-button),
+:deep(.secondary-button) {
   border: 0;
   border-radius: 999px;
   cursor: pointer;
@@ -295,55 +299,55 @@ const DrawerContent = defineComponent({
   transition: transform 180ms ease, opacity 180ms ease;
 }
 
-.secondary-button {
+:deep(.secondary-button) {
   padding: 10px 14px;
   color: var(--text);
   background: rgba(255, 255, 255, 0.24);
 }
 
-.primary-button {
+:deep(.primary-button) {
   padding: 12px 18px;
   color: white;
   background: var(--accent);
 }
 
-.primary-button:hover,
-.secondary-button:hover {
+:deep(.primary-button:hover),
+:deep(.secondary-button:hover) {
   transform: translateY(-1px);
 }
 
-.primary-button:disabled,
-.secondary-button:disabled {
+:deep(.primary-button:disabled),
+:deep(.secondary-button:disabled) {
   cursor: default;
   opacity: 0.72;
   transform: none;
 }
 
-.primary-button:focus-visible,
-.secondary-button:focus-visible {
+:deep(.primary-button:focus-visible),
+:deep(.secondary-button:focus-visible) {
   outline: 2px solid color-mix(in srgb, var(--accent) 55%, white);
   outline-offset: 2px;
 }
 
-.drawer-panel__body {
+:deep(.drawer-panel__body) {
   display: grid;
   gap: 20px;
 }
 
-.drawer-panel__grid {
+:deep(.drawer-panel__grid) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.drawer-panel__footer {
+:deep(.drawer-panel__footer) {
   display: flex;
   justify-content: end;
   gap: 12px;
   padding-top: 4px;
 }
 
-.toggle {
+:deep(.toggle) {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -375,21 +379,21 @@ const DrawerContent = defineComponent({
     border-top: 1px solid var(--surface-border);
   }
 
-  .drawer-panel__grid {
+  :deep(.drawer-panel__grid) {
     grid-template-columns: 1fr;
   }
 
-  .drawer-panel__header,
-  .drawer-panel__footer {
+  :deep(.drawer-panel__header),
+  :deep(.drawer-panel__footer) {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .drawer-panel__footer {
+  :deep(.drawer-panel__footer) {
     justify-content: stretch;
   }
 
-  .drawer-panel__footer > * {
+  :deep(.drawer-panel__footer > *) {
     width: 100%;
   }
 }
