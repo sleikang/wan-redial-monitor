@@ -61,6 +61,8 @@ describe("app routing", () => {
 
     expect(wrapper.find(".app-shell__nav").exists()).toBe(true);
     expect(wrapper.find(".app-shell__content").exists()).toBe(true);
+    expect(wrapper.find(".route-view").exists()).toBe(true);
+    expect(wrapper.find(".page-header").exists()).toBe(true);
     expect(wrapper.text()).toContain(t("en-US", "nav.logs"));
     expect(wrapper.text()).toContain(t("en-US", "page.logsTitle"));
     expect(wrapper.find(".app-navigation__link--active").text()).toContain(t("en-US", "nav.logs"));

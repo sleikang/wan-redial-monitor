@@ -96,6 +96,7 @@ a {
   place-items: start center;
   position: relative;
   overflow: clip;
+  isolation: isolate;
 }
 
 .app-shell__layout {
@@ -104,6 +105,8 @@ a {
   grid-template-columns: minmax(220px, 248px) minmax(0, 1fr);
   align-items: start;
   gap: 24px;
+  position: relative;
+  isolation: isolate;
 }
 
 .app-shell__content {
@@ -111,6 +114,8 @@ a {
   display: grid;
   gap: 24px;
   min-width: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .app-shell__nav {
@@ -118,6 +123,7 @@ a {
   top: 24px;
   display: grid;
   align-self: start;
+  z-index: 3;
 }
 
 .hero-card {
@@ -244,19 +250,23 @@ a {
   backdrop-filter: blur(22px) saturate(165%);
   box-shadow: var(--shadow);
   position: relative;
-  overflow: hidden;
+  isolation: isolate;
+  z-index: 0;
 }
 
 .route-view::after {
   content: "";
   position: absolute;
-  inset: auto -10% -22% auto;
-  width: 280px;
-  height: 280px;
+  right: 20px;
+  bottom: 20px;
+  width: min(24vw, 180px);
+  height: min(24vw, 180px);
   border-radius: 50%;
   background: radial-gradient(circle, var(--accent-strong), transparent 70%);
-  filter: blur(16px);
+  filter: blur(18px);
   pointer-events: none;
+  opacity: 0.72;
+  z-index: 0;
 }
 
 .route-workspace {
@@ -314,16 +324,16 @@ a {
 
 h1 {
   margin: 0;
-  font-size: clamp(2.8rem, 7vw, 5.5rem);
-  line-height: 0.92;
-  letter-spacing: -0.05em;
+  font-size: clamp(2.1rem, 4.2vw, 3.35rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
 .subtitle {
-  max-width: 36rem;
+  max-width: 34rem;
   margin: 0;
-  font-size: clamp(1rem, 1.6vw, 1.2rem);
-  line-height: 1.6;
+  font-size: clamp(0.98rem, 1.3vw, 1.08rem);
+  line-height: 1.55;
   color: var(--muted);
   position: relative;
   z-index: 1;
