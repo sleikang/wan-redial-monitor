@@ -22,9 +22,10 @@ def detect_locale(headers: Mapping[str, str] | None) -> str:
 
     accept_language = normalized_headers.get("accept-language", "")
     if accept_language:
-        locale = _normalize_locale(accept_language.split(",", 1)[0])
-        if locale in SUPPORTED_MESSAGES:
-            return locale
+        for token in accept_language.split(","):
+            locale = _normalize_locale(token.split(";", 1)[0])
+            if locale in SUPPORTED_MESSAGES:
+                return locale
 
     return "en-US"
 

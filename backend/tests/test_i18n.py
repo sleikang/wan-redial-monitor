@@ -9,6 +9,16 @@ def test_detect_locale_prefers_explicit_header():
     assert detect_locale(headers) == "zh-CN"
 
 
+def test_detect_locale_falls_through_accept_language_until_supported():
+    headers = {"accept-language": "fr-FR, zh-CN;q=0.9, en-US;q=0.8"}
+    assert detect_locale(headers) == "zh-CN"
+
+
+def test_detect_locale_ignores_unsupported_explicit_locale_and_uses_accept_language():
+    headers = {"x-locale": "fr-FR", "accept-language": "fr-FR, zh-CN;q=0.9"}
+    assert detect_locale(headers) == "zh-CN"
+
+
 def test_translate_falls_back_to_english():
     assert translate("wan.not_found", "fr-FR") == "WAN configuration was not found."
 
