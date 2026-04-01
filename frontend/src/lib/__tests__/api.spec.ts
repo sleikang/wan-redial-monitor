@@ -35,8 +35,25 @@ test("fetchConfig surfaces localized backend messages on failure", async () => {
   fetchMock.mockResolvedValueOnce({
     ok: false,
     status: 404,
-    json: async () => ({ code: "wan.not_found", message: "未找到 WAN 配置。" }),
+    json: async () => ({
+      code: "wan.not_found",
+      message: "\u672a\u627e\u5230 WAN \u914d\u7f6e\u3002",
+    }),
   });
 
   await expect(fetchConfig()).rejects.toThrow("未找到 WAN 配置。");
+});
+
+test("fetchConfig falls back to backend message contract before legacy error field", async () => {
+  fetchMock.mockResolvedValueOnce({
+    ok: false,
+    status: 400,
+    json: async () => ({
+      code: "request.invalid_body",
+      message: "Request body must be a valid JSON object.",
+      error: "legacy error",
+    }),
+  });
+
+  await expect(fetchConfig()).rejects.toThrow("Request body must be a valid JSON object.");
 });
