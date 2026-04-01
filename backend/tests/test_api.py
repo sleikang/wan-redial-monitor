@@ -1,8 +1,52 @@
+from pathlib import Path
+
 from sanic import Sanic
 from sanic_testing.testing import SanicTestClient
 
 from wan_monitor.app import create_app
 from wan_monitor.device.openwrt import parse_interface_dump
+from wan_monitor.recovery.actions import build_redial_commands
+
+
+SAMPLE_CONFIG_YAML = """\
+global:
+  event_buffer_size: 200
+  command_timeout_seconds: 20
+  default_cooldown_seconds: 60
+wans:
+  - id: wan-main
+    enabled: true
+    display_name: Main WAN
+    interface_name: wan
+    check_interval_seconds: 10
+    failure_threshold: 3
+    cooldown_seconds: 60
+    checks:
+      - type: ping
+        enabled: true
+        targets:
+          - 223.5.5.5
+        timeout_seconds: 3
+      - type: http
+        enabled: true
+        urls:
+          - https://connectivitycheck.gstatic.com/generate_204
+        timeout_seconds: 5
+      - type: ip_regex
+        enabled: true
+        mode: deny
+        patterns:
+          - '^10\\.'
+    recovery:
+      type: redial
+      delay_seconds: 3
+"""
+
+
+def _create_sample_config_app(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(SAMPLE_CONFIG_YAML, encoding="utf-8")
+    return create_app(config_path=config_path)
 
 
 def test_health_endpoint_returns_ok():
@@ -20,6 +64,104 @@ def test_create_app_can_be_called_multiple_times():
     assert first_app.name != second_app.name
     assert first_app.name.startswith("wan-redial-monitor-")
     assert second_app.name.startswith("wan-redial-monitor-")
+
+
+def test_get_config_returns_wans(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+    request, response = SanicTestClient(app).get("/api/config")
+
+    assert response.status_code == 200
+    body = response.json
+    assert "wans" in body
+
+
+def test_get_events_returns_items():
+    app = create_app()
+    request, response = SanicTestClient(app).get("/api/events")
+
+    assert response.status_code == 200
+    assert response.json == {"items": []}
+
+
+def test_get_status_returns_wans(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+    request, response = SanicTestClient(app).get("/api/status")
+
+    assert response.status_code == 200
+    body = response.json
+    assert "wans" in body
+    assert body["running_wan_ids"] == [app.ctx.config.wans[0].id]
+    assert body["wans"][0]["running"] is True
+
+
+def test_get_system_interfaces_returns_items():
+    app = create_app()
+    request, response = SanicTestClient(app).get("/api/system/interfaces")
+
+    assert response.status_code == 200
+    assert response.json == {"items": []}
+
+
+def test_manual_recovery_returns_404_for_unknown_wan():
+    app = create_app()
+    request, response = SanicTestClient(app).post("/api/wans/unknown/actions/run-recovery")
+
+    assert response.status_code == 404
+
+
+def test_patch_wan_config_rejects_id_change(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+    wan_id = app.ctx.config.wans[0].id
+
+    request, response = SanicTestClient(app).patch(
+        f"/api/config/wans/{wan_id}",
+        json={"id": "mutated-id"},
+    )
+
+    assert response.status_code == 400
+    assert "id" in response.json["error"]
+
+
+def test_put_config_saves_to_disk(tmp_path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        SAMPLE_CONFIG_YAML,
+        encoding="utf-8",
+    )
+
+    app = create_app(config_path=config_path)
+    updated_config = app.ctx.config.to_dict()
+    updated_config["wans"][0]["display_name"] = "Primary WAN"
+
+    request, response = SanicTestClient(app).put("/api/config", json=updated_config)
+
+    assert response.status_code == 200
+    assert response.json["wans"][0]["display_name"] == "Primary WAN"
+    reloaded = create_app(config_path=config_path)
+    assert reloaded.ctx.config.wans[0].display_name == "Primary WAN"
+
+
+def test_manual_recovery_happy_path_invokes_runner_and_records_events(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+    wan_id = app.ctx.config.wans[0].id
+    calls: list[list[list[str]]] = []
+
+    async def fake_runner(commands):
+        calls.append([list(command) for command in commands])
+        return True, [{"command": list(commands[0]), "returncode": 0}]
+
+    app.ctx.recovery_runner = fake_runner
+
+    request, response = SanicTestClient(app).post(f"/api/wans/{wan_id}/actions/run-recovery")
+
+    assert response.status_code == 200
+    expected_commands = build_redial_commands(app.ctx.config.wans[0].interface_name, 3)
+    assert calls == [expected_commands]
+    assert response.json["commands"] == expected_commands
+    events = app.ctx.event_bus.snapshot()
+    assert [event["type"] for event in events] == ["recovery_started", "recovery_finished"]
+    assert events[0]["commands"] == expected_commands
+    assert events[1]["ok"] is True
 
 
 def test_extracts_wan_like_interfaces_from_ubus_dump():

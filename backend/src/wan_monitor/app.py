@@ -1,15 +1,34 @@
+from pathlib import Path
 from uuid import uuid4
 
 from sanic import Sanic, json
 
+from wan_monitor.api.routes import build_api_blueprint
+from wan_monitor.config.store import ConfigStore
 from wan_monitor.events.bus import EventBus
 from wan_monitor.monitor.supervisor import MonitorSupervisor
+from wan_monitor.recovery.actions import run_command_sequence
 
 
-def create_app() -> Sanic:
+def _default_config_path() -> Path:
+    return Path(__file__).resolve().parents[2] / "config" / "config.example.yaml"
+
+
+def create_app(config_path: str | Path | None = None) -> Sanic:
     app = Sanic(f"wan-redial-monitor-{uuid4().hex}")
-    app.ctx.event_bus = EventBus()
+    resolved_config_path = Path(config_path) if config_path is not None else _default_config_path()
+    app.ctx.config_path = resolved_config_path
+    app.ctx.config_store = ConfigStore
+    app.ctx.config = ConfigStore.load(resolved_config_path)
+    app.ctx.event_bus = EventBus(app.ctx.config.global_settings.event_buffer_size)
     app.ctx.monitor_supervisor = MonitorSupervisor()
+    app.ctx.interface_dump_provider = lambda: None
+    app.ctx.recovery_runner = run_command_sequence
+    app.blueprint(build_api_blueprint())
+
+    @app.before_server_start
+    async def seed_supervisor(_app: Sanic):
+        await _app.ctx.monitor_supervisor.apply_config(_app.ctx.config.wans)
 
     @app.get("/api/health")
     async def health(_request):
