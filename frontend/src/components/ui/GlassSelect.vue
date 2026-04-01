@@ -3,7 +3,8 @@
     <button
       ref="triggerRef"
       :id="triggerId"
-      :aria-controls="listboxId"
+      :aria-controls="open ? listboxId : undefined"
+      :aria-label="label"
       :aria-expanded="open"
       aria-haspopup="listbox"
       class="glass-select__trigger"
@@ -12,13 +13,13 @@
       @click="toggleOpen"
       @keydown="handleTriggerKeydown"
     >
-      <span class="glass-select__label">{{ label }}</span>
       <span class="glass-select__value">{{ selectedOption?.label ?? placeholder ?? "" }}</span>
       <span class="glass-select__chevron" aria-hidden="true"></span>
     </button>
 
-    <transition name="glass-select-fade">
-      <div v-if="open" class="glass-select__popover">
+    <Teleport to="body">
+      <transition name="glass-select-fade">
+        <div v-if="open" class="glass-select__popover" :style="popoverStyle">
         <ul
           :id="listboxId"
           :aria-labelledby="triggerId"
@@ -43,13 +44,14 @@
             </button>
           </li>
         </ul>
-      </div>
-    </transition>
+        </div>
+      </transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { Teleport, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 type GlassSelectOption = {
   value: string;
@@ -71,6 +73,11 @@ const rootRef = ref<HTMLElement | null>(null);
 const triggerRef = ref<HTMLButtonElement | null>(null);
 const open = ref(false);
 const highlightedIndex = ref(0);
+const popoverStyle = ref({
+  top: "0px",
+  left: "0px",
+  width: "0px",
+});
 const triggerId = `glass-select-trigger-${Math.random().toString(36).slice(2, 10)}`;
 const listboxId = `glass-select-listbox-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -84,6 +91,7 @@ function syncHighlightToSelection() {
 function openMenu() {
   syncHighlightToSelection();
   open.value = true;
+  updatePopoverPosition();
 }
 
 function closeMenu() {
@@ -105,6 +113,20 @@ function selectOption(value: string) {
   nextTick(() => {
     triggerRef.value?.focus();
   });
+}
+
+function updatePopoverPosition() {
+  const trigger = triggerRef.value;
+  if (!trigger) {
+    return;
+  }
+
+  const rect = trigger.getBoundingClientRect();
+  popoverStyle.value = {
+    top: `${rect.bottom + 10}px`,
+    left: `${rect.left}px`,
+    width: `${rect.width}px`,
+  };
 }
 
 function moveHighlight(offset: number) {
@@ -173,6 +195,14 @@ function handleDocumentPointerDown(event: PointerEvent) {
   closeMenu();
 }
 
+function handleViewportChange() {
+  if (!open.value) {
+    return;
+  }
+
+  updatePopoverPosition();
+}
+
 watch(
   () => props.modelValue,
   () => {
@@ -191,12 +221,26 @@ watch(
   { deep: true },
 );
 
+watch(open, (isOpen) => {
+  if (!isOpen) {
+    return;
+  }
+
+  nextTick(() => {
+    updatePopoverPosition();
+  });
+});
+
 onMounted(() => {
   document.addEventListener("pointerdown", handleDocumentPointerDown);
+  window.addEventListener("resize", handleViewportChange);
+  window.addEventListener("scroll", handleViewportChange, true);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", handleDocumentPointerDown);
+  window.removeEventListener("resize", handleViewportChange);
+  window.removeEventListener("scroll", handleViewportChange, true);
 });
 </script>
 
@@ -207,7 +251,7 @@ onBeforeUnmount(() => {
 
 .glass-select__trigger {
   width: 100%;
-  min-height: 56px;
+  min-height: 52px;
   padding: 12px 50px 12px 16px;
   border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
   border-radius: 18px;
@@ -221,8 +265,8 @@ onBeforeUnmount(() => {
   color: var(--text);
   backdrop-filter: blur(22px) saturate(165%);
   cursor: pointer;
-  display: grid;
-  gap: 4px;
+  display: flex;
+  align-items: center;
   text-align: left;
   transition:
     border-color 180ms ease,
@@ -240,18 +284,11 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 
-.glass-select__label {
-  color: var(--muted);
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .glass-select__value {
   color: var(--text);
   font-size: 0.98rem;
   font-weight: 600;
+  line-height: 1.2;
 }
 
 .glass-select__chevron {
@@ -271,11 +308,8 @@ onBeforeUnmount(() => {
 }
 
 .glass-select__popover {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 10px);
-  left: 0;
-  right: 0;
+  position: fixed;
+  z-index: 200;
 }
 
 .glass-select__list {

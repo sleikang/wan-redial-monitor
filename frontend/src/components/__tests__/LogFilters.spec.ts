@@ -121,6 +121,7 @@ test("updates outcome and type filters through the glass select controls", async
   const logsStore = useLogsStore();
 
   const wrapper = mount(LogFilters, {
+    attachTo: document.body,
     global: {
       plugins: [pinia],
     },
@@ -130,10 +131,11 @@ test("updates outcome and type filters through the glass select controls", async
   expect(triggers).toHaveLength(2);
 
   await triggers[0].trigger("click");
-  await wrapper.get('[data-glass-select-option="error"]').trigger("click");
+  (document.body.querySelector('[data-glass-select-option="error"]') as HTMLButtonElement)?.click();
   expect(logsStore.outcomeFilter).toBe("error");
 
   await triggers[1].trigger("click");
-  await wrapper.get('[data-glass-select-option="recovery_failed"]').trigger("click");
+  (document.body.querySelector('[data-glass-select-option="recovery_failed"]') as HTMLButtonElement)?.click();
   expect(logsStore.typeFilter).toBe("recovery_failed");
+  wrapper.unmount();
 });
