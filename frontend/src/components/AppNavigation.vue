@@ -7,7 +7,7 @@
       class="app-navigation__link"
       active-class="app-navigation__link--active"
     >
-      {{ t(resolvedLocale, item.labelKey) }}
+      <span class="app-navigation__label">{{ t(resolvedLocale, item.labelKey) }}</span>
     </RouterLink>
   </nav>
 </template>

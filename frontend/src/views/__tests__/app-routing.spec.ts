@@ -1,13 +1,37 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../../App.vue";
 import { router } from "../../router";
+import { t } from "../../i18n";
+
+const api = vi.hoisted(() => ({
+  fetchConfig: vi.fn(),
+  fetchEvents: vi.fn(),
+  fetchStatus: vi.fn(),
+}));
+
+const stream = vi.hoisted(() => ({
+  connectEventStream: vi.fn(() => () => {}),
+}));
+
+vi.mock("../../lib/api", () => api);
+vi.mock("../../lib/stream", () => stream);
 
 describe("app routing", () => {
   beforeEach(async () => {
     setActivePinia(createPinia());
+    api.fetchConfig.mockResolvedValue({
+      global: {
+        event_buffer_size: 200,
+        command_timeout_seconds: 20,
+        default_cooldown_seconds: 60,
+      },
+      wans: [],
+    });
+    api.fetchEvents.mockResolvedValue({ items: [] });
+    api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
     router.push("/");
     await router.isReady();
   });
@@ -20,5 +44,79 @@ describe("app routing", () => {
     });
 
     expect(router.currentRoute.value.path).toBe("/monitor");
+  });
+
+  it("renders the shared navigation rail together with a non-monitor route view", async () => {
+    router.push("/logs");
+    await flushPromises();
+
+    const wrapper = mount(App, {
+      global: {
+        plugins: [createPinia(), router],
+      },
+    });
+
+    await flushPromises();
+
+    expect(wrapper.find(".app-shell__nav").exists()).toBe(true);
+    expect(wrapper.find(".app-shell__content").exists()).toBe(true);
+    expect(wrapper.text()).toContain(t("en-US", "nav.logs"));
+    expect(wrapper.text()).toContain(t("en-US", "page.logsTitle"));
+    expect(wrapper.find(".app-navigation__link--active").text()).toContain(t("en-US", "nav.logs"));
+  });
+
+  it("loads dashboard data when logs is opened directly and renders shared shell plus content", async () => {
+    api.fetchConfig.mockResolvedValue({
+      global: {
+        event_buffer_size: 200,
+        command_timeout_seconds: 20,
+        default_cooldown_seconds: 60,
+      },
+      wans: [
+        {
+          id: "wan-main",
+          enabled: true,
+          display_name: "Main WAN",
+          interface_name: "wan",
+          check_interval_seconds: 10,
+          failure_threshold: 3,
+          cooldown_seconds: 60,
+          checks: [],
+          recovery: {
+            type: "redial",
+            delay_seconds: 3,
+          },
+        },
+      ],
+    });
+    api.fetchEvents.mockResolvedValue({
+      items: [
+        {
+          type: "status",
+          wan_id: "wan-main",
+          message: "Main WAN healthy",
+          ok: true,
+          timestamp: "2026-04-01T08:00:00Z",
+        },
+      ],
+    });
+
+    router.push("/logs");
+    await flushPromises();
+
+    const wrapper = mount(App, {
+      global: {
+        plugins: [createPinia(), router],
+      },
+    });
+
+    await flushPromises();
+
+    expect(api.fetchConfig).toHaveBeenCalled();
+    expect(api.fetchEvents).toHaveBeenCalled();
+    expect(wrapper.find(".app-shell__nav").exists()).toBe(true);
+    expect(wrapper.text()).toContain(t("en-US", "page.logsTitle"));
+    expect(wrapper.text()).toContain("Main WAN");
+    expect(wrapper.text()).toContain("Main WAN healthy");
   });
 });

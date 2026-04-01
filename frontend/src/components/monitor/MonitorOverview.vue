@@ -39,8 +39,6 @@ const { events, savingWanId, selectedWan, wans } = storeToRefs(appStore);
 let disconnectStream = () => {};
 
 onMounted(() => {
-  void appStore.loadDashboard();
-
   appStore.setStreamStatus("connecting");
   disconnectStream = connectEventStream(
     (event) => {

@@ -6,12 +6,12 @@
       :subtitle="t(resolvedLocale, 'page.systemSubtitle')"
       :status="statusLabel"
     />
-    <div class="system-workspace">
-      <div class="system-workspace__row">
+    <div class="route-workspace">
+      <div class="route-grid route-grid--paired">
         <InterfaceDiscoveryPanel />
         <SystemStatusPanel />
       </div>
-      <div class="system-workspace__row">
+      <div class="route-grid route-grid--paired">
         <ConfigFilePanel />
         <MaintenancePanel />
       </div>
@@ -61,22 +61,3 @@ const statusLabel = computed(() => {
   return t(resolvedLocale.value, "page.systemStatus");
 });
 </script>
-
-<style scoped>
-.system-workspace {
-  display: grid;
-  gap: 18px;
-}
-
-.system-workspace__row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-@media (max-width: 920px) {
-  .system-workspace__row {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

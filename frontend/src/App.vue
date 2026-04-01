@@ -1,9 +1,13 @@
 <template>
   <main class="app-shell" :lang="resolvedLocale">
-    <AppNavigation />
-    <section class="app-shell__content">
-      <RouterView />
-    </section>
+    <div class="app-shell__layout">
+      <aside class="app-shell__nav">
+        <AppNavigation />
+      </aside>
+      <section class="app-shell__content">
+        <RouterView />
+      </section>
+    </div>
   </main>
 </template>
 

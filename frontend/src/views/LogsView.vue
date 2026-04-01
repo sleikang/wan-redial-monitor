@@ -4,12 +4,12 @@
       :eyebrow="t(resolvedLocale, 'nav.logs')"
       :title="t(resolvedLocale, 'page.logsTitle')"
       :subtitle="t(resolvedLocale, 'page.logsSubtitle')"
-      :status="t(resolvedLocale, 'page.logsStatus')"
+      :status="statusLabel"
     />
 
-    <div class="logs-workspace">
+    <div class="route-workspace">
       <LogFilters />
-      <div class="logs-workspace__grid">
+      <div class="route-grid route-grid--detail">
         <LogList />
         <LogDetailPanel />
       </div>
@@ -19,33 +19,34 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import { computed, onMounted } from "vue";
 
 import { t } from "../i18n";
 import PageHeader from "../components/PageHeader.vue";
 import LogDetailPanel from "../components/logs/LogDetailPanel.vue";
 import LogFilters from "../components/logs/LogFilters.vue";
 import LogList from "../components/logs/LogList.vue";
+import { useAppStore } from "../stores/app";
 import { useLocaleStore } from "../stores/locale";
 
+const appStore = useAppStore();
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
-</script>
+const { error, loading } = storeToRefs(appStore);
 
-<style scoped>
-.logs-workspace {
-  display: grid;
-  gap: 18px;
-}
+onMounted(() => {
+  void appStore.ensureDashboardLoaded();
+});
 
-.logs-workspace__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
-  gap: 18px;
-}
-
-@media (max-width: 900px) {
-  .logs-workspace__grid {
-    grid-template-columns: 1fr;
+const statusLabel = computed(() => {
+  if (loading.value) {
+    return t(resolvedLocale.value, "status.syncing");
   }
-}
-</style>
+
+  if (error.value) {
+    return t(resolvedLocale.value, "status.streamError");
+  }
+
+  return t(resolvedLocale.value, "page.logsStatus");
+});
+</script>

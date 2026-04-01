@@ -395,3 +395,99 @@ test("does not reload dashboard data when navigating from settings to system wit
   expect(wrapper.text()).toContain(t("zh-CN", "system.runtime.title"));
   expect(wrapper.text()).toContain("Main WAN");
 });
+
+test("does not reload dashboard data when navigating back to monitor with existing store data", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  api.fetchConfig.mockResolvedValue({
+    global: {
+      event_buffer_size: 200,
+      command_timeout_seconds: 20,
+      default_cooldown_seconds: 60,
+    },
+    wans: [
+      {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: {
+          type: "redial",
+          delay_seconds: 3,
+        },
+      },
+    ],
+  });
+  api.fetchEvents.mockResolvedValue({
+    items: [
+      {
+        type: "status",
+        wan_id: "wan-main",
+        message: "Main WAN healthy",
+        ok: true,
+        timestamp: "2026-04-01T08:00:00Z",
+      },
+    ],
+  });
+  api.fetchStatus.mockResolvedValue({
+    running_wan_ids: ["wan-main"],
+    wans: [
+      {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: {
+          type: "redial",
+          delay_seconds: 3,
+        },
+        current_ip: "192.0.2.10",
+        consecutive_failures: 0,
+        last_result: "ok",
+        running: true,
+      },
+    ],
+  });
+  api.fetchConfig.mockClear();
+  api.fetchEvents.mockClear();
+  api.fetchStatus.mockClear();
+
+  router.push("/logs");
+  await router.isReady();
+
+  const wrapper = mount(App, {
+    global: {
+      plugins: [pinia, router],
+      stubs: {
+        teleport: true,
+      },
+    },
+  });
+
+  await flushPromises();
+
+  const fetchConfigCount = api.fetchConfig.mock.calls.length;
+  const fetchEventsCount = api.fetchEvents.mock.calls.length;
+  const fetchStatusCount = api.fetchStatus.mock.calls.length;
+
+  router.push("/monitor");
+  await flushPromises();
+
+  expect(api.fetchConfig.mock.calls.length).toBe(fetchConfigCount);
+  expect(api.fetchEvents.mock.calls.length).toBe(fetchEventsCount);
+  expect(api.fetchStatus.mock.calls.length).toBe(fetchStatusCount);
+  expect(wrapper.text()).toContain(t("zh-CN", "app.title"));
+  expect(wrapper.text()).toContain("Main WAN");
+});
