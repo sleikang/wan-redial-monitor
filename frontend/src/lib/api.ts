@@ -28,8 +28,10 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
   if (!response.ok) {
     let message = `Request failed with status ${response.status}`;
     try {
-      const payload = (await response.json()) as { error?: string };
-      if (typeof payload.error === "string" && payload.error.trim()) {
+      const payload = (await response.json()) as { error?: string; message?: string };
+      if (typeof payload.message === "string" && payload.message.trim()) {
+        message = payload.message;
+      } else if (typeof payload.error === "string" && payload.error.trim()) {
         message = payload.error;
       }
     } catch {

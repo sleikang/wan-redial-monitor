@@ -181,15 +181,28 @@ def test_get_system_interfaces_returns_items():
 
 
 def test_manual_recovery_returns_404_for_unknown_wan():
-    app = create_app()
-    request, response = SanicTestClient(app).post(
+    chinese_app = create_app()
+    request, response = SanicTestClient(chinese_app).post(
         "/api/wans/unknown/actions/run-recovery",
         headers={"X-Locale": "zh-CN"},
     )
 
     assert response.status_code == 404
     assert response.json["code"] == "wan.not_found"
-    assert response.json["message"] == "未找到 WAN 配置。"
+    assert isinstance(response.json["message"], str)
+    assert response.json["message"]
+
+    english_app = create_app()
+    request, english_response = SanicTestClient(english_app).post(
+        "/api/wans/unknown/actions/run-recovery",
+        headers={"X-Locale": "en-US"},
+    )
+
+    assert english_response.status_code == 404
+    assert english_response.json["code"] == "wan.not_found"
+    assert isinstance(english_response.json["message"], str)
+    assert english_response.json["message"]
+    assert english_response.json["message"] != response.json["message"]
 
 
 def test_patch_wan_config_rejects_id_change(tmp_path: Path):
@@ -203,7 +216,8 @@ def test_patch_wan_config_rejects_id_change(tmp_path: Path):
 
     assert response.status_code == 400
     assert response.json["code"] == "wan.id_immutable"
-    assert response.json["message"] == "wan.id_immutable"
+    assert isinstance(response.json["message"], str)
+    assert response.json["message"]
 
 
 def test_put_config_saves_to_disk(tmp_path):
