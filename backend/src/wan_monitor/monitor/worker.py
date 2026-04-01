@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+from typing import Awaitable, Callable, Protocol
+
+
+@dataclass(slots=True)
+class WorkerState:
+    consecutive_failures: int
+    failure_threshold: int
+    cooldown_until: int
+
+
+def apply_iteration_result(state: WorkerState, iteration_ok: bool, now: int) -> bool:
+    if iteration_ok:
+        state.consecutive_failures = 0
+        if now >= state.cooldown_until:
+            state.cooldown_until = 0
+        return False
+
+    if now < state.cooldown_until:
+        return False
+
+    state.consecutive_failures += 1
+    return state.consecutive_failures >= state.failure_threshold
+
+
+class Checker(Protocol):
+    def __call__(self, wan_config: object) -> Awaitable[object]: ...
+
+
+class RecoveryRunner(Protocol):
+    def __call__(self, wan_config: object, reason: str) -> Awaitable[object]: ...
+
+
+class EventBus(Protocol):
+    async def publish(self, event: dict) -> None: ...
+
+
+class Clock(Protocol):
+    def __call__(self) -> int: ...
+
+
+class WanMonitorWorker:
+    def __init__(
+        self,
+        wan_config: object,
+        checker: Checker,
+        recovery_runner: RecoveryRunner,
+        event_bus: EventBus,
+        clock: Clock,
+    ) -> None:
+        self.wan_config = wan_config
+        self.checker = checker
+        self.recovery_runner = recovery_runner
+        self.event_bus = event_bus
+        self.clock = clock
+        self.state = WorkerState(
+            consecutive_failures=0,
+            failure_threshold=getattr(wan_config, "failure_threshold"),
+            cooldown_until=0,
+        )
+
+    async def run_iteration(self) -> None:
+        result = await self.checker(self.wan_config)
+        now = self.clock()
+        triggered = apply_iteration_result(
+            state=self.state,
+            iteration_ok=bool(getattr(result, "ok")),
+            now=now,
+        )
+
+        await self.event_bus.publish(
+            {
+                "type": "check_result",
+                "wan_id": getattr(self.wan_config, "id"),
+                "ok": bool(getattr(result, "ok")),
+            }
+        )
+
+        if triggered:
+            await self.recovery_runner(self.wan_config, getattr(result, "reason", ""))
+            self.state.cooldown_until = now + getattr(self.wan_config, "cooldown_seconds")
+            self.state.consecutive_failures = 0
+
+    async def run(
+        self,
+        stop_after_iterations: int | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        interval_seconds = getattr(self.wan_config, "check_interval_seconds")
+        iterations = 0
+
+        while stop_after_iterations is None or iterations < stop_after_iterations:
+            await self.run_iteration()
+            iterations += 1
+
+            if stop_after_iterations is None or iterations < stop_after_iterations:
+                await sleep(interval_seconds)
