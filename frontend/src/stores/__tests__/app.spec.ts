@@ -130,7 +130,7 @@ test("clears a stale save error when a retry succeeds", async () => {
   expect(store.error).toBeNull();
 });
 
-test("saveWholeConfig strips runtime-only WAN fields before saving", async () => {
+test("saveWholeConfig strips runtime and nested WAN fields before saving", async () => {
   const store = useAppStore();
   const config = {
     global: { ...store.global },
@@ -143,8 +143,22 @@ test("saveWholeConfig strips runtime-only WAN fields before saving", async () =>
         check_interval_seconds: 10,
         failure_threshold: 3,
         cooldown_seconds: 60,
-        checks: [],
-        recovery: { type: "redial", delay_seconds: 3 },
+        checks: [
+          {
+            type: "http",
+            enabled: true,
+            urls: ["https://example.com"],
+            timeout_seconds: 5,
+            allowed_status_codes: [200, 204],
+            extra_check_field: "ignored",
+          },
+        ],
+        recovery: {
+          type: "custom_command",
+          delay_seconds: 7,
+          command: "echo ok",
+          extra_recovery_field: "ignored",
+        },
         current_ip: "198.51.100.9",
         consecutive_failures: 2,
         last_result: "stale",
@@ -171,8 +185,20 @@ test("saveWholeConfig strips runtime-only WAN fields before saving", async () =>
         check_interval_seconds: 10,
         failure_threshold: 3,
         cooldown_seconds: 60,
-        checks: [],
-        recovery: { type: "redial", delay_seconds: 3 },
+        checks: [
+          {
+            type: "http",
+            enabled: true,
+            urls: ["https://example.com"],
+            timeout_seconds: 5,
+            allowed_status_codes: [200, 204],
+          },
+        ],
+        recovery: {
+          type: "custom_command",
+          delay_seconds: 7,
+          command: "echo ok",
+        },
       },
     ],
   });

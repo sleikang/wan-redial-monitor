@@ -54,8 +54,8 @@ function toWanConfigPayload(wan: WanConfigPayload): WanConfigPayload {
     check_interval_seconds,
     failure_threshold,
     cooldown_seconds,
-    checks: checks.map((check) => ({ ...check })),
-    recovery: { ...recovery },
+    checks: checks.map((check) => toWanCheckPayload(check)),
+    recovery: toRecoveryPayload(recovery),
   };
 }
 
