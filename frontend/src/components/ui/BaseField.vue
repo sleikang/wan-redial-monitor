@@ -2,7 +2,7 @@
   <label class="base-field">
     <span class="base-field__header">
       <span class="base-field__label">{{ label }}</span>
-      <span v-if="required" class="base-field__required">Required</span>
+      <span v-if="required" class="base-field__required">{{ requiredLabel }}</span>
     </span>
     <span v-if="hint" class="base-field__hint">{{ hint }}</span>
     <slot />
@@ -11,12 +11,23 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { storeToRefs } from "pinia";
+import { computed } from "vue";
+
+import { t } from "../../i18n";
+import { useLocaleStore } from "../../stores/locale";
+
+const props = defineProps<{
   label: string;
   hint?: string;
   error?: string;
   required?: boolean;
 }>();
+
+const localeStore = useLocaleStore();
+const { resolvedLocale } = storeToRefs(localeStore);
+
+const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 </script>
 
 <style scoped>

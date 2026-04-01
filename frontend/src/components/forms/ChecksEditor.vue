@@ -2,46 +2,53 @@
   <section class="editor-section">
     <div class="editor-section__header">
       <div>
-        <p class="editor-section__eyebrow">Checks</p>
-        <h3>Health checks</h3>
+        <p class="editor-section__eyebrow">{{ t(resolvedLocale, "checks.eyebrow") }}</p>
+        <h3>{{ t(resolvedLocale, "checks.title") }}</h3>
       </div>
-      <button class="action-button" type="button" @click="addCheck('ping')">Add check</button>
+      <button class="action-button" type="button" @click="addCheck('ping')">
+        {{ t(resolvedLocale, "checks.add") }}
+      </button>
     </div>
 
     <div v-if="checks.length === 0" class="empty-state">
-      No checks yet. Add ping, HTTP, or IP regex rules to monitor this WAN.
+      {{ t(resolvedLocale, "checks.empty") }}
     </div>
 
     <article v-for="(check, index) in checks" :key="`${check.type}-${index}`" class="check-card">
       <div class="check-card__header">
-        <BaseField :label="`Check ${index + 1}`" class="check-card__field">
+        <BaseField :label="t(resolvedLocale, 'checks.label', { index: index + 1 })" class="check-card__field">
           <select
             :value="check.type"
             class="field-control"
             @change="onTypeChange(index, $event)"
           >
-            <option value="ping">Ping</option>
-            <option value="http">HTTP</option>
-            <option value="ip_regex">IP regex</option>
+            <option value="ping">{{ t(resolvedLocale, "checks.type.ping") }}</option>
+            <option value="http">{{ t(resolvedLocale, "checks.type.http") }}</option>
+            <option value="ip_regex">{{ t(resolvedLocale, "checks.type.ip_regex") }}</option>
           </select>
         </BaseField>
 
-        <button class="link-button" type="button" @click="removeCheck(index)">Remove</button>
+        <button class="link-button" type="button" @click="removeCheck(index)">
+          {{ t(resolvedLocale, "checks.remove") }}
+        </button>
       </div>
 
       <div class="check-card__grid">
-        <BaseField label="Enabled">
+        <BaseField :label="t(resolvedLocale, 'checks.enabled')">
           <label class="toggle">
             <input
               :checked="check.enabled"
               type="checkbox"
               @change="onEnabledChange(index, $event)"
             />
-            <span>Enabled</span>
+            <span>{{ t(resolvedLocale, "checks.enabled") }}</span>
           </label>
         </BaseField>
 
-        <BaseField v-if="check.type === 'ping' || check.type === 'http'" label="Timeout seconds">
+        <BaseField
+          v-if="check.type === 'ping' || check.type === 'http'"
+          :label="t(resolvedLocale, 'checks.timeoutSeconds')"
+        >
           <input
             :value="check.timeout_seconds"
             class="field-control"
@@ -51,7 +58,11 @@
           />
         </BaseField>
 
-        <BaseField v-if="check.type === 'ping'" label="Targets" hint="One target per line.">
+        <BaseField
+          v-if="check.type === 'ping'"
+          :label="t(resolvedLocale, 'checks.targets')"
+          :hint="t(resolvedLocale, 'checks.targetsHint')"
+        >
           <textarea
             :value="check.targets.join('\n')"
             class="field-control field-control--textarea"
@@ -60,7 +71,11 @@
           ></textarea>
         </BaseField>
 
-        <BaseField v-if="check.type === 'http'" label="URLs" hint="One URL per line.">
+        <BaseField
+          v-if="check.type === 'http'"
+          :label="t(resolvedLocale, 'checks.urls')"
+          :hint="t(resolvedLocale, 'checks.urlsHint')"
+        >
           <textarea
             :value="check.urls.join('\n')"
             class="field-control field-control--textarea"
@@ -69,7 +84,7 @@
           ></textarea>
         </BaseField>
 
-        <BaseField v-if="check.type === 'http'" label="Allowed status codes">
+        <BaseField v-if="check.type === 'http'" :label="t(resolvedLocale, 'checks.allowedStatusCodes')">
           <input
             :value="(check.allowed_status_codes ?? []).join(', ')"
             class="field-control"
@@ -79,18 +94,22 @@
           />
         </BaseField>
 
-        <BaseField v-if="check.type === 'ip_regex'" label="Mode">
+        <BaseField v-if="check.type === 'ip_regex'" :label="t(resolvedLocale, 'checks.mode')">
           <select
             :value="check.mode"
             class="field-control"
             @change="onModeChange(index, $event)"
           >
-            <option value="allow">Allow</option>
-            <option value="deny">Deny</option>
+            <option value="allow">{{ t(resolvedLocale, "checks.mode.allow") }}</option>
+            <option value="deny">{{ t(resolvedLocale, "checks.mode.deny") }}</option>
           </select>
         </BaseField>
 
-        <BaseField v-if="check.type === 'ip_regex'" label="Patterns" hint="One regex per line.">
+        <BaseField
+          v-if="check.type === 'ip_regex'"
+          :label="t(resolvedLocale, 'checks.patterns')"
+          :hint="t(resolvedLocale, 'checks.patternsHint')"
+        >
           <textarea
             :value="check.patterns.join('\n')"
             class="field-control field-control--textarea"
@@ -99,14 +118,14 @@
           ></textarea>
         </BaseField>
 
-        <BaseField v-if="check.type === 'ip_regex'" label="IPv4 only">
+        <BaseField v-if="check.type === 'ip_regex'" :label="t(resolvedLocale, 'checks.ipv4Only')">
           <label class="toggle">
             <input
               :checked="check.ipv4_only"
               type="checkbox"
               @change="onIpv4OnlyChange(index, $event)"
             />
-            <span>Prefer IPv4 addresses</span>
+            <span>{{ t(resolvedLocale, "checks.preferIpv4") }}</span>
           </label>
         </BaseField>
       </div>
@@ -115,8 +134,11 @@
 </template>
 
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { computed } from "vue";
 
+import { t } from "../../i18n";
+import { useLocaleStore } from "../../stores/locale";
 import type { HttpCheckConfig, IpRegexCheckConfig, PingCheckConfig, WanCheckConfig } from "../../types";
 import BaseField from "../ui/BaseField.vue";
 
@@ -127,6 +149,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: "update:modelValue", value: WanCheckConfig[]): void;
 }>();
+
+const localeStore = useLocaleStore();
+const { resolvedLocale } = storeToRefs(localeStore);
 
 const checks = computed(() => props.modelValue ?? []);
 

@@ -2,25 +2,31 @@
   <section class="editor-section">
     <div class="editor-section__header">
       <div>
-        <p class="editor-section__eyebrow">Recovery</p>
-        <h3>Recovery action</h3>
+        <p class="editor-section__eyebrow">{{ t(resolvedLocale, "recovery.eyebrow") }}</p>
+        <h3>{{ t(resolvedLocale, "recovery.title") }}</h3>
       </div>
       <p class="editor-section__summary">
-        {{ draft.type }} after {{ draft.delay_seconds }}s delay
+        {{ recoverySummary }}
       </p>
     </div>
 
     <div class="editor-section__grid">
-      <BaseField label="Action type" required>
+      <BaseField :label="t(resolvedLocale, 'recovery.actionType')" required>
         <select v-model="draft.type" class="field-control">
-          <option value="redial">Redial</option>
-          <option value="restart_interface">Restart interface</option>
-          <option value="custom_command">Custom command</option>
-          <option value="reboot_device">Reboot device</option>
+          <option value="redial">{{ t(resolvedLocale, "recovery.type.redial") }}</option>
+          <option value="restart_interface">
+            {{ t(resolvedLocale, "recovery.type.restart_interface") }}
+          </option>
+          <option value="custom_command">{{ t(resolvedLocale, "recovery.type.custom_command") }}</option>
+          <option value="reboot_device">{{ t(resolvedLocale, "recovery.type.reboot_device") }}</option>
         </select>
       </BaseField>
 
-      <BaseField label="Delay seconds" required hint="Wait before the recovery action runs.">
+      <BaseField
+        :label="t(resolvedLocale, 'recovery.delaySeconds')"
+        :hint="t(resolvedLocale, 'recovery.delayHint')"
+        required
+      >
         <input
           v-model.number="draft.delay_seconds"
           class="field-control"
@@ -32,8 +38,8 @@
 
     <BaseField
       v-if="draft.type === 'custom_command'"
-      label="Custom command"
-      hint="Executed on the OpenWrt host when recovery fires."
+      :label="t(resolvedLocale, 'recovery.customCommand')"
+      :hint="t(resolvedLocale, 'recovery.customCommandHint')"
       required
     >
       <textarea
@@ -46,8 +52,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, watch } from "vue";
+import { storeToRefs } from "pinia";
+import { computed, reactive, watch } from "vue";
 
+import { t } from "../../i18n";
+import { useLocaleStore } from "../../stores/locale";
 import type { RecoveryConfig } from "../../types";
 import BaseField from "../ui/BaseField.vue";
 
@@ -59,11 +68,21 @@ const emit = defineEmits<{
   (event: "update:modelValue", value: RecoveryConfig): void;
 }>();
 
+const localeStore = useLocaleStore();
+const { resolvedLocale } = storeToRefs(localeStore);
+
 const draft = reactive<RecoveryConfig>({
   type: "redial",
   delay_seconds: 3,
   command: null,
 });
+
+const recoverySummary = computed(() =>
+  t(resolvedLocale.value, "recovery.summary", {
+    type: t(resolvedLocale.value, `recovery.type.${draft.type}` as never),
+    delay: draft.delay_seconds,
+  }),
+);
 
 function syncDraft(value: RecoveryConfig) {
   draft.type = value.type;

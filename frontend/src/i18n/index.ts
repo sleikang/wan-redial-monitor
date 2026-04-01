@@ -24,6 +24,19 @@ export function resolveAutoLocale(browserLocale: string | null | undefined): Res
   return normalizeLocale(browserLocale);
 }
 
-export function t(locale: ResolvedLocale, key: MessageKey): string {
-  return messages[locale][key] ?? messages["en-US"][key];
+export function t(
+  locale: ResolvedLocale,
+  key: MessageKey,
+  params?: Record<string, string | number>,
+): string {
+  const template = messages[locale][key] ?? messages["en-US"][key];
+
+  if (!params) {
+    return template;
+  }
+
+  return template.replace(/\{(\w+)\}/g, (_match, token: string) => {
+    const value = params[token];
+    return value === undefined ? `{${token}}` : String(value);
+  });
 }

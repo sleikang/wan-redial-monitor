@@ -2,33 +2,35 @@
   <Teleport to="body">
     <transition name="drawer-fade">
       <div v-if="open && draft" class="drawer-backdrop" @click.self="emit('close')">
-        <aside class="drawer-panel" aria-label="WAN editor">
+        <aside class="drawer-panel" :aria-label="t(resolvedLocale, 'drawer.aria')">
           <header class="drawer-panel__header">
             <div>
-              <p class="drawer-panel__eyebrow">Edit WAN</p>
+              <p class="drawer-panel__eyebrow">{{ t(resolvedLocale, "drawer.eyebrow") }}</p>
               <h2>{{ draft.display_name }}</h2>
             </div>
-            <button class="drawer-panel__close" type="button" @click="emit('close')">Close</button>
+            <button class="drawer-panel__close" type="button" @click="emit('close')">
+              {{ t(resolvedLocale, "drawer.close") }}
+            </button>
           </header>
 
           <form class="drawer-panel__body" @submit.prevent="submit">
-            <BaseField label="Display name" required>
+            <BaseField :label="t(resolvedLocale, 'form.displayName')" required>
               <input v-model="draft.display_name" name="display_name" class="field-control" type="text" />
             </BaseField>
 
             <div class="drawer-panel__grid">
-              <BaseField label="Enabled">
+              <BaseField :label="t(resolvedLocale, 'form.enabled')">
                 <label class="toggle">
                   <input v-model="draft.enabled" type="checkbox" />
-                  <span>Monitor this WAN</span>
+                  <span>{{ t(resolvedLocale, "drawer.monitorWan") }}</span>
                 </label>
               </BaseField>
 
-              <BaseField label="Interface name" required>
+              <BaseField :label="t(resolvedLocale, 'form.interfaceName')" required>
                 <input v-model="draft.interface_name" class="field-control" type="text" />
               </BaseField>
 
-              <BaseField label="Check interval seconds" required>
+              <BaseField :label="t(resolvedLocale, 'form.checkIntervalSeconds')" required>
                 <input
                   v-model.number="draft.check_interval_seconds"
                   class="field-control"
@@ -37,7 +39,7 @@
                 />
               </BaseField>
 
-              <BaseField label="Failure threshold" required>
+              <BaseField :label="t(resolvedLocale, 'form.failureThreshold')" required>
                 <input
                   v-model.number="draft.failure_threshold"
                   class="field-control"
@@ -46,7 +48,7 @@
                 />
               </BaseField>
 
-              <BaseField label="Cooldown seconds" required>
+              <BaseField :label="t(resolvedLocale, 'form.cooldownSeconds')" required>
                 <input
                   v-model.number="draft.cooldown_seconds"
                   class="field-control"
@@ -60,9 +62,11 @@
             <RecoveryEditor v-model="draft.recovery" />
 
             <footer class="drawer-panel__footer">
-              <button class="secondary-button" type="button" @click="emit('close')">Cancel</button>
+              <button class="secondary-button" type="button" @click="emit('close')">
+                {{ t(resolvedLocale, "drawer.cancel") }}
+              </button>
               <button class="primary-button" type="submit">
-                {{ saving ? "Saving..." : "Save changes" }}
+                {{ saving ? t(resolvedLocale, "drawer.saving") : t(resolvedLocale, "drawer.save") }}
               </button>
             </footer>
           </form>
@@ -73,8 +77,11 @@
 </template>
 
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { ref, watch } from "vue";
 
+import { t } from "../i18n";
+import { useLocaleStore } from "../stores/locale";
 import type { WanConfig } from "../types";
 import ChecksEditor from "./forms/ChecksEditor.vue";
 import RecoveryEditor from "./forms/RecoveryEditor.vue";
@@ -90,6 +97,9 @@ const emit = defineEmits<{
   (event: "close"): void;
   (event: "save", value: WanConfig): void;
 }>();
+
+const localeStore = useLocaleStore();
+const { resolvedLocale } = storeToRefs(localeStore);
 
 const draft = ref<WanConfig | null>(null);
 

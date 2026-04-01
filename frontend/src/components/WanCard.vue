@@ -2,10 +2,12 @@
   <article class="wan-card" :class="[`wan-card--${tone}`, { 'wan-card--selected': selected }]">
     <header class="wan-card__header">
       <div>
-        <p class="wan-card__eyebrow">WAN</p>
+        <p class="wan-card__eyebrow">{{ t(resolvedLocale, "wan.card.eyebrow") }}</p>
         <h2>{{ wan.display_name }}</h2>
       </div>
-      <button class="wan-card__button" type="button" @click="emit('edit')">Edit</button>
+      <button class="wan-card__button" type="button" @click="emit('edit')">
+        {{ t(resolvedLocale, "wan.card.edit") }}
+      </button>
     </header>
 
     <div class="wan-card__status">
@@ -15,28 +17,31 @@
 
     <dl class="wan-card__details">
       <div>
-        <dt>Interface</dt>
+        <dt>{{ t(resolvedLocale, "wan.card.interface") }}</dt>
         <dd>{{ wan.interface_name }}</dd>
       </div>
       <div>
-        <dt>Current IP</dt>
-        <dd>{{ wan.current_ip || "Unavailable" }}</dd>
+        <dt>{{ t(resolvedLocale, "wan.card.currentIp") }}</dt>
+        <dd>{{ wan.current_ip || t(resolvedLocale, "wan.card.unavailable") }}</dd>
       </div>
       <div>
-        <dt>Failures</dt>
+        <dt>{{ t(resolvedLocale, "wan.card.failures") }}</dt>
         <dd>{{ wan.consecutive_failures ?? 0 }}</dd>
       </div>
       <div>
-        <dt>Recovery</dt>
-        <dd>{{ wan.recovery.type }}</dd>
+        <dt>{{ t(resolvedLocale, "wan.card.recovery") }}</dt>
+        <dd>{{ recoveryLabel }}</dd>
       </div>
     </dl>
   </article>
 </template>
 
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { computed } from "vue";
 
+import { t } from "../i18n";
+import { useLocaleStore } from "../stores/locale";
 import type { WanConfig } from "../types";
 
 const props = defineProps<{
@@ -48,6 +53,9 @@ const emit = defineEmits<{
   (event: "edit"): void;
 }>();
 
+const localeStore = useLocaleStore();
+const { resolvedLocale } = storeToRefs(localeStore);
+
 const tone = computed(() => {
   if (!props.wan.enabled) {
     return "paused";
@@ -58,11 +66,17 @@ const tone = computed(() => {
 
 const statusLabel = computed(() => {
   if (!props.wan.enabled) {
-    return "Paused";
+    return t(resolvedLocale.value, "wan.status.paused");
   }
 
-  return props.wan.running ? "Healthy" : "Monitoring";
+  return props.wan.running
+    ? t(resolvedLocale.value, "wan.status.healthy")
+    : t(resolvedLocale.value, "wan.status.monitoring");
 });
+
+const recoveryLabel = computed(() =>
+  t(resolvedLocale.value, `recovery.type.${props.wan.recovery.type}` as never),
+);
 </script>
 
 <style scoped>

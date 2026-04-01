@@ -9,9 +9,11 @@
         :connection-state="connectionLabel"
         :error="store.error"
         :event-count="store.events.length"
+        :locale-mode="localeMode"
         :subtitle="subtitle"
         :title="title"
         :wan-count="store.wans.length"
+        @locale-change="localeStore.setLocaleMode($event)"
       />
 
       <section class="dashboard-grid wan-grid" aria-label="WAN cards">
@@ -38,40 +40,43 @@
 </template>
 
 <script setup lang="ts">
-import { createPinia } from "pinia";
+import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted } from "vue";
 
 import EventStream from "./components/EventStream.vue";
 import SystemHeader from "./components/SystemHeader.vue";
 import WanCard from "./components/WanCard.vue";
 import WanEditorDrawer from "./components/WanEditorDrawer.vue";
+import { t } from "./i18n";
 import { connectEventStream } from "./lib/stream";
 import { useAppStore } from "./stores/app";
+import { useLocaleStore } from "./stores/locale";
 import type { WanConfig } from "./types";
 
-const title = "WAN Monitor";
-const subtitle =
-  "Monitor connectivity, inspect recovery events, and keep every WAN in view from a calm, glassy command surface.";
+const store = useAppStore();
+const localeStore = useLocaleStore();
+const { localeMode, resolvedLocale } = storeToRefs(localeStore);
 
-const store = useAppStore(createPinia());
+const title = computed(() => t(resolvedLocale.value, "app.title"));
+const subtitle = computed(() => t(resolvedLocale.value, "app.subtitle"));
 const connectionLabel = computed(() => {
   if (store.loading) {
-    return "Syncing";
+    return t(resolvedLocale.value, "status.syncing");
   }
 
   if (store.streamStatus === "connected") {
-    return "Live";
+    return t(resolvedLocale.value, "status.live");
   }
 
   if (store.streamStatus === "connecting") {
-    return "Connecting";
+    return t(resolvedLocale.value, "status.connecting");
   }
 
   if (store.streamStatus === "error") {
-    return "Stream error";
+    return t(resolvedLocale.value, "status.streamError");
   }
 
-  return "Ready";
+  return t(resolvedLocale.value, "status.ready");
 });
 
 let stopStream = () => {};

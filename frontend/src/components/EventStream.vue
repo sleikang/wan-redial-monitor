@@ -2,14 +2,16 @@
   <section class="event-stream">
     <div class="event-stream__header">
       <div>
-        <p class="event-stream__eyebrow">Realtime</p>
-        <h2>Event stream</h2>
+        <p class="event-stream__eyebrow">{{ t(resolvedLocale, "events.eyebrow") }}</p>
+        <h2>{{ t(resolvedLocale, "events.title") }}</h2>
       </div>
-      <p class="event-stream__summary">{{ items.length }} recent events</p>
+      <p class="event-stream__summary">
+        {{ t(resolvedLocale, "events.summary", { count: items.length }) }}
+      </p>
     </div>
 
     <div v-if="items.length === 0" class="event-stream__empty">
-      Waiting for WAN checks, recovery runs, and configuration updates.
+      {{ t(resolvedLocale, "events.empty") }}
     </div>
 
     <ul v-else class="event-stream__list">
@@ -20,11 +22,15 @@
       >
         <div class="event-stream__item-top">
           <strong>{{ event.type }}</strong>
-          <span v-if="event.ok === true" class="event-stream__badge event-stream__badge--ok">ok</span>
-          <span v-else-if="event.ok === false" class="event-stream__badge event-stream__badge--error">error</span>
+          <span v-if="event.ok === true" class="event-stream__badge event-stream__badge--ok">
+            {{ t(resolvedLocale, "events.ok") }}
+          </span>
+          <span v-else-if="event.ok === false" class="event-stream__badge event-stream__badge--error">
+            {{ t(resolvedLocale, "events.error") }}
+          </span>
         </div>
         <p class="event-stream__message">
-          {{ event.message || event.reason || `WAN ${event.wan_id ?? "event"}` }}
+          {{ event.message || event.reason || t(resolvedLocale, "events.fallback", { wanId: event.wan_id ?? "event" }) }}
         </p>
         <p class="event-stream__meta">
           <span v-if="event.wan_id">{{ event.wan_id }}</span>
@@ -36,7 +42,14 @@
 </template>
 
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
+
+import { t } from "../i18n";
+import { useLocaleStore } from "../stores/locale";
 import type { WanEvent } from "../types";
+
+const localeStore = useLocaleStore();
+const { resolvedLocale } = storeToRefs(localeStore);
 
 defineProps<{
   items: WanEvent[];
