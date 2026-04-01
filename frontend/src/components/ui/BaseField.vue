@@ -77,16 +77,19 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 
 .base-field :deep(.field-control) {
   width: 100%;
-  border: 1px solid color-mix(in srgb, var(--surface-border) 88%, rgba(255, 255, 255, 0.14));
+  border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.12));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14)),
+    color-mix(in srgb, var(--surface) 88%, transparent);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 10px 30px rgba(16, 33, 63, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 14px 32px rgba(16, 33, 63, 0.1);
   color: var(--text);
   padding: 12px 14px;
   outline: none;
-  backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(165%);
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease,
@@ -94,7 +97,8 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 }
 
 .base-field :deep(.field-control::placeholder) {
-  color: color-mix(in srgb, var(--text) 54%, transparent);
+  color: color-mix(in srgb, var(--text) 58%, var(--muted));
+  opacity: 1;
 }
 
 .base-field :deep(.field-control:hover) {
@@ -111,7 +115,9 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 
 .base-field :deep(select.field-control) {
   appearance: none;
-  padding-right: 40px;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 48px;
   border-color: color-mix(in srgb, var(--surface-border) 92%, rgba(255, 255, 255, 0.18));
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14));
@@ -123,14 +129,23 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
     linear-gradient(45deg, transparent 50%, color-mix(in srgb, var(--text) 78%, white) 50%),
     linear-gradient(135deg, color-mix(in srgb, var(--text) 78%, white) 50%, transparent 50%);
   background-position:
-    0 0,
+    100% 0,
     calc(100% - 22px) calc(50% - 3px),
     calc(100% - 16px) calc(50% - 3px);
   background-size:
-    100% 100%,
+    44px 100%,
     6px 6px,
     6px 6px;
   background-repeat: no-repeat;
+}
+
+.base-field :deep(select.field-control::-ms-expand) {
+  display: none;
+}
+
+.base-field :deep(select.field-control option) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface-strong) 96%, black 4%);
 }
 
 .base-field :deep(.field-control--textarea) {

@@ -1,7 +1,10 @@
+import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test } from "vitest";
 
+import LogFilters from "../logs/LogFilters.vue";
 import { useAppStore } from "../../stores/app";
+import { useLocaleStore } from "../../stores/locale";
 import { useLogsStore } from "../../stores/logs";
 
 beforeEach(() => {
@@ -88,4 +91,49 @@ test("keeps the selected event stable when filters change and new events arrive 
   logsStore.typeFilter = "all";
   logsStore.search = "";
   expect(logsStore.selectedEvent?.timestamp).toBe("2026-04-01T08:00:00Z");
+});
+
+test("updates outcome and type filters through the glass select controls", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const appStore = useAppStore();
+  appStore.setEvents([
+    {
+      type: "wan_checked",
+      wan_id: "wan-main",
+      message: "wan-main is healthy",
+      ok: true,
+      timestamp: "2026-04-01T08:00:00Z",
+    },
+    {
+      type: "recovery_failed",
+      wan_id: "wan-main",
+      message: "redial failed",
+      ok: false,
+      timestamp: "2026-04-01T08:01:00Z",
+    },
+  ]);
+
+  const logsStore = useLogsStore();
+
+  const wrapper = mount(LogFilters, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  const triggers = wrapper.findAll('[data-glass-select-trigger]');
+  expect(triggers).toHaveLength(2);
+
+  await triggers[0].trigger("click");
+  await wrapper.get('[data-glass-select-option="error"]').trigger("click");
+  expect(logsStore.outcomeFilter).toBe("error");
+
+  await triggers[1].trigger("click");
+  await wrapper.get('[data-glass-select-option="recovery_failed"]').trigger("click");
+  expect(logsStore.typeFilter).toBe("recovery_failed");
 });

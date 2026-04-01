@@ -21,21 +21,22 @@
 
       <label class="log-filters__field">
         <span>{{ t(resolvedLocale, "logs.filters.outcome") }}</span>
-        <select v-model="outcomeFilter" class="log-filters__input">
-          <option value="all">{{ t(resolvedLocale, "logs.filters.outcome.all") }}</option>
-          <option value="ok">{{ t(resolvedLocale, "logs.filters.outcome.ok") }}</option>
-          <option value="error">{{ t(resolvedLocale, "logs.filters.outcome.error") }}</option>
-        </select>
+        <GlassSelect
+          :label="t(resolvedLocale, 'logs.filters.outcome')"
+          :model-value="outcomeFilter"
+          :options="outcomeOptions"
+          @update:model-value="onOutcomeFilterChange"
+        />
       </label>
 
       <label class="log-filters__field">
         <span>{{ t(resolvedLocale, "logs.filters.type") }}</span>
-        <select v-model="typeFilter" class="log-filters__input">
-          <option value="all">{{ t(resolvedLocale, "logs.filters.type.all") }}</option>
-          <option v-for="type in eventTypes" :key="type" :value="type">
-            {{ type }}
-          </option>
-        </select>
+        <GlassSelect
+          :label="t(resolvedLocale, 'logs.filters.type')"
+          :model-value="typeFilter"
+          :options="typeOptions"
+          @update:model-value="onTypeFilterChange"
+        />
       </label>
 
       <button type="button" class="log-filters__clear" @click="clearFilters">
@@ -53,6 +54,7 @@ import { t } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale";
 import { useAppStore } from "../../stores/app";
 import { useLogsStore } from "../../stores/logs";
+import GlassSelect from "../ui/GlassSelect.vue";
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
@@ -62,8 +64,23 @@ const logsStore = useLogsStore();
 const { search, outcomeFilter, typeFilter } = storeToRefs(logsStore);
 const { eventTypes, filteredEvents } = storeToRefs(logsStore);
 const totalCount = computed(() => appStore.events.length);
+const outcomeOptions = computed(() => [
+  { value: "all", label: t(resolvedLocale.value, "logs.filters.outcome.all") },
+  { value: "ok", label: t(resolvedLocale.value, "logs.filters.outcome.ok") },
+  { value: "error", label: t(resolvedLocale.value, "logs.filters.outcome.error") },
+]);
+const typeOptions = computed(() => [
+  { value: "all", label: t(resolvedLocale.value, "logs.filters.type.all") },
+  ...eventTypes.value.map((type) => ({ value: type, label: type })),
+]);
 
 const clearFilters = logsStore.clearFilters;
+const onOutcomeFilterChange = (value: string) => {
+  outcomeFilter.value = value as typeof outcomeFilter.value;
+};
+const onTypeFilterChange = (value: string) => {
+  typeFilter.value = value;
+};
 </script>
 
 <style scoped>
@@ -122,7 +139,8 @@ const clearFilters = logsStore.clearFilters;
 }
 
 .log-filters__input::placeholder {
-  color: color-mix(in srgb, var(--text) 56%, transparent);
+  color: color-mix(in srgb, var(--text) 62%, var(--muted));
+  opacity: 1;
 }
 
 .log-filters__input:hover,
@@ -139,24 +157,6 @@ const clearFilters = logsStore.clearFilters;
 .log-filters__clear {
   cursor: pointer;
   font-weight: 700;
-}
-
-.log-filters__controls select.log-filters__input {
-  appearance: none;
-  padding-right: 40px;
-  background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0)),
-    linear-gradient(45deg, transparent 50%, color-mix(in srgb, var(--text) 78%, white) 50%),
-    linear-gradient(135deg, color-mix(in srgb, var(--text) 78%, white) 50%, transparent 50%);
-  background-position:
-    0 0,
-    calc(100% - 22px) calc(50% - 3px),
-    calc(100% - 16px) calc(50% - 3px);
-  background-size:
-    100% 100%,
-    6px 6px,
-    6px 6px;
-  background-repeat: no-repeat;
 }
 
 @media (max-width: 900px) {

@@ -12,14 +12,12 @@
 
     <div class="editor-section__grid">
       <BaseField :label="t(resolvedLocale, 'recovery.actionType')" required>
-        <select v-model="draft.type" class="field-control">
-          <option value="redial">{{ t(resolvedLocale, "recovery.type.redial") }}</option>
-          <option value="restart_interface">
-            {{ t(resolvedLocale, "recovery.type.restart_interface") }}
-          </option>
-          <option value="custom_command">{{ t(resolvedLocale, "recovery.type.custom_command") }}</option>
-          <option value="reboot_device">{{ t(resolvedLocale, "recovery.type.reboot_device") }}</option>
-        </select>
+        <GlassSelect
+          :label="t(resolvedLocale, 'recovery.actionType')"
+          :model-value="draft.type"
+          :options="recoveryTypeOptions"
+          @update:model-value="onRecoveryTypeSelect"
+        />
       </BaseField>
 
       <BaseField
@@ -59,6 +57,7 @@ import { t } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale";
 import type { RecoveryConfig } from "../../types";
 import BaseField from "../ui/BaseField.vue";
+import GlassSelect from "../ui/GlassSelect.vue";
 
 const props = defineProps<{
   modelValue: RecoveryConfig;
@@ -70,6 +69,12 @@ const emit = defineEmits<{
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
+const recoveryTypeOptions = computed(() => [
+  { value: "redial", label: t(resolvedLocale.value, "recovery.type.redial") },
+  { value: "restart_interface", label: t(resolvedLocale.value, "recovery.type.restart_interface") },
+  { value: "custom_command", label: t(resolvedLocale.value, "recovery.type.custom_command") },
+  { value: "reboot_device", label: t(resolvedLocale.value, "recovery.type.reboot_device") },
+]);
 
 const draft = reactive<RecoveryConfig>({
   type: "redial",
@@ -88,6 +93,10 @@ function syncDraft(value: RecoveryConfig) {
   draft.type = value.type;
   draft.delay_seconds = value.delay_seconds;
   draft.command = value.command ?? null;
+}
+
+function onRecoveryTypeSelect(value: string) {
+  draft.type = value as RecoveryConfig["type"];
 }
 
 watch(
@@ -142,6 +151,16 @@ watch(
   margin: 0;
   color: var(--muted);
   font-size: 0.9rem;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--surface-border) 76%, rgba(255, 255, 255, 0.12));
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08)),
+    color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 8px 24px rgba(16, 33, 63, 0.06);
+  backdrop-filter: blur(14px) saturate(145%);
 }
 
 .editor-section__grid {

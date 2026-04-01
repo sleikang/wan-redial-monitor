@@ -17,15 +17,12 @@
     <article v-for="(check, index) in checks" :key="`${check.type}-${index}`" class="check-card">
       <div class="check-card__header">
         <BaseField :label="t(resolvedLocale, 'checks.label', { index: index + 1 })" class="check-card__field">
-          <select
-            :value="check.type"
-            class="field-control"
-            @change="onTypeChange(index, $event)"
-          >
-            <option value="ping">{{ t(resolvedLocale, "checks.type.ping") }}</option>
-            <option value="http">{{ t(resolvedLocale, "checks.type.http") }}</option>
-            <option value="ip_regex">{{ t(resolvedLocale, "checks.type.ip_regex") }}</option>
-          </select>
+          <GlassSelect
+            :label="t(resolvedLocale, 'checks.label', { index: index + 1 })"
+            :model-value="check.type"
+            :options="checkTypeOptions"
+            @update:model-value="onTypeSelect(index, $event)"
+          />
         </BaseField>
 
         <button class="link-button" type="button" @click="removeCheck(index)">
@@ -95,14 +92,12 @@
         </BaseField>
 
         <BaseField v-if="check.type === 'ip_regex'" :label="t(resolvedLocale, 'checks.mode')">
-          <select
-            :value="check.mode"
-            class="field-control"
-            @change="onModeChange(index, $event)"
-          >
-            <option value="allow">{{ t(resolvedLocale, "checks.mode.allow") }}</option>
-            <option value="deny">{{ t(resolvedLocale, "checks.mode.deny") }}</option>
-          </select>
+          <GlassSelect
+            :label="t(resolvedLocale, 'checks.mode')"
+            :model-value="check.mode"
+            :options="checkModeOptions"
+            @update:model-value="onModeSelect(index, $event)"
+          />
         </BaseField>
 
         <BaseField
@@ -141,6 +136,7 @@ import { t } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale";
 import type { HttpCheckConfig, IpRegexCheckConfig, PingCheckConfig, WanCheckConfig } from "../../types";
 import BaseField from "../ui/BaseField.vue";
+import GlassSelect from "../ui/GlassSelect.vue";
 
 const props = defineProps<{
   modelValue: WanCheckConfig[];
@@ -154,6 +150,15 @@ const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const checks = computed(() => props.modelValue ?? []);
+const checkTypeOptions = computed(() => [
+  { value: "ping", label: t(resolvedLocale.value, "checks.type.ping") },
+  { value: "http", label: t(resolvedLocale.value, "checks.type.http") },
+  { value: "ip_regex", label: t(resolvedLocale.value, "checks.type.ip_regex") },
+]);
+const checkModeOptions = computed(() => [
+  { value: "allow", label: t(resolvedLocale.value, "checks.mode.allow") },
+  { value: "deny", label: t(resolvedLocale.value, "checks.mode.deny") },
+]);
 
 function createCheck(type: WanCheckConfig["type"]): WanCheckConfig {
   if (type === "http") {
@@ -235,8 +240,8 @@ function updateField(index: number, key: string, value: unknown) {
   emitChecks(nextChecks);
 }
 
-function onTypeChange(index: number, event: Event) {
-  updateType(index, eventTarget<HTMLSelectElement>(event).value as WanCheckConfig["type"]);
+function onTypeSelect(index: number, value: string) {
+  updateType(index, value as WanCheckConfig["type"]);
 }
 
 function onEnabledChange(index: number, event: Event) {
@@ -263,8 +268,8 @@ function onAllowedStatusCodesInput(index: number, event: Event) {
   );
 }
 
-function onModeChange(index: number, event: Event) {
-  updateField(index, "mode", eventTarget<HTMLSelectElement>(event).value as "allow" | "deny");
+function onModeSelect(index: number, value: string) {
+  updateField(index, "mode", value as "allow" | "deny");
 }
 
 function onPatternsInput(index: number, event: Event) {
@@ -346,16 +351,24 @@ function onIpv4OnlyChange(index: number, event: Event) {
 .action-button {
   padding: 10px 14px;
   color: var(--text);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.14)),
+    color-mix(in srgb, var(--surface) 90%, transparent);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
     0 10px 24px rgba(16, 33, 63, 0.08);
+  backdrop-filter: blur(16px) saturate(155%);
 }
 
 .link-button {
   padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04)),
+    color-mix(in srgb, var(--surface) 88%, transparent);
   color: var(--text);
+  backdrop-filter: blur(14px) saturate(150%);
 }
 
 .action-button:hover,
