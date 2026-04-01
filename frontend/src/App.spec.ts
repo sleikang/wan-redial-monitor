@@ -144,3 +144,56 @@ test("renders the monitor overview with WAN cards, event stream, and editor draw
   expect(wrapper.text()).toContain(t("zh-CN", "drawer.eyebrow"));
   expect(wrapper.text()).toContain(t("zh-CN", "drawer.close"));
 });
+
+test("loads data when the settings route is opened directly", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  api.fetchConfig.mockResolvedValue({
+    global: {
+      event_buffer_size: 200,
+      command_timeout_seconds: 20,
+      default_cooldown_seconds: 60,
+    },
+    wans: [
+      {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: {
+          type: "redial",
+          delay_seconds: 3,
+        },
+      },
+    ],
+  });
+  api.fetchEvents.mockResolvedValue({ items: [] });
+  api.fetchStatus.mockResolvedValue({ running_wan_ids: ["wan-main"], wans: [] });
+
+  router.push("/settings");
+  await router.isReady();
+
+  const wrapper = mount(App, {
+    global: {
+      plugins: [pinia, router],
+      stubs: {
+        teleport: true,
+      },
+    },
+  });
+
+  await flushPromises();
+
+  expect(api.fetchConfig).toHaveBeenCalled();
+  expect(wrapper.text()).toContain("Main WAN");
+  expect(wrapper.text()).toContain(t("zh-CN", "settings.workspace.globalTab"));
+  expect(wrapper.text()).toContain(t("zh-CN", "settings.global.title"));
+});

@@ -226,8 +226,11 @@ export const useAppStore = defineStore("app", {
     wans: [] as WanConfig[],
     events: [] as WanEvent[],
     selectedWanId: null as string | null,
+    selectedSettingsTab: "global" as "global" | "wan",
     loading: false,
     savingWanId: null as string | null,
+    savingGlobalConfig: false,
+    globalSavePromise: null as Promise<void> | null,
     streamStatus: "idle" as "idle" | "connecting" | "connected" | "error",
     error: null as string | null,
   }),
@@ -252,9 +255,14 @@ export const useAppStore = defineStore("app", {
     },
     openWanEditor(wanId: string) {
       this.selectedWanId = wanId;
+      this.selectedSettingsTab = "wan";
+    },
+    openGlobalSettings() {
+      this.selectedSettingsTab = "global";
     },
     closeWanEditor() {
       this.selectedWanId = null;
+      this.selectedSettingsTab = "global";
     },
     updateWanField<K extends keyof WanConfig>(wanId: string, key: K, value: WanConfig[K]) {
       const wan = this.wans.find((item) => item.id === wanId);
@@ -339,8 +347,31 @@ export const useAppStore = defineStore("app", {
       }
     },
     async saveWholeConfig(config: AppConfigPayload) {
-      const nextConfig = await saveConfig(toAppConfigPayload(config));
-      this.setConfig(nextConfig);
+      if (this.savingGlobalConfig && this.globalSavePromise) {
+        return this.globalSavePromise;
+      }
+
+      this.error = null;
+      this.savingGlobalConfig = true;
+
+      const promise = saveConfig(toAppConfigPayload(config))
+        .then((nextConfig) => {
+          this.setConfig(nextConfig);
+          this.error = null;
+        })
+        .catch((error) => {
+          this.error = error instanceof Error ? error.message : "Failed to save global config";
+          throw error;
+        })
+        .finally(() => {
+          if (this.globalSavePromise === promise) {
+            this.globalSavePromise = null;
+          }
+          this.savingGlobalConfig = false;
+        });
+
+      this.globalSavePromise = promise;
+      return promise;
     },
     setStreamStatus(status: "idle" | "connecting" | "connected" | "error") {
       this.streamStatus = status;

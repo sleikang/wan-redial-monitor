@@ -54,6 +54,59 @@ test("saveWholeConfig only accepts config payload fields", () => {
   expectTypeOf(store.saveWholeConfig).parameter(0).toEqualTypeOf<AppConfigPayload>();
 });
 
+test("tracks whether the settings workspace is focused on global settings or a WAN", () => {
+  const store = useAppStore();
+
+  expect(store.selectedSettingsTab).toBe("global");
+
+  store.openWanEditor("wan-main");
+  expect(store.selectedSettingsTab).toBe("wan");
+
+  store.openGlobalSettings();
+  expect(store.selectedSettingsTab).toBe("global");
+  expect(store.selectedWanId).toBe("wan-main");
+});
+
+test("saveWholeConfig tracks in-flight state, surfaces errors, and ignores duplicate submissions", async () => {
+  const store = useAppStore();
+  const saveDeferred = {
+    resolve: undefined as ((value: AppConfigPayload) => void) | undefined,
+    reject: undefined as ((reason?: unknown) => void) | undefined,
+  };
+
+  api.saveConfig.mockImplementation(
+    () =>
+      new Promise<AppConfigPayload>((resolve, reject) => {
+        saveDeferred.resolve = resolve;
+        saveDeferred.reject = reject;
+      }),
+  );
+
+  const payload = {
+    global: {
+      event_buffer_size: 300,
+      command_timeout_seconds: 25,
+      default_cooldown_seconds: 90,
+    },
+    wans: [],
+  };
+
+  const firstSave = store.saveWholeConfig(payload);
+  expect(store.savingGlobalConfig).toBe(true);
+  expect(store.error).toBeNull();
+
+  const duplicateSave = store.saveWholeConfig(payload);
+  await Promise.resolve();
+  expect(api.saveConfig).toHaveBeenCalledTimes(1);
+
+  saveDeferred.reject?.(new Error("global save failed"));
+  await expect(firstSave).rejects.toThrow("global save failed");
+  await expect(duplicateSave).rejects.toThrow("global save failed");
+
+  expect(store.savingGlobalConfig).toBe(false);
+  expect(store.error).toBe("global save failed");
+});
+
 test("applies a WAN patch before the server responds", async () => {
   const store = useAppStore();
   store.wans = [

@@ -1,84 +1,28 @@
 <template>
-  <Teleport to="body">
+  <Teleport v-if="!inline" to="body">
     <transition name="drawer-fade">
       <div v-if="open && draft" class="drawer-backdrop" @click.self="emit('close')">
         <aside class="drawer-panel" :aria-label="t(resolvedLocale, 'drawer.aria')">
-          <header class="drawer-panel__header">
-            <div>
-              <p class="drawer-panel__eyebrow">{{ t(resolvedLocale, "drawer.eyebrow") }}</p>
-              <h2>{{ draft.display_name }}</h2>
-            </div>
-            <button class="drawer-panel__close" type="button" @click="emit('close')">
-              {{ t(resolvedLocale, "drawer.close") }}
-            </button>
-          </header>
-
-          <form class="drawer-panel__body" @submit.prevent="submit">
-            <BaseField :label="t(resolvedLocale, 'form.displayName')" required>
-              <input v-model="draft.display_name" name="display_name" class="field-control" type="text" />
-            </BaseField>
-
-            <div class="drawer-panel__grid">
-              <BaseField :label="t(resolvedLocale, 'form.enabled')">
-                <label class="toggle">
-                  <input v-model="draft.enabled" type="checkbox" />
-                  <span>{{ t(resolvedLocale, "drawer.monitorWan") }}</span>
-                </label>
-              </BaseField>
-
-              <BaseField :label="t(resolvedLocale, 'form.interfaceName')" required>
-                <input v-model="draft.interface_name" class="field-control" type="text" />
-              </BaseField>
-
-              <BaseField :label="t(resolvedLocale, 'form.checkIntervalSeconds')" required>
-                <input
-                  v-model.number="draft.check_interval_seconds"
-                  class="field-control"
-                  min="1"
-                  type="number"
-                />
-              </BaseField>
-
-              <BaseField :label="t(resolvedLocale, 'form.failureThreshold')" required>
-                <input
-                  v-model.number="draft.failure_threshold"
-                  class="field-control"
-                  min="1"
-                  type="number"
-                />
-              </BaseField>
-
-              <BaseField :label="t(resolvedLocale, 'form.cooldownSeconds')" required>
-                <input
-                  v-model.number="draft.cooldown_seconds"
-                  class="field-control"
-                  min="0"
-                  type="number"
-                />
-              </BaseField>
-            </div>
-
-            <ChecksEditor v-model="draft.checks" />
-            <RecoveryEditor v-model="draft.recovery" />
-
-            <footer class="drawer-panel__footer">
-              <button class="secondary-button" type="button" @click="emit('close')">
-                {{ t(resolvedLocale, "drawer.cancel") }}
-              </button>
-              <button class="primary-button" type="submit">
-                {{ saving ? t(resolvedLocale, "drawer.saving") : t(resolvedLocale, "drawer.save") }}
-              </button>
-            </footer>
-          </form>
+          <DrawerContent />
         </aside>
       </div>
     </transition>
   </Teleport>
+
+  <transition v-else name="drawer-fade">
+    <section
+      v-if="open && draft"
+      class="drawer-panel drawer-panel--inline"
+      :aria-label="t(resolvedLocale, 'drawer.aria')"
+    >
+      <DrawerContent />
+    </section>
+  </transition>
 </template>
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { ref, watch } from "vue";
+import { ref, watch, defineComponent, h } from "vue";
 
 import { t } from "../i18n";
 import { useLocaleStore } from "../stores/locale";
@@ -91,6 +35,7 @@ const props = defineProps<{
   open: boolean;
   wan: WanConfig | null;
   saving?: boolean;
+  inline?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -126,6 +71,163 @@ function submit() {
 
   emit("save", JSON.parse(JSON.stringify(draft.value)) as WanConfig);
 }
+
+const DrawerContent = defineComponent({
+  name: "DrawerContent",
+  setup() {
+    return () =>
+      h("div", { class: "drawer-panel__content" }, [
+        h("header", { class: "drawer-panel__header" }, [
+          h("div", [
+            h("p", { class: "drawer-panel__eyebrow" }, t(resolvedLocale.value, "drawer.eyebrow")),
+            h("h2", draft.value?.display_name ?? ""),
+          ]),
+          h(
+            "button",
+            {
+              class: "drawer-panel__close",
+              type: "button",
+              onClick: () => emit("close"),
+            },
+            t(resolvedLocale.value, "drawer.close"),
+          ),
+        ]),
+        h(
+          "form",
+          {
+            class: "drawer-panel__body",
+            onSubmit: (event: Event) => {
+              event.preventDefault();
+              submit();
+            },
+          },
+          [
+            h(BaseField, { label: t(resolvedLocale.value, "form.displayName"), required: true }, {
+              default: () =>
+                h("input", {
+                  name: "display_name",
+                  class: "field-control",
+                  type: "text",
+                  value: draft.value?.display_name ?? "",
+                  onInput: (event: Event) => {
+                    if (draft.value) {
+                      draft.value.display_name = (event.target as HTMLInputElement).value;
+                    }
+                  },
+                }),
+            }),
+            h("div", { class: "drawer-panel__grid" }, [
+              h(BaseField, { label: t(resolvedLocale.value, "form.enabled") }, {
+                default: () =>
+                  h("label", { class: "toggle" }, [
+                    h("input", {
+                      type: "checkbox",
+                      checked: draft.value?.enabled,
+                      onChange: (event: Event) => {
+                        if (draft.value) {
+                          draft.value.enabled = (event.target as HTMLInputElement).checked;
+                        }
+                      },
+                    }),
+                    h("span", t(resolvedLocale.value, "drawer.monitorWan")),
+                  ]),
+              }),
+              h(BaseField, { label: t(resolvedLocale.value, "form.interfaceName"), required: true }, {
+                default: () =>
+                  h("input", {
+                    class: "field-control",
+                    type: "text",
+                    value: draft.value?.interface_name ?? "",
+                    onInput: (event: Event) => {
+                      if (draft.value) {
+                        draft.value.interface_name = (event.target as HTMLInputElement).value;
+                      }
+                    },
+                  }),
+              }),
+              h(BaseField, { label: t(resolvedLocale.value, "form.checkIntervalSeconds"), required: true }, {
+                default: () =>
+                  h("input", {
+                    class: "field-control",
+                    min: 1,
+                    type: "number",
+                    value: draft.value?.check_interval_seconds ?? 1,
+                    onInput: (event: Event) => {
+                      if (draft.value) {
+                        draft.value.check_interval_seconds = Number((event.target as HTMLInputElement).value);
+                      }
+                    },
+                  }),
+              }),
+              h(BaseField, { label: t(resolvedLocale.value, "form.failureThreshold"), required: true }, {
+                default: () =>
+                  h("input", {
+                    class: "field-control",
+                    min: 1,
+                    type: "number",
+                    value: draft.value?.failure_threshold ?? 1,
+                    onInput: (event: Event) => {
+                      if (draft.value) {
+                        draft.value.failure_threshold = Number((event.target as HTMLInputElement).value);
+                      }
+                    },
+                  }),
+              }),
+              h(BaseField, { label: t(resolvedLocale.value, "form.cooldownSeconds"), required: true }, {
+                default: () =>
+                  h("input", {
+                    class: "field-control",
+                    min: 0,
+                    type: "number",
+                    value: draft.value?.cooldown_seconds ?? 0,
+                    onInput: (event: Event) => {
+                      if (draft.value) {
+                        draft.value.cooldown_seconds = Number((event.target as HTMLInputElement).value);
+                      }
+                    },
+                  }),
+              }),
+            ]),
+            h(ChecksEditor, {
+              modelValue: draft.value?.checks ?? [],
+              "onUpdate:modelValue": (checks) => {
+                if (draft.value) {
+                  draft.value.checks = checks;
+                }
+              },
+            }),
+            h(RecoveryEditor, {
+              modelValue: draft.value!.recovery,
+              "onUpdate:modelValue": (recovery) => {
+                if (draft.value) {
+                  draft.value.recovery = recovery;
+                }
+              },
+            }),
+            h("footer", { class: "drawer-panel__footer" }, [
+              h(
+                "button",
+                {
+                  class: "secondary-button",
+                  type: "button",
+                  onClick: () => emit("close"),
+                },
+                t(resolvedLocale.value, "drawer.cancel"),
+              ),
+              h(
+                "button",
+                {
+                  class: "primary-button",
+                  type: "submit",
+                },
+                props.saving ? t(resolvedLocale.value, "drawer.saving") : t(resolvedLocale.value, "drawer.save"),
+              ),
+            ]),
+          ],
+        ),
+      ]);
+  },
+});
 </script>
 
 <style scoped>
@@ -157,6 +259,16 @@ function submit() {
   border-left: 1px solid var(--surface-border);
   background: linear-gradient(180deg, var(--surface-strong), var(--surface));
   box-shadow: var(--shadow);
+}
+
+.drawer-panel--inline {
+  width: 100%;
+  height: auto;
+  padding: 22px;
+  border: 1px solid var(--surface-border);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
 }
 
 .drawer-panel__header {
