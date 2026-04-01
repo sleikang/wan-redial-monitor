@@ -2,7 +2,6 @@ import { defineStore } from "pinia";
 
 import { fetchConfig, fetchEvents, fetchStatus, patchWan, saveConfig } from "../lib/api";
 import type {
-  AppConfig,
   AppConfigPayload,
   HttpCheckConfig,
   IpRegexCheckConfig,
@@ -21,7 +20,7 @@ const DEFAULT_GLOBAL = {
   default_cooldown_seconds: 60,
 };
 
-function cloneWan(wan: WanConfig): WanConfig {
+function cloneWan(wan: WanConfigPayload | WanConfig): WanConfig {
   return {
     ...wan,
     checks: wan.checks.map((check) => toWanCheckPayload(check)),
@@ -199,6 +198,28 @@ function applyStatusToWan(wan: WanConfig, status?: WanStatus): WanConfig {
   };
 }
 
+function mergeWanRuntimeState(
+  currentWans: WanConfig[],
+  nextWans: WanConfigPayload[],
+): WanConfig[] {
+  const runtimeById = new Map(
+    currentWans.map((wan) => [
+      wan.id,
+      {
+        current_ip: wan.current_ip,
+        consecutive_failures: wan.consecutive_failures,
+        last_result: wan.last_result,
+        running: wan.running,
+      },
+    ]),
+  );
+
+  return nextWans.map((wan) => ({
+    ...cloneWan(wan),
+    ...runtimeById.get(wan.id),
+  }));
+}
+
 export const useAppStore = defineStore("app", {
   state: () => ({
     global: { ...DEFAULT_GLOBAL },
@@ -219,9 +240,9 @@ export const useAppStore = defineStore("app", {
     },
   },
   actions: {
-    setConfig(config: AppConfig) {
+    setConfig(config: AppConfigPayload) {
       this.global = { ...config.global };
-      this.wans = config.wans.map(cloneWan);
+      this.wans = mergeWanRuntimeState(this.wans, config.wans);
     },
     setEvents(events: WanEvent[]) {
       this.events = events.map(cloneEvent);

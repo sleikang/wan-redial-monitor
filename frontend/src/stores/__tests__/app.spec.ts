@@ -66,7 +66,17 @@ test("applies a WAN patch before the server responds", async () => {
   ];
 
   api.patchWan.mockImplementation(
-    () => new Promise((resolve) => setTimeout(() => resolve({ global: store.global, wans: store.wans }), 25)),
+    () =>
+      new Promise((resolve) =>
+        setTimeout(
+          () =>
+            resolve({
+              global: store.global,
+              wans: [createWan({ display_name: "Primary WAN" })],
+            }),
+          25,
+        ),
+      ),
   );
 
   const savePromise = store.saveWanPatch("wan-main", {
@@ -80,6 +90,10 @@ test("applies a WAN patch before the server responds", async () => {
   expect(api.patchWan).toHaveBeenCalledWith("wan-main", {
     display_name: "Primary WAN",
   });
+  expect(store.wans[0].current_ip).toBe("198.51.100.9");
+  expect(store.wans[0].consecutive_failures).toBe(2);
+  expect(store.wans[0].last_result).toBe("stale");
+  expect(store.wans[0].running).toBe(true);
 });
 
 test("rolls back an optimistic WAN patch on failure", async () => {
@@ -103,7 +117,7 @@ test("clears a stale save error when a retry succeeds", async () => {
 
   api.patchWan.mockResolvedValueOnce({
     global: store.global,
-    wans: store.wans,
+    wans: [createWan({ display_name: "Primary WAN" })],
   });
 
   await store.saveWanPatch("wan-main", { display_name: "Primary WAN" });
@@ -113,6 +127,14 @@ test("clears a stale save error when a retry succeeds", async () => {
 
 test("saveWholeConfig strips runtime and nested WAN fields before saving", async () => {
   const store = useAppStore();
+  store.wans = [
+    createWan({
+      current_ip: "198.51.100.9",
+      consecutive_failures: 2,
+      last_result: "stale",
+      running: true,
+    }),
+  ];
   const config = {
     global: {
       ...store.global,
@@ -164,7 +186,7 @@ test("saveWholeConfig strips runtime and nested WAN fields before saving", async
 
   api.saveConfig.mockResolvedValueOnce({
     global: store.global,
-    wans: store.wans,
+    wans: [createWan()],
   });
 
   await store.saveWholeConfig(config);
@@ -197,6 +219,10 @@ test("saveWholeConfig strips runtime and nested WAN fields before saving", async
       },
     ],
   });
+  expect(store.wans[0].current_ip).toBe("198.51.100.9");
+  expect(store.wans[0].consecutive_failures).toBe(2);
+  expect(store.wans[0].last_result).toBe("stale");
+  expect(store.wans[0].running).toBe(true);
 });
 
 test("saveWanPatch strips nested runtime fields from checks and recovery", async () => {
@@ -226,7 +252,7 @@ test("saveWanPatch strips nested runtime fields from checks and recovery", async
 
   api.patchWan.mockResolvedValueOnce({
     global: store.global,
-    wans: store.wans,
+    wans: [createWan({ checks: patch.checks, recovery: patch.recovery })],
   });
 
   await store.saveWanPatch("wan-main", patch);
@@ -270,6 +296,20 @@ test("saveWanPatch skips the API call for unchanged config fields", async () => 
   });
 
   expect(api.patchWan).not.toHaveBeenCalled();
+});
+
+test("saveWanPatch skips the API call for runtime-only patch fields", async () => {
+  const store = useAppStore();
+  store.wans = [createWan({ current_ip: "198.51.100.9", running: true })];
+
+  await store.saveWanPatch("wan-main", {
+    current_ip: "203.0.113.9",
+    running: false,
+  } as never);
+
+  expect(api.patchWan).not.toHaveBeenCalled();
+  expect(store.wans[0].current_ip).toBe("198.51.100.9");
+  expect(store.wans[0].running).toBe(true);
 });
 
 test("saveWanPatch ignores id changes and still rolls back other fields on failure", async () => {
