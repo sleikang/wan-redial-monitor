@@ -1,7 +1,8 @@
 import { createPinia, setActivePinia } from "pinia";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from "vitest";
 
 import { useAppStore } from "../app";
+import type { WanConfigPayload } from "../../types";
 
 const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
@@ -24,6 +25,12 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+});
+
+test("saveWanPatch only accepts config payload fields", () => {
+  const store = useAppStore();
+
+  expectTypeOf(store.saveWanPatch).parameter(1).toEqualTypeOf<Partial<WanConfigPayload>>();
 });
 
 test("applies a WAN patch before the server responds", async () => {

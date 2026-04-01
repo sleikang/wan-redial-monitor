@@ -1,4 +1,4 @@
-import type { AppConfig, WanEvent, WanStatus } from "../types";
+import type { AppConfig, WanConfigPayload, WanEvent, WanStatus } from "../types";
 
 const API_BASE = "/api";
 
@@ -42,7 +42,7 @@ export function saveConfig(config: AppConfig) {
   });
 }
 
-export function patchWan(wanId: string, patch: Record<string, unknown>) {
+export function patchWan(wanId: string, patch: WanConfigPayload) {
   return requestJson<AppConfig>(`/config/wans/${encodeURIComponent(wanId)}`, {
     method: "PATCH",
     body: JSON.stringify(patch),

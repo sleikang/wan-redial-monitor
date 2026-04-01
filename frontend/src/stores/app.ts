@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 
 import { fetchConfig, fetchEvents, fetchStatus, patchWan, saveConfig } from "../lib/api";
-import type { AppConfig, WanConfig, WanEvent, WanStatus } from "../types";
+import type { AppConfig, WanConfig, WanConfigPayload, WanEvent, WanStatus } from "../types";
 
 const DEFAULT_GLOBAL = {
   event_buffer_size: 200,
@@ -21,16 +21,29 @@ function cloneEvent(event: WanEvent): WanEvent {
   return { ...event };
 }
 
-function toWanConfigPatch(wan: WanConfig): Record<string, unknown> {
-  const { current_ip, consecutive_failures, last_result, running, ...configFields } = wan;
-  void current_ip;
-  void consecutive_failures;
-  void last_result;
-  void running;
+function toWanConfigPayload(wan: WanConfig): WanConfigPayload {
+  const {
+    id,
+    enabled,
+    display_name,
+    interface_name,
+    check_interval_seconds,
+    failure_threshold,
+    cooldown_seconds,
+    checks,
+    recovery,
+  } = wan;
+
   return {
-    ...configFields,
-    checks: wan.checks.map((check) => ({ ...check })),
-    recovery: { ...wan.recovery },
+    id,
+    enabled,
+    display_name,
+    interface_name,
+    check_interval_seconds,
+    failure_threshold,
+    cooldown_seconds,
+    checks: checks.map((check) => ({ ...check })),
+    recovery: { ...recovery },
   };
 }
 
@@ -138,7 +151,7 @@ export const useAppStore = defineStore("app", {
         this.loading = false;
       }
     },
-    async saveWanPatch(wanId: string, patch: Partial<WanConfig>) {
+    async saveWanPatch(wanId: string, patch: Partial<WanConfigPayload>) {
       const currentWan = this.wans.find((wan) => wan.id === wanId);
       if (!currentWan) {
         return;
@@ -146,11 +159,11 @@ export const useAppStore = defineStore("app", {
 
       const snapshot = cloneWan(currentWan);
       this.error = null;
-      const sanitizedPatch = toWanConfigPatch({
+      const sanitizedPatch = toWanConfigPayload({
         ...currentWan,
         ...patch,
       } as WanConfig);
-      this.patchWanLocally(wanId, sanitizedPatch as Partial<WanConfig>);
+      this.patchWanLocally(wanId, sanitizedPatch);
       this.savingWanId = wanId;
 
       try {

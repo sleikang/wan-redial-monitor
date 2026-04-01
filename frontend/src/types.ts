@@ -43,7 +43,7 @@ export interface RecoveryConfig {
   command?: string | null;
 }
 
-export interface WanConfig {
+export interface WanConfigPayload {
   id: string;
   enabled: boolean;
   display_name: string;
@@ -53,11 +53,16 @@ export interface WanConfig {
   cooldown_seconds: number;
   checks: WanCheckConfig[];
   recovery: RecoveryConfig;
+}
+
+export interface WanRuntimeState {
   current_ip?: string | null;
   consecutive_failures?: number;
   last_result?: string | null;
   running?: boolean;
 }
+
+export interface WanConfig extends WanConfigPayload, WanRuntimeState {}
 
 export interface AppConfig {
   global: GlobalConfig;
