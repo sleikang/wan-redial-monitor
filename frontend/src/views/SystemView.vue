@@ -4,6 +4,7 @@
       :eyebrow="t(resolvedLocale, 'nav.system')"
       :title="t(resolvedLocale, 'page.systemTitle')"
       :subtitle="t(resolvedLocale, 'page.systemSubtitle')"
+      :status="t(resolvedLocale, 'page.systemStatus')"
     />
   </section>
 </template>
