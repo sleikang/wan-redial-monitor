@@ -6,6 +6,8 @@ from sanic_testing.testing import SanicTestClient
 
 from wan_monitor.app import create_app
 from wan_monitor.device.openwrt import parse_interface_dump
+from wan_monitor.i18n.messages.en_US import MESSAGES as EN_US_MESSAGES
+from wan_monitor.i18n.messages.zh_CN import MESSAGES as ZH_CN_MESSAGES
 from wan_monitor.recovery.actions import build_redial_commands
 
 
@@ -189,8 +191,7 @@ def test_manual_recovery_returns_404_for_unknown_wan():
 
     assert response.status_code == 404
     assert response.json["code"] == "wan.not_found"
-    assert isinstance(response.json["message"], str)
-    assert response.json["message"]
+    assert response.json["message"] == ZH_CN_MESSAGES["wan.not_found"]
 
     english_app = create_app()
     request, english_response = SanicTestClient(english_app).post(
@@ -200,9 +201,7 @@ def test_manual_recovery_returns_404_for_unknown_wan():
 
     assert english_response.status_code == 404
     assert english_response.json["code"] == "wan.not_found"
-    assert isinstance(english_response.json["message"], str)
-    assert english_response.json["message"]
-    assert english_response.json["message"] != response.json["message"]
+    assert english_response.json["message"] == EN_US_MESSAGES["wan.not_found"]
 
 
 def test_patch_wan_config_rejects_id_change(tmp_path: Path):
@@ -216,8 +215,7 @@ def test_patch_wan_config_rejects_id_change(tmp_path: Path):
 
     assert response.status_code == 400
     assert response.json["code"] == "wan.id_immutable"
-    assert isinstance(response.json["message"], str)
-    assert response.json["message"]
+    assert response.json["message"] == EN_US_MESSAGES["wan.id_immutable"]
 
 
 def test_put_config_saves_to_disk(tmp_path):
