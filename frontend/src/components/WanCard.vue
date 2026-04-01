@@ -1,5 +1,8 @@
 <template>
-  <article class="wan-card" :class="[`wan-card--${tone}`, { 'wan-card--selected': selected }]">
+  <article
+    class="wan-card"
+    :class="[`wan-card--${tone}`, { 'wan-card--selected': selected, 'wan-card--compact': compact }]"
+  >
     <header class="wan-card__header">
       <div>
         <p class="wan-card__eyebrow">{{ t(resolvedLocale, "wan.card.eyebrow") }}</p>
@@ -28,7 +31,7 @@
         <dt>{{ t(resolvedLocale, "wan.card.failures") }}</dt>
         <dd>{{ wan.consecutive_failures ?? 0 }}</dd>
       </div>
-      <div>
+      <div v-if="!compact">
         <dt>{{ t(resolvedLocale, "wan.card.recovery") }}</dt>
         <dd>{{ recoveryLabel }}</dd>
       </div>
@@ -47,6 +50,7 @@ import type { WanConfig } from "../types";
 const props = defineProps<{
   wan: WanConfig;
   selected?: boolean;
+  compact?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -95,6 +99,11 @@ const recoveryLabel = computed(() =>
     background-color 180ms ease;
 }
 
+.wan-card--compact {
+  gap: 14px;
+  padding: 18px;
+}
+
 .wan-card:hover {
   transform: translateY(-2px);
 }
@@ -123,6 +132,10 @@ const recoveryLabel = computed(() =>
 .wan-card h2 {
   margin: 0;
   font-size: 1.15rem;
+}
+
+.wan-card--compact h2 {
+  font-size: 1.05rem;
 }
 
 .wan-card__button {
@@ -167,6 +180,10 @@ const recoveryLabel = computed(() =>
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 16px;
   margin: 0;
+}
+
+.wan-card--compact .wan-card__details {
+  gap: 12px 14px;
 }
 
 .wan-card__details dt {

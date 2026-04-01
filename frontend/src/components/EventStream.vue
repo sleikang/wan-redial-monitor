@@ -1,11 +1,11 @@
 <template>
-  <section class="event-stream">
+  <section class="event-stream" :class="{ 'event-stream--compact': compact }">
     <div class="event-stream__header">
       <div>
-        <p class="event-stream__eyebrow">{{ t(resolvedLocale, "events.eyebrow") }}</p>
+        <p v-if="!compact" class="event-stream__eyebrow">{{ t(resolvedLocale, "events.eyebrow") }}</p>
         <h2>{{ t(resolvedLocale, "events.title") }}</h2>
       </div>
-      <p class="event-stream__summary">
+      <p v-if="!compact" class="event-stream__summary">
         {{ t(resolvedLocale, "events.summary", { count: items.length }) }}
       </p>
     </div>
@@ -51,9 +51,15 @@ import type { WanEvent } from "../types";
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
-defineProps<{
-  items: WanEvent[];
-}>();
+withDefaults(
+  defineProps<{
+    items: WanEvent[];
+    compact?: boolean;
+  }>(),
+  {
+    compact: false,
+  },
+);
 </script>
 
 <style scoped>
@@ -66,6 +72,11 @@ defineProps<{
   border: 1px solid var(--surface-border);
   background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(16px) saturate(150%);
+}
+
+.event-stream--compact {
+  gap: 12px;
+  padding: 14px 16px;
 }
 
 .event-stream__header {
@@ -114,6 +125,10 @@ defineProps<{
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.event-stream--compact .event-stream__item {
+  padding: 12px 14px;
 }
 
 .event-stream__item-top {

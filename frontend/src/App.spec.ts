@@ -1,10 +1,11 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { t } from "./i18n";
 import App from "./App.vue";
 import { router } from "./router";
+import { useAppStore } from "./stores/app";
 import { useLocaleStore } from "./stores/locale";
 
 const api = vi.hoisted(() => ({
@@ -53,4 +54,93 @@ test("renders the shell in Chinese when the locale is zh-CN", async () => {
   expect(wrapper.text()).toContain(t("zh-CN", "nav.monitor"));
   expect(wrapper.text()).toContain(t("zh-CN", "app.title"));
   expect(wrapper.text()).toContain(t("zh-CN", "app.subtitle"));
+});
+
+test("renders the monitor overview with WAN cards, event stream, and editor drawer", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const appStore = useAppStore();
+  appStore.openWanEditor("wan-main");
+
+  api.fetchConfig.mockResolvedValue({
+    global: {
+      event_buffer_size: 200,
+      command_timeout_seconds: 20,
+      default_cooldown_seconds: 60,
+    },
+    wans: [
+      {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: {
+          type: "redial",
+          delay_seconds: 3,
+        },
+      },
+    ],
+  });
+  api.fetchEvents.mockResolvedValue({
+    items: [
+      {
+        type: "recovered",
+        wan_id: "wan-main",
+        message: "Recovered after redial",
+        ok: true,
+        timestamp: "2026-04-01T08:00:00Z",
+      },
+    ],
+  });
+  api.fetchStatus.mockResolvedValue({
+    running_wan_ids: ["wan-main"],
+    wans: [
+      {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: {
+          type: "redial",
+          delay_seconds: 3,
+        },
+        current_ip: "192.0.2.1",
+        consecutive_failures: 0,
+        last_result: "ok",
+        running: true,
+      },
+    ],
+  });
+
+  router.push("/monitor");
+  await router.isReady();
+
+  const wrapper = mount(App, {
+    global: {
+      plugins: [pinia, router],
+      stubs: {
+        teleport: true,
+      },
+    },
+  });
+
+  await flushPromises();
+
+  expect(wrapper.text()).toContain("Main WAN");
+  expect(wrapper.text()).toContain(t("zh-CN", "wan.card.interface"));
+  expect(wrapper.text()).toContain(t("zh-CN", "events.title"));
+  expect(wrapper.text()).toContain(t("zh-CN", "drawer.eyebrow"));
+  expect(wrapper.text()).toContain(t("zh-CN", "drawer.close"));
 });

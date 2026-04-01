@@ -6,6 +6,7 @@
       :subtitle="t(resolvedLocale, 'app.subtitle')"
       :status="t(resolvedLocale, 'page.monitorStatus')"
     />
+    <MonitorOverview />
   </section>
 </template>
 
@@ -14,6 +15,7 @@ import { storeToRefs } from "pinia";
 
 import { t } from "../i18n";
 import PageHeader from "../components/PageHeader.vue";
+import MonitorOverview from "../components/monitor/MonitorOverview.vue";
 import { useLocaleStore } from "../stores/locale";
 
 const localeStore = useLocaleStore();
