@@ -214,7 +214,7 @@ test("preserves settings editing context when navigating through the monitor rou
   expect(appStore.selectedWanId).toBe("wan-main");
   expect(appStore.selectedSettingsTab).toBe("wan");
   expect(wrapper.text()).toContain(t("zh-CN", "drawer.eyebrow"));
-  expect(wrapper.text()).toContain(t("zh-CN", "drawer.close"));
+  expect(wrapper.text()).toContain(t("zh-CN", "drawer.cancel"));
 });
 
 test("loads data when the settings route is opened directly", async () => {

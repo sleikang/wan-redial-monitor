@@ -22,6 +22,7 @@ test("renders localized labels in Chinese", () => {
       plugins: [pinia],
     },
     props: {
+      editable: true,
       wan: {
         id: "wan-main",
         enabled: true,
