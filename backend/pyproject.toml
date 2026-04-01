@@ -9,16 +9,17 @@ requires-python = ">=3.12"
 dependencies = [
   "sanic>=24.6.0",
   "PyYAML>=6.0.3",
+  "httpx>=0.28.1",
 ]
 
 [project.optional-dependencies]
 dev = [
   "pytest>=8.3.5",
+  "pytest-asyncio>=0.26.0",
   "sanic-testing>=24.6.0",
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.setuptools]
