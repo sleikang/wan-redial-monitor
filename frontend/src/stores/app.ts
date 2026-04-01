@@ -1,7 +1,19 @@
 import { defineStore } from "pinia";
 
 import { fetchConfig, fetchEvents, fetchStatus, patchWan, saveConfig } from "../lib/api";
-import type { AppConfig, WanConfig, WanConfigPayload, WanEvent, WanStatus } from "../types";
+import type {
+  AppConfig,
+  AppConfigPayload,
+  HttpCheckConfig,
+  IpRegexCheckConfig,
+  PingCheckConfig,
+  WanConfig,
+  WanConfigPayload,
+  WanCheckConfig,
+  RecoveryConfig,
+  WanEvent,
+  WanStatus,
+} from "../types";
 
 const DEFAULT_GLOBAL = {
   event_buffer_size: 200,
@@ -21,7 +33,7 @@ function cloneEvent(event: WanEvent): WanEvent {
   return { ...event };
 }
 
-function toWanConfigPayload(wan: WanConfig): WanConfigPayload {
+function toWanConfigPayload(wan: WanConfigPayload): WanConfigPayload {
   const {
     id,
     enabled,
@@ -45,6 +57,128 @@ function toWanConfigPayload(wan: WanConfig): WanConfigPayload {
     checks: checks.map((check) => ({ ...check })),
     recovery: { ...recovery },
   };
+}
+
+function toWanCheckPayload(check: WanCheckConfig): WanCheckConfig {
+  if (check.type === "ping") {
+    const payload: PingCheckConfig = {
+      type: "ping",
+      enabled: check.enabled,
+      targets: [...check.targets],
+      timeout_seconds: check.timeout_seconds,
+    };
+    return payload;
+  }
+
+  if (check.type === "http") {
+    const payload: HttpCheckConfig = {
+      type: "http",
+      enabled: check.enabled,
+      urls: [...check.urls],
+      timeout_seconds: check.timeout_seconds,
+    };
+
+    if (check.allowed_status_codes) {
+      payload.allowed_status_codes = [...check.allowed_status_codes];
+    }
+
+    return payload;
+  }
+
+  const payload: IpRegexCheckConfig = {
+    type: "ip_regex",
+    enabled: check.enabled,
+    mode: check.mode,
+    patterns: [...check.patterns],
+    ipv4_only: check.ipv4_only,
+  };
+  return payload;
+}
+
+function toRecoveryPayload(recovery: RecoveryConfig): RecoveryConfig {
+  const payload: RecoveryConfig = {
+    type: recovery.type,
+    delay_seconds: recovery.delay_seconds,
+  };
+
+  if ("command" in recovery) {
+    payload.command = recovery.command ?? null;
+  }
+
+  return payload;
+}
+
+function toAppConfigPayload(config: AppConfigPayload): AppConfigPayload {
+  return {
+    global: { ...config.global },
+    wans: config.wans.map(toWanConfigPayload),
+  };
+}
+
+function toWanConfigPatchPayload(
+  currentWan: WanConfig,
+  patch: Partial<WanConfigPayload>,
+): Partial<WanConfigPayload> {
+  const payload: Partial<WanConfigPayload> = {};
+
+  if (Object.prototype.hasOwnProperty.call(patch, "id") && patch.id !== currentWan.id) {
+    payload.id = patch.id;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(patch, "enabled") && patch.enabled !== currentWan.enabled) {
+    payload.enabled = patch.enabled;
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(patch, "display_name") &&
+    patch.display_name !== currentWan.display_name
+  ) {
+    payload.display_name = patch.display_name;
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(patch, "interface_name") &&
+    patch.interface_name !== currentWan.interface_name
+  ) {
+    payload.interface_name = patch.interface_name;
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(patch, "check_interval_seconds") &&
+    patch.check_interval_seconds !== currentWan.check_interval_seconds
+  ) {
+    payload.check_interval_seconds = patch.check_interval_seconds;
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(patch, "failure_threshold") &&
+    patch.failure_threshold !== currentWan.failure_threshold
+  ) {
+    payload.failure_threshold = patch.failure_threshold;
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(patch, "cooldown_seconds") &&
+    patch.cooldown_seconds !== currentWan.cooldown_seconds
+  ) {
+    payload.cooldown_seconds = patch.cooldown_seconds;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(patch, "checks") && patch.checks) {
+    const checks = patch.checks.map((check) => toWanCheckPayload(check));
+    if (JSON.stringify(checks) !== JSON.stringify(currentWan.checks.map((check) => toWanCheckPayload(check)))) {
+      payload.checks = checks;
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(patch, "recovery") && patch.recovery) {
+    const recovery = toRecoveryPayload(patch.recovery);
+    if (JSON.stringify(recovery) !== JSON.stringify(toRecoveryPayload(currentWan.recovery))) {
+      payload.recovery = recovery;
+    }
+  }
+
+  return payload;
 }
 
 function applyStatusToWan(wan: WanConfig, status?: WanStatus): WanConfig {
@@ -159,10 +293,7 @@ export const useAppStore = defineStore("app", {
 
       const snapshot = cloneWan(currentWan);
       this.error = null;
-      const sanitizedPatch = toWanConfigPayload({
-        ...currentWan,
-        ...patch,
-      } as WanConfig);
+      const sanitizedPatch = toWanConfigPatchPayload(currentWan, patch);
       this.patchWanLocally(wanId, sanitizedPatch);
       this.savingWanId = wanId;
 
@@ -178,8 +309,8 @@ export const useAppStore = defineStore("app", {
         this.savingWanId = null;
       }
     },
-    async saveWholeConfig(config: AppConfig) {
-      const nextConfig = await saveConfig(config);
+    async saveWholeConfig(config: AppConfigPayload) {
+      const nextConfig = await saveConfig(toAppConfigPayload(config));
       this.setConfig(nextConfig);
     },
     setStreamStatus(status: "idle" | "connecting" | "connected" | "error") {

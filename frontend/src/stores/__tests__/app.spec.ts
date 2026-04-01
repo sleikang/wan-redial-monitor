@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from "vitest";
 
 import { useAppStore } from "../app";
-import type { WanConfigPayload } from "../../types";
+import type { AppConfigPayload, WanConfigPayload } from "../../types";
 
 const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
@@ -31,6 +31,12 @@ test("saveWanPatch only accepts config payload fields", () => {
   const store = useAppStore();
 
   expectTypeOf(store.saveWanPatch).parameter(1).toEqualTypeOf<Partial<WanConfigPayload>>();
+});
+
+test("saveWholeConfig only accepts config payload fields", () => {
+  const store = useAppStore();
+
+  expectTypeOf(store.saveWholeConfig).parameter(0).toEqualTypeOf<AppConfigPayload>();
 });
 
 test("applies a WAN patch before the server responds", async () => {
@@ -67,15 +73,7 @@ test("applies a WAN patch before the server responds", async () => {
 
   await savePromise;
   expect(api.patchWan).toHaveBeenCalledWith("wan-main", {
-    id: "wan-main",
-    enabled: true,
     display_name: "Primary WAN",
-    interface_name: "wan",
-    check_interval_seconds: 10,
-    failure_threshold: 3,
-    cooldown_seconds: 60,
-    checks: [],
-    recovery: { type: "redial", delay_seconds: 3 },
   });
 });
 
@@ -130,4 +128,110 @@ test("clears a stale save error when a retry succeeds", async () => {
   await store.saveWanPatch("wan-main", { display_name: "Primary WAN" });
 
   expect(store.error).toBeNull();
+});
+
+test("saveWholeConfig strips runtime-only WAN fields before saving", async () => {
+  const store = useAppStore();
+  const config = {
+    global: { ...store.global },
+    wans: [
+      {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: { type: "redial", delay_seconds: 3 },
+        current_ip: "198.51.100.9",
+        consecutive_failures: 2,
+        last_result: "stale",
+        running: true,
+      },
+    ],
+  } as any;
+
+  api.saveConfig.mockResolvedValueOnce({
+    global: store.global,
+    wans: store.wans,
+  });
+
+  await store.saveWholeConfig(config);
+
+  expect(api.saveConfig).toHaveBeenCalledWith({
+    global: { ...store.global },
+    wans: [
+      {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: { type: "redial", delay_seconds: 3 },
+      },
+    ],
+  });
+});
+
+test("saveWanPatch strips nested runtime fields from checks and recovery", async () => {
+  const store = useAppStore();
+  store.wans = [
+    {
+      id: "wan-main",
+      display_name: "Main WAN",
+      enabled: true,
+      interface_name: "wan",
+      check_interval_seconds: 10,
+      failure_threshold: 3,
+      cooldown_seconds: 60,
+      checks: [],
+      recovery: { type: "redial", delay_seconds: 3 },
+    },
+  ] as any;
+
+  api.patchWan.mockResolvedValueOnce({
+    global: store.global,
+    wans: store.wans,
+  });
+
+  await store.saveWanPatch("wan-main", {
+    checks: [
+      {
+        type: "http",
+        enabled: true,
+        urls: ["https://example.com"],
+        timeout_seconds: 5,
+        allowed_status_codes: [200, 204],
+        extra_check_field: "ignored",
+      },
+    ] as any,
+    recovery: {
+      type: "custom_command",
+      delay_seconds: 7,
+      command: "echo ok",
+      extra_recovery_field: "ignored",
+    } as any,
+  });
+
+  expect(api.patchWan).toHaveBeenCalledWith("wan-main", {
+    checks: [
+      {
+        type: "http",
+        enabled: true,
+        urls: ["https://example.com"],
+        timeout_seconds: 5,
+        allowed_status_codes: [200, 204],
+      },
+    ],
+    recovery: {
+      type: "custom_command",
+      delay_seconds: 7,
+      command: "echo ok",
+    },
+  });
 });

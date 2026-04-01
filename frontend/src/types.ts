@@ -64,6 +64,11 @@ export interface WanRuntimeState {
 
 export interface WanConfig extends WanConfigPayload, WanRuntimeState {}
 
+export interface AppConfigPayload {
+  global: GlobalConfig;
+  wans: WanConfigPayload[];
+}
+
 export interface AppConfig {
   global: GlobalConfig;
   wans: WanConfig[];
