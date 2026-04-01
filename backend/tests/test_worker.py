@@ -1,11 +1,41 @@
+import asyncio
 from pathlib import Path
 import sys
 
 import pytest
+from sanic import Sanic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from wan_monitor.app import create_app
+from wan_monitor.events.bus import EventBus
+from wan_monitor.monitor.supervisor import MonitorSupervisor, diff_wan_ids
 from wan_monitor.monitor.worker import WorkerState, WanMonitorWorker, apply_iteration_result
+
+
+class WanConfigStub:
+    def __init__(self, wan_id: str, enabled: bool = True, revision: int = 0):
+        self.id = wan_id
+        self.enabled = enabled
+        self.revision = revision
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, WanConfigStub):
+            return NotImplemented
+        return (
+            self.id == other.id
+            and self.enabled == other.enabled
+            and self.revision == other.revision
+        )
+
+
+class SlottedWanConfigStub:
+    __slots__ = ("id", "enabled", "revision")
+
+    def __init__(self, wan_id: str, enabled: bool = True, revision: int = 0):
+        self.id = wan_id
+        self.enabled = enabled
+        self.revision = revision
 
 
 def test_failure_counter_reaches_threshold():
@@ -55,6 +85,93 @@ def test_failure_at_cooldown_boundary_counts_again():
     assert state.consecutive_failures == 3
     assert state.cooldown_until == 100
     assert triggered is True
+
+
+def test_diff_wan_ids_returns_start_stop_sets():
+    current_ids = {"wan-main", "wan-backup"}
+    next_ids = {"wan-main", "wan-mobile"}
+
+    start_ids, stop_ids = diff_wan_ids(current_ids, next_ids)
+
+    assert start_ids == {"wan-mobile"}
+    assert stop_ids == {"wan-backup"}
+
+
+@pytest.mark.asyncio
+async def test_apply_config_starts_new_wan():
+    supervisor = MonitorSupervisor()
+
+    await supervisor.apply_config([WanConfigStub("wan-main", enabled=True, revision=1)])
+
+    assert set(supervisor.tasks) == {"wan-main"}
+    assert supervisor.tasks["wan-main"].config.revision == 1
+    assert supervisor.tasks["wan-main"].cancelled is False
+
+
+@pytest.mark.asyncio
+async def test_apply_config_cancels_disabled_or_removed_wan():
+    supervisor = MonitorSupervisor()
+
+    await supervisor.apply_config(
+        [
+            WanConfigStub("wan-main", enabled=True, revision=1),
+            WanConfigStub("wan-backup", enabled=True, revision=1),
+        ]
+    )
+
+    main_task = supervisor.tasks["wan-main"]
+    backup_task = supervisor.tasks["wan-backup"]
+
+    await supervisor.apply_config([WanConfigStub("wan-main", enabled=True, revision=1)])
+    assert "wan-backup" not in supervisor.tasks
+    assert backup_task.cancelled is True
+
+    await supervisor.apply_config([WanConfigStub("wan-main", enabled=False, revision=1)])
+    assert "wan-main" not in supervisor.tasks
+    assert main_task.cancelled is True
+
+
+@pytest.mark.asyncio
+async def test_apply_config_restarts_mutated_slotted_config_for_same_wan_id():
+    supervisor = MonitorSupervisor()
+
+    config = SlottedWanConfigStub("wan-main", enabled=True, revision=1)
+    await supervisor.apply_config([config])
+    original_task = supervisor.tasks["wan-main"]
+
+    config.revision = 2
+    await supervisor.apply_config([config])
+
+    replacement_task = supervisor.tasks["wan-main"]
+
+    assert original_task.cancelled is True
+    assert replacement_task is not original_task
+    assert replacement_task.config.revision == 2
+    assert replacement_task.cancelled is False
+
+
+@pytest.mark.asyncio
+async def test_event_bus_bounds_history_and_queue():
+    bus = EventBus(buffer_size=2)
+
+    await bus.publish({"id": 1})
+    await bus.publish({"id": 2})
+    await bus.publish({"id": 3})
+
+    assert bus.snapshot() == [{"id": 2}, {"id": 3}]
+    assert bus.queue.maxsize == 2
+    assert bus.queue.qsize() == 2
+    assert [await bus.queue.get(), await bus.queue.get()] == [{"id": 2}, {"id": 3}]
+    bus.queue.task_done()
+    bus.queue.task_done()
+    await asyncio.wait_for(bus.queue.join(), timeout=0.1)
+
+
+def test_create_app_attaches_event_bus_and_supervisor():
+    app: Sanic = create_app()
+
+    assert hasattr(app.ctx, "event_bus")
+    assert hasattr(app.ctx, "monitor_supervisor")
 
 
 @pytest.mark.asyncio
@@ -107,20 +224,21 @@ async def test_run_loops_once_with_interval_and_can_stop_deterministically():
     run_iterations = []
 
     async def fake_checker(_wan_config):
+        run_iterations.append("iteration")
         return type("Result", (), {"ok": True, "reason": "ok"})()
 
     class FakeEventBus:
+        def __init__(self):
+            self.events = []
+
         async def publish(self, event):
-            events.append(event)
+            self.events.append(event)
 
     async def fake_recovery_runner(_wan_config, _reason):
         raise AssertionError("recovery should not run")
 
     async def fake_sleep(seconds):
         sleeps.append(seconds)
-
-    async def fake_run_iteration():
-        run_iterations.append("iteration")
 
     sleeps = []
 
@@ -131,9 +249,12 @@ async def test_run_loops_once_with_interval_and_can_stop_deterministically():
         event_bus=FakeEventBus(),
         clock=lambda: 100,
     )
-    worker.run_iteration = fake_run_iteration  # type: ignore[method-assign]
 
     await worker.run(stop_after_iterations=2, sleep=fake_sleep)
 
     assert run_iterations == ["iteration", "iteration"]
+    assert worker.event_bus.events == [
+        {"type": "check_result", "wan_id": "wan-main", "ok": True},
+        {"type": "check_result", "wan_id": "wan-main", "ok": True},
+    ]
     assert sleeps == [15]
