@@ -1,5 +1,5 @@
 <template>
-  <main class="app-shell">
+  <main class="app-shell" :lang="resolvedLocale">
     <div class="ambient ambient--one"></div>
     <div class="ambient ambient--two"></div>
 
@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { computed, onBeforeUnmount, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted, watchEffect } from "vue";
 
 import EventStream from "./components/EventStream.vue";
 import SystemHeader from "./components/SystemHeader.vue";
@@ -100,6 +100,14 @@ onMounted(() => {
       store.setStreamStatus("connected");
     },
   );
+});
+
+watchEffect(() => {
+  if (typeof document === "undefined") {
+    return;
+  }
+
+  document.documentElement.lang = resolvedLocale.value;
 });
 
 onBeforeUnmount(() => {
