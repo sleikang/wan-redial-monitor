@@ -1,0 +1,189 @@
+<template>
+  <section class="system-panel" :aria-label="t(resolvedLocale, 'system.runtime.title')">
+    <header class="system-panel__header">
+      <div>
+        <p class="system-panel__eyebrow">{{ t(resolvedLocale, "system.runtime.eyebrow") }}</p>
+        <h2>{{ t(resolvedLocale, "system.runtime.title") }}</h2>
+      </div>
+      <p class="system-panel__summary">
+        {{ t(resolvedLocale, "system.runtime.summary") }}
+      </p>
+    </header>
+
+    <div class="system-status-grid">
+      <article class="status-card">
+        <p>{{ t(resolvedLocale, "system.runtime.totalWans") }}</p>
+        <strong>{{ systemRuntimeSummary.totalWanCount }}</strong>
+      </article>
+      <article class="status-card">
+        <p>{{ t(resolvedLocale, "system.runtime.runningWans") }}</p>
+        <strong>{{ systemRuntimeSummary.runningWanCount }}</strong>
+      </article>
+      <article class="status-card">
+        <p>{{ t(resolvedLocale, "system.runtime.pausedWans") }}</p>
+        <strong>{{ systemRuntimeSummary.pausedWanCount }}</strong>
+      </article>
+      <article class="status-card status-card--accent">
+        <p>{{ t(resolvedLocale, "system.runtime.stream") }}</p>
+        <strong>{{ streamLabel }}</strong>
+      </article>
+    </div>
+
+    <dl class="system-status-meta">
+      <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.enabledWans") }}</dt>
+        <dd>{{ systemRuntimeSummary.enabledWanCount }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.events") }}</dt>
+        <dd>{{ systemRuntimeSummary.eventCount }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.discoveredInterfaces") }}</dt>
+        <dd>{{ systemRuntimeSummary.discoveredInterfaceCount }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.error") }}</dt>
+        <dd>{{ error ?? t(resolvedLocale, "system.runtime.errorNone") }}</dd>
+      </div>
+    </dl>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { storeToRefs } from "pinia";
+import { computed } from "vue";
+
+import { t } from "../../i18n";
+import { useAppStore } from "../../stores/app";
+import { useLocaleStore } from "../../stores/locale";
+
+const appStore = useAppStore();
+const localeStore = useLocaleStore();
+const { error, loading, systemRuntimeSummary } = storeToRefs(appStore);
+const { resolvedLocale } = storeToRefs(localeStore);
+
+const streamLabel = computed(() => {
+  if (loading.value) {
+    return t(resolvedLocale.value, "status.syncing");
+  }
+
+  if (systemRuntimeSummary.value.streamStatus === "connected") {
+    return t(resolvedLocale.value, "status.live");
+  }
+
+  if (systemRuntimeSummary.value.streamStatus === "connecting") {
+    return t(resolvedLocale.value, "status.connecting");
+  }
+
+  if (systemRuntimeSummary.value.streamStatus === "error" || error.value) {
+    return t(resolvedLocale.value, "status.streamError");
+  }
+
+  return t(resolvedLocale.value, "status.ready");
+});
+</script>
+
+<style scoped>
+.system-panel {
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+  border-radius: 28px;
+  border: 1px solid var(--surface-border);
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
+}
+
+.system-panel__header {
+  display: grid;
+  gap: 10px;
+}
+
+.system-panel__eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.system-panel h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.system-panel__summary {
+  margin: 0;
+  color: var(--muted);
+}
+
+.system-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.status-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 22px;
+  border: 1px solid var(--surface-border);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.status-card--accent {
+  background: linear-gradient(180deg, var(--accent-soft), rgba(255, 255, 255, 0.12));
+}
+
+.status-card p,
+.status-card strong {
+  margin: 0;
+}
+
+.status-card p {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.status-card strong {
+  font-size: 1.35rem;
+  letter-spacing: -0.04em;
+}
+
+.system-status-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.system-status-meta div {
+  display: grid;
+  gap: 4px;
+}
+
+.system-status-meta dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.system-status-meta dd {
+  margin: 0;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+@media (max-width: 720px) {
+  .system-status-grid,
+  .system-status-meta {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

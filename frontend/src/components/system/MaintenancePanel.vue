@@ -1,0 +1,108 @@
+<template>
+  <section class="system-panel" :aria-label="t(resolvedLocale, 'system.maintenance.title')">
+    <header class="system-panel__header">
+      <div>
+        <p class="system-panel__eyebrow">{{ t(resolvedLocale, "system.maintenance.eyebrow") }}</p>
+        <h2>{{ t(resolvedLocale, "system.maintenance.title") }}</h2>
+      </div>
+      <p class="system-panel__summary">
+        {{ t(resolvedLocale, "system.maintenance.summary") }}
+      </p>
+    </header>
+
+    <div class="maintenance-actions">
+      <button v-for="action in actions" :key="action.key" class="maintenance-button" disabled type="button">
+        <span>{{ t(resolvedLocale, action.key) }}</span>
+        <small>{{ t(resolvedLocale, "system.maintenance.disabled") }}</small>
+      </button>
+    </div>
+
+    <p class="maintenance-note">
+      {{ t(resolvedLocale, "system.maintenance.note") }}
+    </p>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { storeToRefs } from "pinia";
+
+import { t } from "../../i18n";
+import { useLocaleStore } from "../../stores/locale";
+
+const localeStore = useLocaleStore();
+const { resolvedLocale } = storeToRefs(localeStore);
+
+const actions = [
+  { key: "system.maintenance.reload" },
+  { key: "system.maintenance.restart" },
+  { key: "system.maintenance.backup" },
+] as const;
+</script>
+
+<style scoped>
+.system-panel {
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+  border-radius: 28px;
+  border: 1px solid var(--surface-border);
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
+}
+
+.system-panel__header {
+  display: grid;
+  gap: 10px;
+}
+
+.system-panel__eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.system-panel h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.system-panel__summary,
+.maintenance-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.maintenance-actions {
+  display: grid;
+  gap: 12px;
+}
+
+.maintenance-button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--muted);
+  text-align: left;
+  cursor: not-allowed;
+  opacity: 0.76;
+}
+
+.maintenance-button span,
+.maintenance-button small {
+  display: block;
+}
+
+.maintenance-button span {
+  font-weight: 700;
+  color: var(--text);
+}
+</style>

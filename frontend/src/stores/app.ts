@@ -305,10 +305,12 @@ export const useAppStore = defineStore("app", {
     events: [] as WanEvent[],
     selectedWanId: null as string | null,
     selectedSettingsTab: "global" as "global" | "wan",
+    hasLoadedDashboard: false,
     loading: false,
     savingWanId: null as string | null,
     savingGlobalConfig: false,
     globalSavePromise: null as Promise<void> | null,
+    dashboardLoadPromise: null as Promise<void> | null,
     streamStatus: "idle" as "idle" | "connecting" | "connected" | "error",
     error: null as string | null,
   }),
@@ -318,6 +320,74 @@ export const useAppStore = defineStore("app", {
     },
     runningWanCount(state): number {
       return state.wans.filter((wan) => wan.running).length;
+    },
+    discoveredInterfaces(state) {
+      const interfaces = new Map<
+        string,
+        {
+          interfaceName: string;
+          wanCount: number;
+          wanNames: string[];
+          runningWanCount: number;
+          enabledWanCount: number;
+          currentIp: string | null;
+        }
+      >();
+
+      for (const wan of state.wans) {
+        const existing = interfaces.get(wan.interface_name);
+        if (existing) {
+          existing.wanCount += 1;
+          existing.wanNames.push(wan.display_name);
+          existing.runningWanCount += wan.running ? 1 : 0;
+          existing.enabledWanCount += wan.enabled ? 1 : 0;
+          existing.currentIp ??= wan.current_ip ?? null;
+          continue;
+        }
+
+        interfaces.set(wan.interface_name, {
+          interfaceName: wan.interface_name,
+          wanCount: 1,
+          wanNames: [wan.display_name],
+          runningWanCount: wan.running ? 1 : 0,
+          enabledWanCount: wan.enabled ? 1 : 0,
+          currentIp: wan.current_ip ?? null,
+        });
+      }
+
+      return [...interfaces.values()].sort((left, right) =>
+        left.interfaceName.localeCompare(right.interfaceName),
+      );
+    },
+    systemRuntimeSummary(state): {
+      totalWanCount: number;
+      enabledWanCount: number;
+      runningWanCount: number;
+      pausedWanCount: number;
+      discoveredInterfaceCount: number;
+      eventCount: number;
+      streamStatus: "idle" | "connecting" | "connected" | "error";
+      hasConfig: boolean;
+      hasError: boolean;
+    } {
+      const totalWanCount = state.wans.length;
+      const enabledWanCount = state.wans.filter((wan) => wan.enabled).length;
+      const runningWanCount = state.wans.filter((wan) => wan.running).length;
+
+      return {
+        totalWanCount,
+        enabledWanCount,
+        runningWanCount,
+        pausedWanCount: totalWanCount - runningWanCount,
+        discoveredInterfaceCount: this.discoveredInterfaces.length,
+        eventCount: state.events.length,
+        streamStatus: state.streamStatus,
+        hasConfig: totalWanCount > 0,
+        hasError: Boolean(state.error),
+      };
+    },
+    shouldLoadDashboard(state): boolean {
+      return !state.hasLoadedDashboard && !state.loading;
     },
   },
   actions: {
@@ -376,6 +446,24 @@ export const useAppStore = defineStore("app", {
         wan.running = status.running_wan_ids.includes(wan.id);
       }
     },
+    async ensureDashboardLoaded() {
+      if (this.hasLoadedDashboard) {
+        return;
+      }
+
+      if (this.dashboardLoadPromise) {
+        return this.dashboardLoadPromise;
+      }
+
+      const promise = this.loadDashboard().finally(() => {
+        if (this.dashboardLoadPromise === promise) {
+          this.dashboardLoadPromise = null;
+        }
+      });
+
+      this.dashboardLoadPromise = promise;
+      return promise;
+    },
     async loadDashboard() {
       this.loading = true;
       this.error = null;
@@ -397,6 +485,8 @@ export const useAppStore = defineStore("app", {
         } catch {
           // Leave the config in place if status is not available yet.
         }
+
+        this.hasLoadedDashboard = true;
       } catch (error) {
         this.error = error instanceof Error ? error.message : "Failed to load dashboard";
       } finally {

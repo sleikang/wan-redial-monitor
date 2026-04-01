@@ -25,6 +25,6 @@ const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
 onMounted(() => {
-  void appStore.loadDashboard();
+  void appStore.ensureDashboardLoaded();
 });
 </script>

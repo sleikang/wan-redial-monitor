@@ -67,6 +67,118 @@ test("tracks whether the settings workspace is focused on global settings or a W
   expect(store.selectedWanId).toBe("wan-main");
 });
 
+test("ensureDashboardLoaded avoids duplicate full loads and skips once data exists", async () => {
+  const store = useAppStore();
+  const deferred = {
+    resolveConfig: undefined as ((value: AppConfigPayload) => void) | undefined,
+  };
+
+  api.fetchConfig.mockImplementation(
+    () =>
+      new Promise<AppConfigPayload>((resolve) => {
+        deferred.resolveConfig = resolve;
+      }),
+  );
+  api.fetchEvents.mockResolvedValue({ items: [] });
+  api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
+
+  const firstLoad = store.ensureDashboardLoaded();
+  const secondLoad = store.ensureDashboardLoaded();
+
+  expect(api.fetchConfig).toHaveBeenCalledTimes(1);
+  expect(api.fetchEvents).toHaveBeenCalledTimes(0);
+  expect(api.fetchStatus).toHaveBeenCalledTimes(0);
+  expect(store.dashboardLoadPromise).not.toBeNull();
+
+  deferred.resolveConfig?.({
+    global: {
+      event_buffer_size: 200,
+      command_timeout_seconds: 20,
+      default_cooldown_seconds: 60,
+    },
+    wans: [],
+  });
+
+  await Promise.all([firstLoad, secondLoad]);
+
+  expect(store.hasLoadedDashboard).toBe(true);
+
+  await store.ensureDashboardLoaded();
+
+  expect(api.fetchConfig).toHaveBeenCalledTimes(1);
+  expect(api.fetchEvents).toHaveBeenCalledTimes(1);
+  expect(api.fetchStatus).toHaveBeenCalledTimes(1);
+});
+
+test("derives discovered interfaces and runtime summary for the system workspace", () => {
+  const store = useAppStore();
+  store.wans = [
+    createWan({
+      id: "wan-main",
+      display_name: "Main WAN",
+      interface_name: "wan",
+      running: true,
+      current_ip: "192.0.2.10",
+    }),
+    createWan({
+      id: "wan-backup",
+      display_name: "Backup WAN",
+      interface_name: "wwan",
+      enabled: false,
+      running: false,
+      checks: [
+        {
+          type: "http",
+          enabled: true,
+          urls: ["https://example.com"],
+          timeout_seconds: 5,
+        },
+      ],
+    }),
+    createWan({
+      id: "wan-guest",
+      display_name: "Guest WAN",
+      interface_name: "wan",
+      running: false,
+    }),
+  ];
+  store.events = [
+    { type: "status", message: "ok" },
+    { type: "status", message: "warn" },
+  ];
+  store.streamStatus = "connected";
+
+  expect(store.discoveredInterfaces).toEqual([
+    {
+      interfaceName: "wan",
+      wanCount: 2,
+      wanNames: ["Main WAN", "Guest WAN"],
+      runningWanCount: 1,
+      enabledWanCount: 2,
+      currentIp: "192.0.2.10",
+    },
+    {
+      interfaceName: "wwan",
+      wanCount: 1,
+      wanNames: ["Backup WAN"],
+      runningWanCount: 0,
+      enabledWanCount: 0,
+      currentIp: null,
+    },
+  ]);
+  expect(store.systemRuntimeSummary).toEqual({
+    totalWanCount: 3,
+    enabledWanCount: 2,
+    runningWanCount: 1,
+    pausedWanCount: 2,
+    discoveredInterfaceCount: 2,
+    eventCount: 2,
+    streamStatus: "connected",
+    hasConfig: true,
+    hasError: false,
+  });
+});
+
 test("saveWholeConfig tracks in-flight state, surfaces errors, and ignores duplicate submissions", async () => {
   const store = useAppStore();
   const saveDeferred = {
