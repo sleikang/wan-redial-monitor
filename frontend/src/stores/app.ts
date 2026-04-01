@@ -24,8 +24,8 @@ const DEFAULT_GLOBAL = {
 function cloneWan(wan: WanConfig): WanConfig {
   return {
     ...wan,
-    checks: wan.checks.map((check) => ({ ...check })),
-    recovery: { ...wan.recovery },
+    checks: wan.checks.map((check) => toWanCheckPayload(check)),
+    recovery: toRecoveryPayload(wan.recovery),
   };
 }
 
@@ -294,6 +294,10 @@ export const useAppStore = defineStore("app", {
       const snapshot = cloneWan(currentWan);
       this.error = null;
       const sanitizedPatch = toWanConfigPatchPayload(currentWan, patch);
+      if (Object.keys(sanitizedPatch).length === 0) {
+        return;
+      }
+
       this.patchWanLocally(wanId, sanitizedPatch);
       this.savingWanId = wanId;
 

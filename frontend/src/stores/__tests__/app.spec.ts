@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from "vitest";
 
 import { useAppStore } from "../app";
-import type { AppConfigPayload, WanConfigPayload } from "../../types";
+import type { AppConfigPayload, WanConfig, WanConfigPayload } from "../../types";
 
 const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
@@ -13,6 +13,21 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("../../lib/api", () => api);
+
+function createWan(overrides: Partial<WanConfig> = {}): WanConfig {
+  return {
+    id: "wan-main",
+    display_name: "Main WAN",
+    enabled: true,
+    interface_name: "wan",
+    check_interval_seconds: 10,
+    failure_threshold: 3,
+    cooldown_seconds: 60,
+    checks: [],
+    recovery: { type: "redial", delay_seconds: 3 },
+    ...overrides,
+  };
+}
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -42,22 +57,13 @@ test("saveWholeConfig only accepts config payload fields", () => {
 test("applies a WAN patch before the server responds", async () => {
   const store = useAppStore();
   store.wans = [
-    {
-      id: "wan-main",
-      display_name: "Main WAN",
-      enabled: true,
-      interface_name: "wan",
-      check_interval_seconds: 10,
-      failure_threshold: 3,
-      cooldown_seconds: 60,
-      checks: [],
-      recovery: { type: "redial", delay_seconds: 3 },
+    createWan({
       current_ip: "198.51.100.9",
       consecutive_failures: 2,
       last_result: "stale",
       running: true,
-    },
-  ] as any;
+    }),
+  ];
 
   api.patchWan.mockImplementation(
     () => new Promise((resolve) => setTimeout(() => resolve({ global: store.global, wans: store.wans }), 25)),
@@ -65,8 +71,7 @@ test("applies a WAN patch before the server responds", async () => {
 
   const savePromise = store.saveWanPatch("wan-main", {
     display_name: "Primary WAN",
-    current_ip: "203.0.113.10",
-  } as any);
+  });
 
   expect(store.wans[0].display_name).toBe("Primary WAN");
   expect(store.wans[0].current_ip).toBe("198.51.100.9");
@@ -79,19 +84,7 @@ test("applies a WAN patch before the server responds", async () => {
 
 test("rolls back an optimistic WAN patch on failure", async () => {
   const store = useAppStore();
-  store.wans = [
-    {
-      id: "wan-main",
-      display_name: "Main WAN",
-      enabled: true,
-      interface_name: "wan",
-      check_interval_seconds: 10,
-      failure_threshold: 3,
-      cooldown_seconds: 60,
-      checks: [],
-      recovery: { type: "redial", delay_seconds: 3 },
-    },
-  ] as any;
+  store.wans = [createWan()];
 
   api.patchWan.mockRejectedValueOnce(new Error("save failed"));
 
@@ -106,19 +99,7 @@ test("rolls back an optimistic WAN patch on failure", async () => {
 test("clears a stale save error when a retry succeeds", async () => {
   const store = useAppStore();
   store.error = "old failure";
-  store.wans = [
-    {
-      id: "wan-main",
-      display_name: "Main WAN",
-      enabled: true,
-      interface_name: "wan",
-      check_interval_seconds: 10,
-      failure_threshold: 3,
-      cooldown_seconds: 60,
-      checks: [],
-      recovery: { type: "redial", delay_seconds: 3 },
-    },
-  ] as any;
+  store.wans = [createWan()];
 
   api.patchWan.mockResolvedValueOnce({
     global: store.global,
@@ -165,7 +146,18 @@ test("saveWholeConfig strips runtime and nested WAN fields before saving", async
         running: true,
       },
     ],
-  } as any;
+  } as AppConfigPayload & {
+    wans: Array<
+      WanConfig & {
+        current_ip: string;
+        consecutive_failures: number;
+        last_result: string;
+        running: boolean;
+        checks: Array<WanConfigPayload["checks"][number] & { extra_check_field: string }>;
+        recovery: WanConfigPayload["recovery"] & { extra_recovery_field: string };
+      }
+    >;
+  };
 
   api.saveConfig.mockResolvedValueOnce({
     global: store.global,
@@ -206,26 +198,8 @@ test("saveWholeConfig strips runtime and nested WAN fields before saving", async
 
 test("saveWanPatch strips nested runtime fields from checks and recovery", async () => {
   const store = useAppStore();
-  store.wans = [
-    {
-      id: "wan-main",
-      display_name: "Main WAN",
-      enabled: true,
-      interface_name: "wan",
-      check_interval_seconds: 10,
-      failure_threshold: 3,
-      cooldown_seconds: 60,
-      checks: [],
-      recovery: { type: "redial", delay_seconds: 3 },
-    },
-  ] as any;
-
-  api.patchWan.mockResolvedValueOnce({
-    global: store.global,
-    wans: store.wans,
-  });
-
-  await store.saveWanPatch("wan-main", {
+  store.wans = [createWan()];
+  const patch = {
     checks: [
       {
         type: "http",
@@ -235,14 +209,24 @@ test("saveWanPatch strips nested runtime fields from checks and recovery", async
         allowed_status_codes: [200, 204],
         extra_check_field: "ignored",
       },
-    ] as any,
+    ],
     recovery: {
       type: "custom_command",
       delay_seconds: 7,
       command: "echo ok",
       extra_recovery_field: "ignored",
-    } as any,
+    },
+  } as {
+    checks: Array<WanConfigPayload["checks"][number] & { extra_check_field: string }>;
+    recovery: WanConfigPayload["recovery"] & { extra_recovery_field: string };
+  };
+
+  api.patchWan.mockResolvedValueOnce({
+    global: store.global,
+    wans: store.wans,
   });
+
+  await store.saveWanPatch("wan-main", patch);
 
   expect(api.patchWan).toHaveBeenCalledWith("wan-main", {
     checks: [
@@ -260,4 +244,58 @@ test("saveWanPatch strips nested runtime fields from checks and recovery", async
       command: "echo ok",
     },
   });
+});
+
+test("saveWanPatch skips the API call when sanitization removes everything", async () => {
+  const store = useAppStore();
+  store.wans = [createWan({ current_ip: "198.51.100.9" })];
+
+  await store.saveWanPatch("wan-main", {});
+
+  expect(api.patchWan).not.toHaveBeenCalled();
+  expect(store.savingWanId).toBeNull();
+  expect(store.error).toBeNull();
+});
+
+test("rolls back nested check arrays after a failed optimistic save", async () => {
+  const store = useAppStore();
+  store.wans = [
+    createWan({
+      checks: [
+        {
+          type: "ping",
+          enabled: true,
+          targets: ["1.1.1.1"],
+          timeout_seconds: 3,
+        },
+      ],
+    }),
+  ];
+
+  api.patchWan.mockImplementation(async () => {
+    const firstCheck = store.wans[0].checks[0];
+    if (firstCheck.type === "ping") {
+      firstCheck.targets.push("9.9.9.9");
+    }
+    throw new Error("save failed");
+  });
+
+  await expect(
+    store.saveWanPatch("wan-main", {
+      checks: [
+        {
+          type: "ping",
+          enabled: true,
+          targets: ["8.8.8.8"],
+          timeout_seconds: 3,
+        },
+      ],
+    }),
+  ).rejects.toThrow("save failed");
+
+  const firstCheck = store.wans[0].checks[0];
+  expect(firstCheck.type).toBe("ping");
+  if (firstCheck.type === "ping") {
+    expect(firstCheck.targets).toEqual(["1.1.1.1"]);
+  }
 });
