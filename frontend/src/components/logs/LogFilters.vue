@@ -110,12 +110,24 @@ const clearFilters = logsStore.clearFilters;
 .log-filters__input,
 .log-filters__clear {
   min-height: 44px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--surface-border) 90%, rgba(255, 255, 255, 0.14));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.12));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 28px rgba(16, 33, 63, 0.08);
   color: var(--text);
   padding: 0 14px;
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+.log-filters__input::placeholder {
+  color: color-mix(in srgb, var(--text) 56%, transparent);
+}
+
+.log-filters__input:hover,
+.log-filters__clear:hover {
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--surface-border));
 }
 
 .log-filters__input:focus-visible,
@@ -127,6 +139,24 @@ const clearFilters = logsStore.clearFilters;
 .log-filters__clear {
   cursor: pointer;
   font-weight: 700;
+}
+
+.log-filters__controls select.log-filters__input {
+  appearance: none;
+  padding-right: 40px;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0)),
+    linear-gradient(45deg, transparent 50%, color-mix(in srgb, var(--text) 78%, white) 50%),
+    linear-gradient(135deg, color-mix(in srgb, var(--text) 78%, white) 50%, transparent 50%);
+  background-position:
+    0 0,
+    calc(100% - 22px) calc(50% - 3px),
+    calc(100% - 16px) calc(50% - 3px);
+  background-size:
+    100% 100%,
+    6px 6px,
+    6px 6px;
+  background-repeat: no-repeat;
 }
 
 @media (max-width: 900px) {

@@ -300,26 +300,36 @@ const DrawerContent = defineComponent({
 }
 
 .secondary-button {
-  padding: 11px 16px;
+  padding: 11px 18px;
   color: var(--text);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.16));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 10px 24px rgba(16, 33, 63, 0.1);
+    0 14px 30px rgba(16, 33, 63, 0.12);
+  backdrop-filter: blur(18px) saturate(165%);
 }
 
 .primary-button {
-  padding: 11px 18px;
+  padding: 11px 20px;
   color: white;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, white), var(--accent));
+  border-color: color-mix(in srgb, var(--accent) 62%, rgba(255, 255, 255, 0.28));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 84%, white), var(--accent));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 14px 30px color-mix(in srgb, var(--accent) 32%, transparent);
+    0 16px 34px color-mix(in srgb, var(--accent) 34%, transparent);
+  backdrop-filter: blur(18px) saturate(165%);
 }
 
 .primary-button:hover,
 .secondary-button:hover {
   transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 18px 36px rgba(16, 33, 63, 0.14);
 }
 
 .primary-button:focus-visible,

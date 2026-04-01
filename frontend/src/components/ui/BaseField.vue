@@ -94,7 +94,7 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 }
 
 .base-field :deep(.field-control::placeholder) {
-  color: color-mix(in srgb, var(--muted) 82%, transparent);
+  color: color-mix(in srgb, var(--text) 54%, transparent);
 }
 
 .base-field :deep(.field-control:hover) {
@@ -112,13 +112,24 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 .base-field :deep(select.field-control) {
   appearance: none;
   padding-right: 40px;
+  border-color: color-mix(in srgb, var(--surface-border) 92%, rgba(255, 255, 255, 0.18));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 12px 28px rgba(16, 33, 63, 0.1);
   background-image:
-    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0)),
+    linear-gradient(45deg, transparent 50%, color-mix(in srgb, var(--text) 78%, white) 50%),
+    linear-gradient(135deg, color-mix(in srgb, var(--text) 78%, white) 50%, transparent 50%);
   background-position:
+    0 0,
     calc(100% - 22px) calc(50% - 3px),
     calc(100% - 16px) calc(50% - 3px);
-  background-size: 6px 6px, 6px 6px;
+  background-size:
+    100% 100%,
+    6px 6px,
+    6px 6px;
   background-repeat: no-repeat;
 }
 
