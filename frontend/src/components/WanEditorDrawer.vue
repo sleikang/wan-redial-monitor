@@ -266,7 +266,7 @@ const DrawerContent = defineComponent({
 
 :deep(.drawer-panel__content) {
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 
 :deep(.drawer-panel__header) {
@@ -331,7 +331,7 @@ const DrawerContent = defineComponent({
 
 :deep(.drawer-panel__body) {
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 
 :deep(.drawer-panel__grid) {
@@ -344,7 +344,7 @@ const DrawerContent = defineComponent({
   display: flex;
   justify-content: end;
   gap: 12px;
-  padding-top: 4px;
+  padding-top: 2px;
 }
 
 :deep(.toggle) {

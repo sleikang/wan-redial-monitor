@@ -123,14 +123,14 @@ watch(
 <style scoped>
 .editor-section {
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
 
 .editor-section__header {
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
 }
 
 .editor-section__eyebrow {

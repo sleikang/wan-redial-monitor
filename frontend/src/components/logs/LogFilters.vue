@@ -86,8 +86,8 @@ const onTypeFilterChange = (value: string) => {
 <style scoped>
 .log-filters {
   display: grid;
-  gap: 18px;
-  padding: 18px;
+  gap: 16px;
+  padding: 16px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
   background: rgba(255, 255, 255, 0.14);
@@ -111,7 +111,7 @@ const onTypeFilterChange = (value: string) => {
 
 .log-filters__controls {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) auto;
   gap: 12px;
   align-items: end;
 }
@@ -126,7 +126,7 @@ const onTypeFilterChange = (value: string) => {
 
 .log-filters__input,
 .log-filters__clear {
-  min-height: 44px;
+  min-height: 52px;
   border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--surface-border) 90%, rgba(255, 255, 255, 0.14));
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.12));
@@ -134,7 +134,7 @@ const onTypeFilterChange = (value: string) => {
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 10px 28px rgba(16, 33, 63, 0.08);
   color: var(--text);
-  padding: 0 14px;
+  padding: 0 16px;
   backdrop-filter: blur(18px) saturate(150%);
 }
 
