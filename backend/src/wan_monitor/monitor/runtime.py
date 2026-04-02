@@ -90,6 +90,7 @@ def build_monitor_task_factory(
                         {
                             "type": "monitoring_error",
                             "wan_id": getattr(config, "id", None),
+                            "wan_display_name": getattr(config, "display_name", None),
                             "details": f"{exc.__class__.__name__}: {exc}",
                         }
                     )

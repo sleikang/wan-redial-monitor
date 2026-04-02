@@ -219,6 +219,20 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "monitor.check.http.failed_exception": "HTTP 检查失败：{url}，详情：{details}",
   "monitor.check.http.ok": "HTTP 检查成功：{url} -> {status_code}",
   "monitor.check.http.failed_status": "HTTP 检查失败：{url} -> {status_code}",
+  "system.interfaces.managedWan": "逻辑 WAN",
+  "system.interfaces.managedWanMissing": "未发现逻辑 wan",
+  "system.interfaces.managedWanSource": "通过 {source} 识别",
+  "system.interfaces.managedWanDiagnostics": "逻辑 WAN 诊断",
+  "system.interfaces.capabilityAvailable": "可用",
+  "system.interfaces.capabilityMissing": "缺失",
+  "system.interfaces.previousPage": "上一页",
+  "system.interfaces.nextPage": "下一页",
+  "system.interfaces.page": "第 {page} / {total} 页",
+  "system.interfaces.source.ubus-wan": "ubus wan 状态",
+  "system.interfaces.source.ifstatus-wan": "ifstatus wan",
+  "system.interfaces.source.ip-default-route": "默认路由",
+  "monitor.check.ping.command_missing": "设备缺少可用的 ping 命令，无法检查 {target}：{details}",
+  "drawer.remove": "删除 WAN",
 } as const;
 
 export default zhCN;

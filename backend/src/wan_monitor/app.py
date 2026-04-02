@@ -10,10 +10,11 @@ from wan_monitor.api.routes import build_api_blueprint
 from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.config.store import ConfigStore
 from wan_monitor.device.openwrt import (
+    detect_command_capabilities,
     normalize_interface_discovery_snapshot,
     parse_interface_dump,
     read_interface_discovery_snapshot,
-    read_managed_wan_dump,
+    read_managed_wan_snapshot,
 )
 from wan_monitor.events.bus import EventBus
 from wan_monitor.events.store import EventStore
@@ -94,10 +95,15 @@ def create_app(
     _bootstrap_config_path(resolved_config_path)
     provider = interface_dump_provider if interface_dump_provider is not None else read_interface_discovery_snapshot
     discovery_snapshot = normalize_interface_discovery_snapshot(provider())
+    managed_wan_snapshot = (
+        read_managed_wan_snapshot()
+        if interface_dump_provider is None
+        else {"dump": {"interface": []}, "source": "custom", "errors": []}
+    )
     discovered_interfaces = parse_interface_dump(discovery_snapshot["dump"])
     managed_wan_interfaces = [item for item in discovered_interfaces if item.get("interface_name") == "wan"]
     if interface_dump_provider is None and not managed_wan_interfaces:
-        managed_wan_interfaces = parse_interface_dump(read_managed_wan_dump())
+        managed_wan_interfaces = parse_interface_dump(managed_wan_snapshot["dump"])
     loaded_config = ConfigStore.load(resolved_config_path)
     reconciled_config, config_changed = reconcile_config_with_interfaces(loaded_config, managed_wan_interfaces)
     if config_changed:
@@ -114,6 +120,8 @@ def create_app(
     app.ctx.recovery_runner = run_command_sequence
     app.ctx.interface_dump_provider = provider
     app.ctx.interface_discovery_snapshot = discovery_snapshot
+    app.ctx.managed_wan_snapshot = managed_wan_snapshot
+    app.ctx.command_capabilities = detect_command_capabilities() if interface_dump_provider is None else {}
     app.ctx.monitor_supervisor = MonitorSupervisor(
         task_factory=(
             build_monitor_task_factory(

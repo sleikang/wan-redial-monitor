@@ -47,32 +47,75 @@ def _build_ping_command(target: str, timeout_seconds: int) -> list[str]:
     return ["ping", "-c", "1", target]
 
 
+def _build_ping_commands(target: str, timeout_seconds: int) -> list[list[str]]:
+    primary = _build_ping_command(target, timeout_seconds)
+    if sys.platform.startswith("win"):
+        return [primary]
+
+    commands = [primary]
+    fallback_commands = [
+        ["ping", "-c", "1", "-w", str(timeout_seconds), target],
+        ["busybox", "ping", "-c", "1", "-W", str(timeout_seconds), target],
+        ["busybox", "ping", "-c", "1", "-w", str(timeout_seconds), target],
+    ]
+    for command in fallback_commands:
+        if command not in commands:
+            commands.append(command)
+    return commands
+
+
+def _looks_like_ping_invocation_error(details: str) -> bool:
+    normalized = details.lower()
+    return any(
+        token in normalized
+        for token in ("usage:", "invalid option", "illegal option", "unrecognized option")
+    )
+
+
 async def run_ping(target: str, timeout_seconds: int) -> CheckResult:
-    try:
-        process = await asyncio.create_subprocess_exec(
-            *_build_ping_command(target, timeout_seconds),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+    command_missing_details: list[str] = []
+    last_error: CheckResult | None = None
+
+    for command in _build_ping_commands(target, timeout_seconds):
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+        except (OSError, NotImplementedError) as exc:
+            command_missing_details.append(str(exc))
+            continue
+
+        stdout, stderr = await process.communicate()
+        if process.returncode == 0:
+            return _result(True, "monitor.check.ping.ok", target=target)
+
+        details = stderr.decode().strip() or stdout.decode().strip()
+        last_error = (
+            _result(
+                False,
+                "monitor.check.ping.failed_with_details",
+                target=target,
+                details=details,
+            )
+            if details
+            else _result(False, "monitor.check.ping.failed", target=target)
         )
-    except (OSError, NotImplementedError) as exc:
-        return _result(
-            False,
-            "monitor.check.ping.failed_with_details",
-            target=target,
-            details=str(exc),
-        )
-    stdout, stderr = await process.communicate()
-    if process.returncode == 0:
-        return _result(True, "monitor.check.ping.ok", target=target)
-    details = stderr.decode().strip() or stdout.decode().strip()
-    if details:
-        return _result(
-            False,
-            "monitor.check.ping.failed_with_details",
-            target=target,
-            details=details,
-        )
-    return _result(False, "monitor.check.ping.failed", target=target)
+        if details and _looks_like_ping_invocation_error(details):
+            continue
+        return last_error
+
+    if last_error is not None:
+        return last_error
+
+    missing_details = " | ".join(command_missing_details) if command_missing_details else "ping unavailable"
+    return _result(
+        False,
+        "monitor.check.ping.command_missing",
+        target=target,
+        details=missing_details,
+    )
 
 
 async def run_http(url: str, timeout_seconds: int, allowed_status_codes: list[int]) -> CheckResult:

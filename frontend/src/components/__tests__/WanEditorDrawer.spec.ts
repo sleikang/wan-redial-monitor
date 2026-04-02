@@ -172,6 +172,35 @@ test("emits close when the footer cancel button is clicked", async () => {
   expect(wrapper.emitted("close")).toHaveLength(1);
 });
 
+test("emits remove for an existing WAN when requested", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const wrapper = mount(WanEditorDrawer, {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        teleport: true,
+      },
+    },
+    props: {
+      open: true,
+      wan: createWan(),
+      availableInterfaces,
+      allowRemove: true,
+    },
+  });
+
+  await wrapper.get(".danger-button").trigger("click");
+
+  expect(wrapper.emitted("remove")?.[0]?.[0]).toMatchObject({
+    id: "wan-main",
+  });
+});
+
 test("emits close when the backdrop itself is clicked in overlay mode", async () => {
   const pinia = createPinia();
   setActivePinia(pinia);

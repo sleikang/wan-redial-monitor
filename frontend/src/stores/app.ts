@@ -27,6 +27,7 @@ import type {
   SystemInterface,
   SystemMaintenanceAction,
   SystemMaintenanceActionId,
+  SystemInterfacesResponse,
   WanEvent,
   WanStatus,
   SystemRuntimeMetadata,
@@ -324,6 +325,8 @@ export const useAppStore = defineStore("app", {
     discoveredInterfaceItems: [] as SystemInterface[],
     interfaceDiscoverySource: "none" as InterfaceDiscoverySource,
     interfaceDiscoveryErrors: [] as string[],
+    interfaceCommandCapabilities: {} as Record<string, boolean>,
+    managedWanDiscovery: null as SystemInterfacesResponse["managed_wan"] | null,
     runtimeMetadata: null as SystemRuntimeMetadata | null,
     configFileMetadata: null as SystemConfigFileMetadata | null,
     maintenanceActions: [] as SystemMaintenanceAction[],
@@ -448,12 +451,20 @@ export const useAppStore = defineStore("app", {
       this.global = { ...config.global };
       this.wans = mergeWanRuntimeState(this.wans, config.wans);
     },
-    setDiscoveredInterfaces(items: SystemInterface[], source: InterfaceDiscoverySource = "none", errors: string[] = []) {
+    setDiscoveredInterfaces(
+      items: SystemInterface[],
+      source: InterfaceDiscoverySource = "none",
+      errors: string[] = [],
+      capabilities: Record<string, boolean> = {},
+      managedWan: SystemInterfacesResponse["managed_wan"] | null = null,
+    ) {
       this.discoveredInterfaceItems = [...items].sort((left, right) =>
         left.interface_name.localeCompare(right.interface_name),
       );
       this.interfaceDiscoverySource = source;
       this.interfaceDiscoveryErrors = [...errors];
+      this.interfaceCommandCapabilities = { ...capabilities };
+      this.managedWanDiscovery = managedWan ? { ...managedWan } : null;
     },
     setRuntimeMetadata(metadata: SystemRuntimeMetadata | null) {
       this.runtimeMetadata = metadata;
@@ -540,7 +551,13 @@ export const useAppStore = defineStore("app", {
       try {
         const [config, interfaces] = await Promise.all([fetchConfig(), fetchSystemInterfaces()]);
         this.setConfig(config);
-        this.setDiscoveredInterfaces(interfaces.items, interfaces.source, interfaces.errors);
+        this.setDiscoveredInterfaces(
+          interfaces.items,
+          interfaces.source,
+          interfaces.errors,
+          interfaces.capabilities ?? {},
+          interfaces.managed_wan ?? null,
+        );
 
         await this.refreshSystemDetails();
 
@@ -644,7 +661,13 @@ export const useAppStore = defineStore("app", {
         await runSystemMaintenance(actionId);
         const [config, interfaces] = await Promise.all([fetchConfig(), fetchSystemInterfaces()]);
         this.setConfig(config);
-        this.setDiscoveredInterfaces(interfaces.items, interfaces.source, interfaces.errors);
+        this.setDiscoveredInterfaces(
+          interfaces.items,
+          interfaces.source,
+          interfaces.errors,
+          interfaces.capabilities ?? {},
+          interfaces.managed_wan ?? null,
+        );
         await this.refreshSystemDetails();
       } catch (error) {
         this.error = error instanceof Error ? error.message : "Failed to run maintenance action";

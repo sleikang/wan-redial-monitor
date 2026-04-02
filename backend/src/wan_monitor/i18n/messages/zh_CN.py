@@ -14,6 +14,7 @@ MESSAGES = {
     "monitor.check.ping.ok": "ping 成功：{target}",
     "monitor.check.ping.failed_with_details": "ping 失败：{target}，详情：{details}",
     "monitor.check.ping.failed": "ping 失败：{target}",
+    "monitor.check.ping.command_missing": "设备缺少可用的 ping 命令，无法检查 {target}：{details}",
     "monitor.check.http.failed_exception": "HTTP 检查失败：{url}，详情：{details}",
     "monitor.check.http.ok": "HTTP 检查成功：{url} -> {status_code}",
     "monitor.check.http.failed_status": "HTTP 检查失败：{url} -> {status_code}",

@@ -30,7 +30,7 @@
           </div>
           <p class="log-list__message">{{ eventMessage(item.event) }}</p>
           <p class="log-list__meta">
-            <span v-if="item.event.wan_id">{{ item.event.wan_id }}</span>
+            <span v-if="eventWanLabel(item.event)">{{ eventWanLabel(item.event) }}</span>
             <span v-if="item.event.timestamp">{{ item.event.timestamp }}</span>
           </p>
         </button>
@@ -63,6 +63,7 @@ const annotatedFilteredEvents = computed(() =>
   })),
 );
 const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLocale.value, "logs.list.fallback");
+const eventWanLabel = (event: WanEvent) => event.wan_display_name ?? event.wan_id ?? null;
 </script>
 
 <style scoped>

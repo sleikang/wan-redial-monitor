@@ -36,7 +36,7 @@
         </div>
         <p class="event-stream__message">{{ eventMessage(event) }}</p>
         <p class="event-stream__meta">
-          <span v-if="event.wan_id">{{ event.wan_id }}</span>
+          <span v-if="eventWanLabel(event)">{{ eventWanLabel(event) }}</span>
           <span v-if="event.timestamp">{{ event.timestamp }}</span>
         </p>
       </li>
@@ -74,6 +74,7 @@ const props = withDefaults(
 const visibleItems = computed(() => props.items.slice(0, props.maxItems));
 const overflowCount = computed(() => Math.max(props.items.length - visibleItems.value.length, 0));
 const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLocale.value, "events.fallback");
+const eventWanLabel = (event: WanEvent) => event.wan_display_name ?? event.wan_id ?? null;
 </script>
 
 <style scoped>

@@ -74,9 +74,11 @@
         inline
         :open="Boolean(activeWan)"
         :saving="Boolean(activeWan && !creatingWan && savingWanId === activeWan.id)"
+        :allow-remove="Boolean(activeWan && !creatingWan)"
         :wan="activeWan"
         :available-interfaces="availableInterfaces"
         @close="showGlobalSettings"
+        @remove="handleWanRemove"
         @save="handleWanSave"
       />
     </div>
@@ -200,6 +202,23 @@ async function handleGlobalSave(nextGlobal: GlobalConfig) {
     global: nextGlobal,
     wans: wans.value,
   });
+}
+
+async function handleWanRemove(wanToRemove: WanConfig) {
+  await appStore.saveWholeConfig({
+    global: global.value,
+    wans: wans.value.filter((wan) => wan.id !== wanToRemove.id),
+  });
+
+  creatingWan.value = null;
+  const remaining = wans.value.filter((wan) => wan.id !== wanToRemove.id);
+  const nextWan = remaining[0];
+  if (nextWan) {
+    appStore.openWanEditor(nextWan.id);
+    return;
+  }
+
+  appStore.openGlobalSettings();
 }
 </script>
 

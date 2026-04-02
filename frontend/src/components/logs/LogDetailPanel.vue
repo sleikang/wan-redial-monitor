@@ -15,7 +15,7 @@
       <dl class="log-detail-panel__meta">
         <div>
           <dt>{{ t(resolvedLocale, "logs.detail.meta.wan") }}</dt>
-          <dd>{{ selectedEvent.wan_id ?? "—" }}</dd>
+          <dd>{{ selectedEvent.wan_display_name ?? selectedEvent.wan_id ?? "—" }}</dd>
         </div>
         <div>
           <dt>{{ t(resolvedLocale, "logs.detail.meta.timestamp") }}</dt>

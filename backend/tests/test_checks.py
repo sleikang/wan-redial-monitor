@@ -91,8 +91,40 @@ async def test_run_ping_returns_failed_result_when_command_is_unavailable(monkey
     result = await checks.run_ping(target="1.1.1.1", timeout_seconds=3)
 
     assert result.ok is False
-    assert result.reason_code == "monitor.check.ping.failed_with_details"
+    assert result.reason_code == "monitor.check.ping.command_missing"
     assert "ping not found" in result.reason
+
+
+@pytest.mark.asyncio
+async def test_run_ping_retries_with_busybox_style_flags_after_usage_error(monkeypatch):
+    calls: list[list[str]] = []
+
+    class FakeProcess:
+        def __init__(self, returncode: int, stdout: bytes = b"", stderr: bytes = b""):
+            self.returncode = returncode
+            self._stdout = stdout
+            self._stderr = stderr
+
+        async def communicate(self):
+            return self._stdout, self._stderr
+
+    async def fake_create_subprocess_exec(*args, **kwargs):
+        command = list(args)
+        calls.append(command)
+        if command[:4] == ["ping", "-c", "1", "-W"]:
+            return FakeProcess(1, stderr=b"invalid option -- W\nUsage: ping")
+        return FakeProcess(0)
+
+    monkeypatch.setattr(checks.sys, "platform", "linux")
+    monkeypatch.setattr(checks.asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
+
+    result = await checks.run_ping(target="1.1.1.1", timeout_seconds=3)
+
+    assert result.ok is True
+    assert calls == [
+        ["ping", "-c", "1", "-W", "3", "1.1.1.1"],
+        ["ping", "-c", "1", "-w", "3", "1.1.1.1"],
+    ]
 
 
 @pytest.mark.asyncio

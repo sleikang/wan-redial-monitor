@@ -14,6 +14,7 @@ MESSAGES = {
     "monitor.check.ping.ok": "ping ok: {target}",
     "monitor.check.ping.failed_with_details": "ping failed: {target}: {details}",
     "monitor.check.ping.failed": "ping failed: {target}",
+    "monitor.check.ping.command_missing": "ping command unavailable for {target}: {details}",
     "monitor.check.http.failed_exception": "http failed: {url}: {details}",
     "monitor.check.http.ok": "http ok: {url} -> {status_code}",
     "monitor.check.http.failed_status": "http failed: {url} -> {status_code}",

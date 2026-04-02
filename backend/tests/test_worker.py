@@ -293,6 +293,7 @@ def test_create_app_attaches_event_bus_and_supervisor():
 async def test_run_iteration_publishes_event_and_triggers_recovery():
     class WanConfig:
         id = "wan-main"
+        display_name = "Main WAN"
         failure_threshold = 2
         cooldown_seconds = 60
 
@@ -328,6 +329,7 @@ async def test_run_iteration_publishes_event_and_triggers_recovery():
         {
             "type": "check_result",
             "wan_id": "wan-main",
+            "wan_display_name": "Main WAN",
             "ok": False,
             "reason": "ping failed",
             "reason_code": None,
@@ -341,6 +343,7 @@ async def test_run_iteration_publishes_event_and_triggers_recovery():
 async def test_run_loops_once_with_interval_and_can_stop_deterministically():
     class WanConfig:
         id = "wan-main"
+        display_name = "Main WAN"
         failure_threshold = 3
         cooldown_seconds = 60
         check_interval_seconds = 15
@@ -381,6 +384,7 @@ async def test_run_loops_once_with_interval_and_can_stop_deterministically():
         {
             "type": "check_result",
             "wan_id": "wan-main",
+            "wan_display_name": "Main WAN",
             "ok": True,
             "reason": "ok",
             "reason_code": None,
@@ -389,6 +393,7 @@ async def test_run_loops_once_with_interval_and_can_stop_deterministically():
         {
             "type": "check_result",
             "wan_id": "wan-main",
+            "wan_display_name": "Main WAN",
             "ok": True,
             "reason": "ok",
             "reason_code": None,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 import subprocess
 from collections.abc import Callable
@@ -79,25 +80,45 @@ def read_interface_dump(
 def read_managed_wan_dump(
     command_runner: Callable[[list[str]], str] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
+    return read_managed_wan_snapshot(command_runner=command_runner)["dump"]
+
+
+def read_managed_wan_snapshot(
+    command_runner: Callable[[list[str]], str] | None = None,
+) -> dict[str, Any]:
     runner = command_runner or _run_command
+    errors: list[str] = []
 
     try:
         payload = json.loads(runner(["ubus", "call", "network.interface.wan", "status"]))
         normalized = _normalize_single_interface_status(payload, interface_name="wan")
         if normalized is not None:
-            return {"interface": [normalized]}
-    except (RuntimeError, json.JSONDecodeError):
-        pass
+            return {"dump": {"interface": [normalized]}, "source": "ubus-wan", "errors": errors}
+    except (RuntimeError, json.JSONDecodeError) as exc:
+        errors.append(f"ubus wan unavailable: {exc}")
 
     try:
         payload = json.loads(runner(["ifstatus", "wan"]))
         normalized = _normalize_single_interface_status(payload, interface_name="wan")
         if normalized is not None:
-            return {"interface": [normalized]}
-    except (RuntimeError, json.JSONDecodeError):
-        pass
+            return {"dump": {"interface": [normalized]}, "source": "ifstatus-wan", "errors": errors}
+    except (RuntimeError, json.JSONDecodeError) as exc:
+        errors.append(f"ifstatus wan unavailable: {exc}")
 
-    return {"interface": []}
+    try:
+        routes = json.loads(runner(["ip", "-json", "route", "show", "default"]))
+        addresses = json.loads(runner(["ip", "-json", "addr", "show"]))
+        normalized = _normalize_default_route_wan(routes, addresses)
+        if normalized is not None:
+            return {
+                "dump": {"interface": [normalized]},
+                "source": "ip-default-route",
+                "errors": errors,
+            }
+    except (RuntimeError, json.JSONDecodeError) as exc:
+        errors.append(f"ip default route unavailable: {exc}")
+
+    return {"dump": {"interface": []}, "source": "none", "errors": errors}
 
 
 def read_interface_discovery_snapshot(
@@ -158,9 +179,23 @@ def _run_command(command: list[str]) -> str:
             text=True,
             encoding="utf-8",
         )
-    except (FileNotFoundError, subprocess.CalledProcessError) as exc:
-        raise RuntimeError("command failed") from exc
+    except FileNotFoundError as exc:
+        raise RuntimeError(f"{command[0]} not found") from exc
+    except subprocess.CalledProcessError as exc:
+        details = (exc.stderr or exc.stdout or "").strip()
+        if details:
+            raise RuntimeError(details) from exc
+        raise RuntimeError(f"{command[0]} exited with status {exc.returncode}") from exc
     return completed.stdout
+
+
+def detect_command_capabilities() -> dict[str, bool]:
+    return {
+        "ubus": shutil.which("ubus") is not None,
+        "ifstatus": shutil.which("ifstatus") is not None,
+        "ip": shutil.which("ip") is not None,
+        "ping": shutil.which("ping") is not None or shutil.which("busybox") is not None,
+    }
 
 
 def _build_dump_from_ip_json(
@@ -253,5 +288,48 @@ def _normalize_single_interface_status(
         "interface": interface_name,
         "device": payload.get("device") or payload.get("l3_device") or interface_name,
         "up": bool(payload.get("up")),
+        "ipv4-address": ipv4,
+    }
+
+
+def _normalize_default_route_wan(
+    routes: Any,
+    addresses: Any,
+) -> dict[str, Any] | None:
+    if not isinstance(routes, list) or not isinstance(addresses, list):
+        return None
+
+    device_name: str | None = None
+    for route in routes:
+        if not isinstance(route, dict):
+            continue
+        candidate = route.get("dev")
+        if isinstance(candidate, str) and candidate.strip():
+            device_name = candidate
+            break
+
+    if not device_name:
+        return None
+
+    ipv4: list[dict[str, str]] = []
+    is_up = False
+    for address_info in addresses:
+        if not isinstance(address_info, dict) or address_info.get("ifname") != device_name:
+            continue
+
+        is_up = bool(address_info.get("operstate") == "UP")
+        ipv4 = [
+            {"address": item["local"]}
+            for item in address_info.get("addr_info", [])
+            if isinstance(item, dict)
+            and item.get("family") == "inet"
+            and isinstance(item.get("local"), str)
+        ]
+        break
+
+    return {
+        "interface": "wan",
+        "device": device_name,
+        "up": is_up,
         "ipv4-address": ipv4,
     }

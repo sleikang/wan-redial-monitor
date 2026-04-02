@@ -14,10 +14,12 @@ from wan_monitor.app import (
     example_config_text,
 )
 from wan_monitor.device.openwrt import (
+    detect_command_capabilities,
     parse_interface_dump,
     read_interface_discovery_snapshot,
     read_interface_dump,
     read_managed_wan_dump,
+    read_managed_wan_snapshot,
 )
 from wan_monitor.i18n.messages.en_US import MESSAGES as EN_US_MESSAGES
 from wan_monitor.i18n.messages.zh_CN import MESSAGES as ZH_CN_MESSAGES
@@ -213,6 +215,8 @@ def test_get_system_interfaces_returns_items():
     assert response.json["items"] == []
     assert "source" in response.json
     assert "errors" in response.json
+    assert "capabilities" in response.json
+    assert "managed_wan" in response.json
 
 
 def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
@@ -257,6 +261,7 @@ def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
     ]
     assert response.json["source"] == "custom"
     assert response.json["errors"] == []
+    assert response.json["managed_wan"]["detected"] is False
 
 
 def test_runtime_metadata_includes_expected_config_path(tmp_path: Path, monkeypatch):
@@ -518,7 +523,9 @@ def test_manual_recovery_happy_path_invokes_runner_and_records_events(tmp_path: 
     events = app.ctx.event_bus.snapshot()
     assert [event["type"] for event in events] == ["recovery_started", "recovery_finished"]
     assert events[0]["commands"] == expected_commands
+    assert events[0]["wan_display_name"] == "Main WAN"
     assert events[1]["ok"] is True
+    assert events[1]["wan_display_name"] == "Main WAN"
 
 
 def test_parse_interface_dump_returns_all_interfaces_without_wan_name_filter():
@@ -676,6 +683,68 @@ def test_read_managed_wan_dump_falls_back_to_ifstatus_wan():
                 "ipv4-address": [],
             }
         ]
+    }
+
+
+def test_read_managed_wan_snapshot_falls_back_to_ip_default_route():
+    calls: list[list[str]] = []
+
+    def fake_runner(command: list[str]) -> str:
+        calls.append(command)
+        if command == ["ubus", "call", "network.interface.wan", "status"]:
+            raise RuntimeError("ubus not found")
+        if command == ["ifstatus", "wan"]:
+            raise RuntimeError("ifstatus not found")
+        if command == ["ip", "-json", "route", "show", "default"]:
+            return json_module.dumps([{"dst": "default", "dev": "eth0"}])
+        if command == ["ip", "-json", "addr", "show"]:
+            return json_module.dumps(
+                [
+                    {
+                        "ifname": "eth0",
+                        "operstate": "UP",
+                        "addr_info": [{"family": "inet", "local": "198.51.100.10"}],
+                    }
+                ]
+            )
+        raise AssertionError(f"unexpected command: {command}")
+
+    snapshot = read_managed_wan_snapshot(command_runner=fake_runner)
+
+    assert calls == [
+        ["ubus", "call", "network.interface.wan", "status"],
+        ["ifstatus", "wan"],
+        ["ip", "-json", "route", "show", "default"],
+        ["ip", "-json", "addr", "show"],
+    ]
+    assert snapshot["source"] == "ip-default-route"
+    assert snapshot["dump"] == {
+        "interface": [
+            {
+                "interface": "wan",
+                "device": "eth0",
+                "up": True,
+                "ipv4-address": [{"address": "198.51.100.10"}],
+            }
+        ]
+    }
+
+
+def test_detect_command_capabilities_reports_known_commands(monkeypatch):
+    command_paths = {
+        "ubus": "/usr/bin/ubus",
+        "ifstatus": None,
+        "ip": "/usr/sbin/ip",
+        "ping": "/bin/ping",
+    }
+
+    monkeypatch.setattr("shutil.which", lambda command: command_paths.get(command))
+
+    assert detect_command_capabilities() == {
+        "ubus": True,
+        "ifstatus": False,
+        "ip": True,
+        "ping": True,
     }
 
 

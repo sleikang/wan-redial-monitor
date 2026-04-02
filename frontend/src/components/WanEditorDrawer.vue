@@ -38,11 +38,13 @@ const props = defineProps<{
   availableInterfaces?: SystemInterface[];
   saving?: boolean;
   inline?: boolean;
+  allowRemove?: boolean;
 }>();
 
 const emit = defineEmits<{
   (event: "close"): void;
   (event: "save", value: WanConfig): void;
+  (event: "remove", value: WanConfig): void;
 }>();
 
 const localeStore = useLocaleStore();
@@ -218,6 +220,20 @@ const DrawerContent = defineComponent({
               h(
                 "button",
                 {
+                  class: "danger-button",
+                  type: "button",
+                  disabled: !props.allowRemove || !draft.value,
+                  onClick: () => {
+                    if (draft.value) {
+                      emit("remove", JSON.parse(JSON.stringify(draft.value)) as WanConfig);
+                    }
+                  },
+                },
+                t(resolvedLocale.value, "drawer.remove"),
+              ),
+              h(
+                "button",
+                {
                   class: "secondary-button",
                   type: "button",
                   onClick: () => emit("close"),
@@ -310,7 +326,8 @@ const DrawerContent = defineComponent({
 }
 
 :deep(.primary-button),
-:deep(.secondary-button) {
+:deep(.secondary-button),
+:deep(.danger-button) {
   border: 0;
   border-radius: 999px;
   cursor: pointer;
@@ -330,20 +347,36 @@ const DrawerContent = defineComponent({
   background: var(--accent);
 }
 
+:deep(.danger-button) {
+  padding: 9px 14px;
+  color: color-mix(in srgb, var(--text) 88%, #f5bcc8 12%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02)),
+    color-mix(in srgb, rgba(160, 74, 94, 0.16) 68%, var(--surface) 32%);
+  border: 1px solid color-mix(in srgb, rgba(190, 95, 117, 0.46) 62%, var(--surface-border) 38%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 22px rgba(16, 33, 63, 0.08);
+  backdrop-filter: blur(16px) saturate(155%);
+}
+
 :deep(.primary-button:hover),
-:deep(.secondary-button:hover) {
+:deep(.secondary-button:hover),
+:deep(.danger-button:hover) {
   transform: translateY(-1px);
 }
 
 :deep(.primary-button:disabled),
-:deep(.secondary-button:disabled) {
+:deep(.secondary-button:disabled),
+:deep(.danger-button:disabled) {
   cursor: default;
   opacity: 0.72;
   transform: none;
 }
 
 :deep(.primary-button:focus-visible),
-:deep(.secondary-button:focus-visible) {
+:deep(.secondary-button:focus-visible),
+:deep(.danger-button:focus-visible) {
   outline: 2px solid color-mix(in srgb, var(--accent) 55%, white);
   outline-offset: 2px;
 }

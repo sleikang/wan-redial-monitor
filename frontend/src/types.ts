@@ -80,6 +80,7 @@ export interface AppConfig {
 export interface WanEvent {
   type: string;
   wan_id?: string | null;
+  wan_display_name?: string | null;
   message?: string;
   reason?: string;
   reason_code?: string;
@@ -109,6 +110,17 @@ export interface SystemInterfacesResponse {
   items: SystemInterface[];
   source: InterfaceDiscoverySource;
   errors: string[];
+  capabilities?: Record<string, boolean>;
+  managed_wan?: {
+    detected: boolean;
+    source: string;
+    errors: string[];
+    interface_name?: string | null;
+    device_name?: string | null;
+    current_ip?: string | null;
+    configured_wan_id?: string | null;
+    configured_display_name?: string | null;
+  };
 }
 
 export interface SystemRuntimeMetadata {

@@ -16,7 +16,7 @@ from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.device.openwrt import (
     normalize_interface_discovery_snapshot,
     parse_interface_dump,
-    read_managed_wan_dump,
+    read_managed_wan_snapshot,
 )
 from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
 
@@ -101,6 +101,8 @@ def build_api_blueprint() -> Blueprint:
                 config.wans,
                 source=snapshot["source"],
                 errors=snapshot["errors"],
+                capabilities=getattr(request.app.ctx, "command_capabilities", {}),
+                managed_wan_snapshot=getattr(request.app.ctx, "managed_wan_snapshot", None),
             )
         )
 
@@ -196,6 +198,7 @@ def build_api_blueprint() -> Blueprint:
             {
                 "type": "recovery_started",
                 "wan_id": wan.id,
+                "wan_display_name": wan.display_name,
                 "recovery_type": wan.recovery.type.value,
                 "commands": commands,
             }
@@ -206,6 +209,7 @@ def build_api_blueprint() -> Blueprint:
             {
                 "type": "recovery_finished",
                 "wan_id": wan.id,
+                "wan_display_name": wan.display_name,
                 "ok": ok,
                 "recovery_type": wan.recovery.type.value,
                 "results": results,
@@ -279,7 +283,9 @@ async def _reload_runtime(request: Request) -> dict[str, Any]:
         if item.get("interface_name") == "wan"
     ]
     if not managed_wan_interfaces:
-        managed_wan_interfaces = parse_interface_dump(read_managed_wan_dump())
+        managed_wan_snapshot = read_managed_wan_snapshot()
+        request.app.ctx.managed_wan_snapshot = managed_wan_snapshot
+        managed_wan_interfaces = parse_interface_dump(managed_wan_snapshot["dump"])
     reconciled_config, config_changed = reconcile_config_with_interfaces(
         loaded_config,
         managed_wan_interfaces,
