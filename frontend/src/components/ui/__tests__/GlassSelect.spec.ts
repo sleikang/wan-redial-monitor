@@ -20,9 +20,12 @@ test("opens, selects an option, and closes when clicking outside", async () => {
     },
   });
 
+  const trigger = wrapper.get('[data-glass-select-trigger]');
+  expect(trigger.text()).toContain("Redial");
+  expect(trigger.text()).not.toContain("Recovery action");
   expect(document.body.querySelector('[role="listbox"]')).toBeNull();
 
-  await wrapper.get('[data-glass-select-trigger]').trigger("click");
+  await trigger.trigger("click");
   expect(document.body.querySelector('[role="listbox"]')).not.toBeNull();
 
   (document.body.querySelector('[data-glass-select-option="custom_command"]') as HTMLButtonElement)?.click();

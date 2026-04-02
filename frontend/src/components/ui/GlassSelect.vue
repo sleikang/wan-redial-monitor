@@ -252,7 +252,7 @@ onBeforeUnmount(() => {
 .glass-select__trigger {
   width: 100%;
   min-height: 52px;
-  padding: 12px 50px 12px 16px;
+  padding: 0 50px 0 16px;
   border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
   border-radius: 18px;
   background:
@@ -289,6 +289,8 @@ onBeforeUnmount(() => {
   font-size: 0.98rem;
   font-weight: 600;
   line-height: 1.2;
+  display: flex;
+  align-items: center;
 }
 
 .glass-select__chevron {

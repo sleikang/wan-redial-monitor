@@ -77,6 +77,7 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 
 .base-field :deep(.field-control) {
   width: 100%;
+  min-height: 52px;
   border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
   border-radius: 18px;
   background:
@@ -87,9 +88,11 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
     inset 0 -1px 0 rgba(255, 255, 255, 0.06),
     0 14px 32px rgba(16, 33, 63, 0.1);
   color: var(--text);
-  padding: 12px 14px;
+  padding: 0 16px;
   outline: none;
   backdrop-filter: blur(22px) saturate(165%);
+  display: flex;
+  align-items: center;
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease,
@@ -150,6 +153,8 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 
 .base-field :deep(.field-control--textarea) {
   min-height: 96px;
+  padding: 12px 14px;
+  display: block;
   resize: vertical;
   line-height: 1.55;
   scrollbar-width: thin;
