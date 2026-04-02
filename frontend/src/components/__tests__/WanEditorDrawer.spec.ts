@@ -344,6 +344,9 @@ test("new wan tab becomes active while creating a draft", async () => {
   await wrapper.get('[data-settings-tab="create"]').trigger("click");
   await nextTick();
 
+  expect(wrapper.findAll(".wan-settings-workspace__tab")[1]?.classes()).not.toContain(
+    "wan-settings-workspace__tab--active",
+  );
   expect(wrapper.findAll(".wan-settings-workspace__tab")[2]?.classes()).toContain(
     "wan-settings-workspace__tab--active",
   );

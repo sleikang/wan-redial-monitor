@@ -42,10 +42,10 @@
         <button
           data-settings-tab="wan"
           class="wan-settings-workspace__tab"
-          :class="{ 'wan-settings-workspace__tab--active': selectedSettingsTab === 'wan' || Boolean(creatingWan) }"
+          :class="{ 'wan-settings-workspace__tab--active': selectedSettingsTab === 'wan' && !creatingWan }"
           role="tab"
           type="button"
-          :aria-pressed="selectedSettingsTab === 'wan' || Boolean(creatingWan)"
+          :aria-pressed="selectedSettingsTab === 'wan' && !creatingWan"
           :disabled="wans.length === 0 && !creatingWan"
           @click="showWanSettings"
         >

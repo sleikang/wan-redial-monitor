@@ -40,10 +40,9 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { t } from "../../i18n";
-import { connectEventStream } from "../../lib/stream";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
 import EventStream from "../EventStream.vue";
@@ -62,28 +61,6 @@ const pagedWans = computed(() =>
   wans.value.slice(currentPage.value * PAGE_SIZE, (currentPage.value + 1) * PAGE_SIZE),
 );
 const streamEvents = computed(() => [...events.value].reverse());
-
-let disconnectStream = () => {};
-
-onMounted(() => {
-  appStore.setStreamStatus("connecting");
-  disconnectStream = connectEventStream(
-    (event) => {
-      appStore.receiveStreamEvent(event);
-    },
-    () => {
-      appStore.setStreamStatus("error");
-    },
-    () => {
-      appStore.setStreamStatus("connected");
-    },
-  );
-});
-
-onBeforeUnmount(() => {
-  disconnectStream();
-  appStore.setStreamStatus("idle");
-});
 
 watch(
   () => wans.value.length,
