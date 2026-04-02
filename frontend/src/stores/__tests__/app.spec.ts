@@ -519,6 +519,7 @@ test("saveWholeConfig strips runtime and nested WAN fields before saving", async
         enabled: true,
         display_name: "Main WAN",
         interface_name: "wan",
+        check_mode: "all",
         check_interval_seconds: 10,
         failure_threshold: 3,
         cooldown_seconds: 60,
@@ -572,6 +573,7 @@ test("saveWholeConfig strips runtime and nested WAN fields before saving", async
         enabled: true,
         display_name: "Main WAN",
         interface_name: "wan",
+        check_mode: "all",
         check_interval_seconds: 10,
         failure_threshold: 3,
         cooldown_seconds: 60,
@@ -746,4 +748,28 @@ test("rolls back nested check arrays after a failed optimistic save", async () =
   if (firstCheck.type === "ping") {
     expect(firstCheck.targets).toEqual(["1.1.1.1"]);
   }
+});
+
+test("records a success toast after saving global settings", async () => {
+  const store = useAppStore();
+  api.saveConfig.mockResolvedValueOnce({
+    global: {
+      event_buffer_size: 240,
+      command_timeout_seconds: 22,
+      default_cooldown_seconds: 80,
+    },
+    wans: [],
+  });
+
+  await store.saveWholeConfig({
+    global: {
+      event_buffer_size: 240,
+      command_timeout_seconds: 22,
+      default_cooldown_seconds: 80,
+    },
+    wans: [],
+  });
+
+  expect(store.feedback?.kind).toBe("success");
+  expect(store.feedback?.message).toBeTruthy();
 });

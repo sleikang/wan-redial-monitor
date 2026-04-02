@@ -312,11 +312,41 @@ test("opens a draft WAN when the add button is clicked", async () => {
     },
   });
 
-  await wrapper.get("button:not([data-settings-tab])").trigger("click");
+  await wrapper.get('[data-settings-tab="create"]').trigger("click");
   await nextTick();
 
   expect(wrapper.text()).toContain(t("zh-CN", "settings.workspace.addWan"));
   expect(wrapper.find('[aria-label="接口名称"]').exists()).toBe(true);
+});
+
+test("new wan tab becomes active while creating a draft", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const appStore = useAppStore();
+  appStore.global = {
+    event_buffer_size: 200,
+    command_timeout_seconds: 20,
+    default_cooldown_seconds: 60,
+  };
+  appStore.wans = [createWan()];
+  appStore.discoveredInterfaceItems = availableInterfaces;
+
+  const wrapper = mount(WanSettingsWorkspace, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  await wrapper.get('[data-settings-tab="create"]').trigger("click");
+  await nextTick();
+
+  expect(wrapper.findAll(".wan-settings-workspace__tab")[2]?.classes()).toContain(
+    "wan-settings-workspace__tab--active",
+  );
 });
 
 test("renders interface selector options instead of a free-text interface input", () => {

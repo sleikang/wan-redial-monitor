@@ -7,6 +7,7 @@ export type RecoveryType =
 export const WAN_EVENT_KEY = Symbol("wan-event-key");
 
 export type CheckType = "ping" | "http" | "ip_regex";
+export type CheckMode = "all" | "any";
 
 export interface GlobalConfig {
   event_buffer_size: number;
@@ -50,6 +51,7 @@ export interface WanConfigPayload {
   enabled: boolean;
   display_name: string;
   interface_name: string;
+  check_mode?: CheckMode;
   check_interval_seconds: number;
   failure_threshold: number;
   cooldown_seconds: number;
@@ -153,4 +155,9 @@ export interface SystemMaintenanceResult {
   ok: boolean;
   wan_count?: number;
   backup_path?: string;
+}
+
+export interface AppFeedback {
+  kind: "success" | "error";
+  message: string;
 }

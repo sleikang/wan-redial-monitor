@@ -18,5 +18,9 @@ MESSAGES = {
     "monitor.check.http.failed_exception": "http failed: {url}: {details}",
     "monitor.check.http.ok": "http ok: {url} -> {status_code}",
     "monitor.check.http.failed_status": "http failed: {url} -> {status_code}",
+    "monitor.check.aggregate.any_succeeded": "{success_count}/{total_count} checks succeeded. WAN is healthy.",
+    "monitor.check.aggregate.any_failed": "All {total_count} checks failed. WAN is unhealthy.",
+    "monitor.check.aggregate.all_succeeded": "All {total_count} checks succeeded. WAN is healthy.",
+    "monitor.check.aggregate.all_failed": "{success_count}/{total_count} checks succeeded. WAN is unhealthy.",
     "monitor.check.none_enabled": "No health checks are enabled.",
 }

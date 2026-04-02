@@ -196,6 +196,9 @@ const enUS = {
   "checks.patternsHint": "One regex per line.",
   "checks.ipv4Only": "IPv4 only",
   "checks.preferIpv4": "Prefer IPv4 addresses",
+  "checks.judgementMode": "Judgement mode",
+  "checks.judgementMode.all": "All checks must pass",
+  "checks.judgementMode.any": "Any check may pass",
   "checks.type.ping": "Ping",
   "checks.type.http": "HTTP",
   "checks.type.ip_regex": "IP regex",
@@ -221,6 +224,8 @@ const enUS = {
   "events.ok": "ok",
   "events.error": "error",
   "events.fallback": "WAN {wanId}",
+  "feedback.configSaved": "Configuration saved.",
+  "feedback.wanSaved": "WAN settings saved.",
   "monitor.check.ip_regex.no_ip": "Interface has no IP.",
   "monitor.check.ip_regex.deny_matched": "IP {current_ip} matched a deny rule.",
   "monitor.check.ip_regex.deny_not_matched": "Did not match any deny rule.",
@@ -233,6 +238,10 @@ const enUS = {
   "monitor.check.http.failed_exception": "http failed: {url}: {details}",
   "monitor.check.http.ok": "http ok: {url} -> {status_code}",
   "monitor.check.http.failed_status": "http failed: {url} -> {status_code}",
+  "monitor.check.aggregate.any_succeeded": "{success_count}/{total_count} checks succeeded. WAN is healthy.",
+  "monitor.check.aggregate.any_failed": "All {total_count} checks failed. WAN is unhealthy.",
+  "monitor.check.aggregate.all_succeeded": "All {total_count} checks succeeded. WAN is healthy.",
+  "monitor.check.aggregate.all_failed": "{success_count}/{total_count} checks succeeded. WAN is unhealthy.",
 } as const;
 
 export default enUS;

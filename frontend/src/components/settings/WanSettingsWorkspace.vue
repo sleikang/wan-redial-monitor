@@ -52,7 +52,9 @@
           {{ t(resolvedLocale, "settings.workspace.wanTab") }}
         </button>
         <button
+          data-settings-tab="create"
           class="wan-settings-workspace__tab"
+          :class="{ 'wan-settings-workspace__tab--active': Boolean(creatingWan) }"
           type="button"
           :disabled="availableNewInterfaces.length === 0"
           @click="openCreateWan"
@@ -126,6 +128,7 @@ function createDraftWan(interfaceName: string): WanConfig {
     enabled: false,
     display_name: interfaceName,
     interface_name: interfaceName,
+    check_mode: "all",
     check_interval_seconds: 10,
     failure_threshold: 3,
     cooldown_seconds: 60,

@@ -61,8 +61,10 @@ def build_api_blueprint() -> Blueprint:
         event_bus = request.app.ctx.event_bus
         subscriber = event_bus.subscribe()
         idle_timeout = getattr(request.app.ctx, "stream_idle_timeout_seconds", None)
+        keepalive_limit = getattr(request.app.ctx, "stream_keepalive_limit", None)
 
         async def streaming(response):
+            keepalive_count = 0
             try:
                 while True:
                     if idle_timeout is None:
@@ -71,7 +73,11 @@ def build_api_blueprint() -> Blueprint:
                         try:
                             event = await asyncio.wait_for(subscriber.get(), timeout=idle_timeout)
                         except asyncio.TimeoutError:
-                            break
+                            await response.write(": keepalive\n\n")
+                            keepalive_count += 1
+                            if isinstance(keepalive_limit, int) and keepalive_count >= keepalive_limit:
+                                break
+                            continue
                     await response.write(f"data: {json_module.dumps(event)}\n\n")
             finally:
                 event_bus.unsubscribe(subscriber)

@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 
+import { t } from "../i18n";
 import {
   fetchConfig,
   fetchEvents,
@@ -14,7 +15,9 @@ import {
 } from "../lib/api";
 import { WAN_EVENT_KEY } from "../types";
 import type {
+  AppFeedback,
   AppConfigPayload,
+  CheckMode,
   HttpCheckConfig,
   InterfaceDiscoverySource,
   IpRegexCheckConfig,
@@ -32,6 +35,7 @@ import type {
   WanStatus,
   SystemRuntimeMetadata,
 } from "../types";
+import { useLocaleStore } from "./locale";
 
 const DEFAULT_GLOBAL = {
   event_buffer_size: 200,
@@ -42,6 +46,7 @@ const DEFAULT_GLOBAL = {
 function cloneWan(wan: WanConfigPayload | WanConfig): WanConfig {
   return {
     ...wan,
+    check_mode: wan.check_mode ?? "all",
     checks: wan.checks.map((check) => toWanCheckPayload(check)),
     recovery: toRecoveryPayload(wan.recovery),
   };
@@ -142,6 +147,7 @@ function toWanConfigPayload(wan: WanConfigPayload): WanConfigPayload {
     enabled,
     display_name,
     interface_name,
+    check_mode = "all",
     check_interval_seconds,
     failure_threshold,
     cooldown_seconds,
@@ -154,6 +160,7 @@ function toWanConfigPayload(wan: WanConfigPayload): WanConfigPayload {
     enabled,
     display_name,
     interface_name,
+    check_mode,
     check_interval_seconds,
     failure_threshold,
     cooldown_seconds,
@@ -240,6 +247,10 @@ function toWanConfigPatchPayload(
     patch.interface_name !== currentWan.interface_name
   ) {
     payload.interface_name = patch.interface_name;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(patch, "check_mode") && patch.check_mode !== currentWan.check_mode) {
+    payload.check_mode = patch.check_mode as CheckMode;
   }
 
   if (
@@ -337,6 +348,8 @@ export const useAppStore = defineStore("app", {
     loading: false,
     savingWanId: null as string | null,
     savingGlobalConfig: false,
+    feedback: null as AppFeedback | null,
+    feedbackTimeoutId: null as ReturnType<typeof setTimeout> | null,
     globalSavePromise: null as Promise<void> | null,
     dashboardLoadPromise: null as Promise<void> | null,
     streamStatus: "idle" as "idle" | "connecting" | "connected" | "error",
@@ -469,6 +482,23 @@ export const useAppStore = defineStore("app", {
     setRuntimeMetadata(metadata: SystemRuntimeMetadata | null) {
       this.runtimeMetadata = metadata;
     },
+    showFeedback(feedback: AppFeedback, durationMs = 2400) {
+      this.feedback = feedback;
+      if (this.feedbackTimeoutId) {
+        clearTimeout(this.feedbackTimeoutId);
+      }
+      this.feedbackTimeoutId = setTimeout(() => {
+        this.feedback = null;
+        this.feedbackTimeoutId = null;
+      }, durationMs);
+    },
+    clearFeedback() {
+      if (this.feedbackTimeoutId) {
+        clearTimeout(this.feedbackTimeoutId);
+        this.feedbackTimeoutId = null;
+      }
+      this.feedback = null;
+    },
     setConfigFileMetadata(metadata: SystemConfigFileMetadata | null) {
       this.configFileMetadata = metadata;
     },
@@ -588,6 +618,10 @@ export const useAppStore = defineStore("app", {
         const nextConfig = await patchWan(wanId, sanitizedPatch);
         this.setConfig(nextConfig);
         this.error = null;
+        this.showFeedback({
+          kind: "success",
+          message: t(useLocaleStore().resolvedLocale, "feedback.wanSaved"),
+        });
       } catch (error) {
         this.patchWanLocally(wanId, snapshot);
         this.error = error instanceof Error ? error.message : "Failed to save WAN";
@@ -608,6 +642,10 @@ export const useAppStore = defineStore("app", {
         .then((nextConfig) => {
           this.setConfig(nextConfig);
           this.error = null;
+          this.showFeedback({
+            kind: "success",
+            message: t(useLocaleStore().resolvedLocale, "feedback.configSaved"),
+          });
         })
         .catch((error) => {
           this.error = error instanceof Error ? error.message : "Failed to save global config";
@@ -617,7 +655,7 @@ export const useAppStore = defineStore("app", {
           if (this.globalSavePromise === promise) {
             this.globalSavePromise = null;
           }
-        this.savingGlobalConfig = false;
+          this.savingGlobalConfig = false;
         });
 
       this.globalSavePromise = promise;

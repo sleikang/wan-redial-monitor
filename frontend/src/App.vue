@@ -8,19 +8,27 @@
         <RouterView />
       </section>
     </div>
+    <AppToast />
   </main>
 </template>
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { watchEffect } from "vue";
+import { onBeforeUnmount, onMounted, watchEffect } from "vue";
 import { RouterView } from "vue-router";
 
+import AppToast from "./components/AppToast.vue";
 import AppNavigation from "./components/AppNavigation.vue";
+import { connectEventStream } from "./lib/stream";
+import { useAppStore } from "./stores/app";
 import { useLocaleStore } from "./stores/locale";
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
+const appStore = useAppStore();
+
+let disconnectStream: (() => void) | null = null;
+let hasOpenedStream = false;
 
 watchEffect(() => {
   if (typeof document === "undefined") {
@@ -28,5 +36,32 @@ watchEffect(() => {
   }
 
   document.documentElement.lang = resolvedLocale.value;
+});
+
+onMounted(() => {
+  void appStore.ensureDashboardLoaded();
+  appStore.setStreamStatus("connecting");
+  disconnectStream = connectEventStream(
+    (event) => {
+      appStore.setStreamStatus("connected");
+      appStore.receiveStreamEvent(event);
+    },
+    async () => {
+      appStore.setStreamStatus(hasOpenedStream ? "connecting" : "error");
+    },
+    async () => {
+      const shouldRefresh = hasOpenedStream;
+      hasOpenedStream = true;
+      appStore.setStreamStatus("connected");
+      if (shouldRefresh) {
+        await appStore.refreshSystemDetails();
+      }
+    },
+  );
+});
+
+onBeforeUnmount(() => {
+  disconnectStream?.();
+  disconnectStream = null;
 });
 </script>

@@ -21,6 +21,11 @@ class RecoveryType(StrEnum):
     REBOOT_DEVICE = "reboot_device"
 
 
+class CheckMode(StrEnum):
+    ALL = "all"
+    ANY = "any"
+
+
 def _require_mapping(value: Any, section: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ConfigValidationError(f"{section} must be a mapping")
@@ -255,6 +260,7 @@ class WanConfig:
     enabled: bool
     display_name: str
     interface_name: str
+    check_mode: CheckMode
     check_interval_seconds: int
     failure_threshold: int
     cooldown_seconds: int
@@ -270,6 +276,7 @@ class WanConfig:
             enabled=_require_bool(mapping.get("enabled"), "wan.enabled"),
             display_name=_require_str(mapping.get("display_name"), "wan.display_name"),
             interface_name=_require_str(mapping.get("interface_name"), "wan.interface_name"),
+            check_mode=_require_enum(mapping.get("check_mode", "all"), "wan.check_mode", CheckMode),
             check_interval_seconds=_require_positive_int(
                 mapping.get("check_interval_seconds"), "wan.check_interval_seconds"
             ),
@@ -289,6 +296,7 @@ class WanConfig:
             "enabled": self.enabled,
             "display_name": self.display_name,
             "interface_name": self.interface_name,
+            "check_mode": self.check_mode.value,
             "check_interval_seconds": self.check_interval_seconds,
             "failure_threshold": self.failure_threshold,
             "cooldown_seconds": self.cooldown_seconds,
@@ -311,6 +319,7 @@ def build_default_wan_config(interface_name: str) -> WanConfig:
             "enabled": False,
             "display_name": interface_name,
             "interface_name": interface_name,
+            "check_mode": "all",
             "check_interval_seconds": 10,
             "failure_threshold": 3,
             "cooldown_seconds": 60,

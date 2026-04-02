@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from wan_monitor.app import create_app
 from wan_monitor.events.bus import EventBus
 from wan_monitor.events.store import EventStore
+from wan_monitor.monitor.runtime import build_wan_checker
 from wan_monitor.monitor.supervisor import MonitorSupervisor, diff_wan_ids
 from wan_monitor.monitor.worker import WorkerState, WanMonitorWorker, apply_iteration_result
 
@@ -401,3 +402,127 @@ async def test_run_loops_once_with_interval_and_can_stop_deterministically():
         },
     ]
     assert sleeps == [15]
+
+
+@pytest.mark.asyncio
+async def test_build_wan_checker_emits_all_check_results_and_supports_any_mode(monkeypatch):
+    class PingCheck:
+        type = "ping"
+        enabled = True
+        targets = ["223.5.5.5"]
+        timeout_seconds = 3
+
+    class HttpCheck:
+        type = "http"
+        enabled = True
+        urls = ["https://example.com/generate_204"]
+        timeout_seconds = 5
+        allowed_status_codes = [204]
+
+    class WanConfig:
+        interface_name = "wan"
+        checks = [PingCheck(), HttpCheck()]
+        check_mode = "any"
+
+    async def fake_run_ping(_target: str, _timeout_seconds: int):
+        return type(
+            "PingResult",
+            (),
+            {
+                "ok": False,
+                "reason": "ping failed",
+                "reason_code": "monitor.check.ping.failed",
+                "reason_params": {"target": "223.5.5.5"},
+            },
+        )()
+
+    async def fake_run_http(_url: str, _timeout_seconds: int, _allowed_status_codes: list[int]):
+        return type(
+            "HttpResult",
+            (),
+            {
+                "ok": True,
+                "reason": "http ok",
+                "reason_code": "monitor.check.http.ok",
+                "reason_params": {"url": "https://example.com/generate_204", "status_code": 204},
+            },
+        )()
+
+    monkeypatch.setattr("wan_monitor.monitor.runtime.run_ping", fake_run_ping)
+    monkeypatch.setattr("wan_monitor.monitor.runtime.run_http", fake_run_http)
+
+    checker = build_wan_checker(lambda: {"interface": [{"interface": "wan"}]})
+    result = await checker(WanConfig())
+
+    assert result.ok is True
+    assert result.reason_code == "monitor.check.aggregate.any_succeeded"
+    assert [event["check_type"] for event in result.events] == ["ping", "http"]
+    assert [event["ok"] for event in result.events] == [False, True]
+
+
+@pytest.mark.asyncio
+async def test_worker_publishes_every_enabled_check_result_before_recovery():
+    class WanConfig:
+        id = "wan-main"
+        display_name = "Main WAN"
+        failure_threshold = 1
+        cooldown_seconds = 60
+
+    checker_result = type(
+        "CheckerResult",
+        (),
+        {
+            "ok": False,
+            "reason": "aggregate failed",
+            "reason_code": "monitor.check.aggregate.all_failed",
+            "reason_params": {},
+            "events": [
+                {
+                    "type": "check_result",
+                    "check_type": "ping",
+                    "ok": True,
+                    "reason": "ping ok",
+                    "reason_code": "monitor.check.ping.ok",
+                    "reason_params": {"target": "223.5.5.5"},
+                },
+                {
+                    "type": "check_result",
+                    "check_type": "http",
+                    "ok": False,
+                    "reason": "http failed",
+                    "reason_code": "monitor.check.http.failed_status",
+                    "reason_params": {"url": "https://example.com", "status_code": 500},
+                },
+            ],
+        },
+    )()
+
+    async def fake_checker(_wan_config):
+        return checker_result
+
+    class FakeEventBus:
+        def __init__(self):
+            self.events = []
+
+        async def publish(self, event):
+            self.events.append(event)
+
+    recovery_calls = []
+
+    async def fake_recovery_runner(wan_config, reason):
+        recovery_calls.append((wan_config.id, reason))
+
+    worker = WanMonitorWorker(
+        wan_config=WanConfig(),
+        checker=fake_checker,
+        recovery_runner=fake_recovery_runner,
+        event_bus=FakeEventBus(),
+        clock=lambda: 100,
+    )
+
+    await worker.run_iteration()
+
+    assert [event["check_type"] for event in worker.event_bus.events] == ["ping", "http"]
+    assert worker.event_bus.events[0]["wan_id"] == "wan-main"
+    assert worker.event_bus.events[1]["wan_display_name"] == "Main WAN"
+    assert recovery_calls == [("wan-main", "aggregate failed")]

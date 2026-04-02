@@ -201,10 +201,16 @@ const DrawerContent = defineComponent({
               }),
             ]),
             h(ChecksEditor, {
+              checkMode: draft.value?.check_mode ?? "all",
               modelValue: draft.value?.checks ?? [],
               "onUpdate:modelValue": (checks) => {
                 if (draft.value) {
                   draft.value.checks = checks;
+                }
+              },
+              "onUpdate:checkMode": (checkMode) => {
+                if (draft.value) {
+                  draft.value.check_mode = checkMode;
                 }
               },
             }),

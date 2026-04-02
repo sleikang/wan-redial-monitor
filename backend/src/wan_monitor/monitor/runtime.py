@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from wan_monitor.device.openwrt import normalize_interface_discovery_snapshot, parse_interface_dump
@@ -13,12 +13,17 @@ from wan_monitor.monitor.worker import WanMonitorWorker
 from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
 
 
+@dataclass(slots=True)
+class AggregatedCheckResult(CheckResult):
+    events: list[dict[str, Any]] = field(default_factory=list)
+
+
 def build_wan_checker(
     interface_dump_provider: Callable[[], object],
 ) -> Callable[[object], asyncio.Future[CheckResult]]:
     async def checker(wan_config: object) -> CheckResult:
         current_ip = _resolve_current_ip(interface_dump_provider, getattr(wan_config, "interface_name"))
-        last_success: CheckResult | None = None
+        check_results: list[tuple[str, CheckResult]] = []
 
         for check in getattr(wan_config, "checks", []):
             if not getattr(check, "enabled", True):
@@ -37,12 +42,48 @@ def build_wan_checker(
             else:
                 continue
 
-            if not result.ok:
-                return result
-            last_success = result
+            check_results.append((getattr(check, "type", "unknown"), result))
 
-        if last_success is not None:
-            return last_success
+        if check_results:
+            check_mode = getattr(wan_config, "check_mode", "all")
+            success_count = sum(1 for _, result in check_results if result.ok)
+            total_count = len(check_results)
+            if check_mode == "any":
+                aggregate = CheckResult.from_code(
+                    success_count > 0,
+                    "monitor.check.aggregate.any_succeeded"
+                    if success_count > 0
+                    else "monitor.check.aggregate.any_failed",
+                    success_count=success_count,
+                    total_count=total_count,
+                )
+            else:
+                aggregate = CheckResult.from_code(
+                    success_count == total_count,
+                    "monitor.check.aggregate.all_succeeded"
+                    if success_count == total_count
+                    else "monitor.check.aggregate.all_failed",
+                    success_count=success_count,
+                    total_count=total_count,
+                )
+
+            return AggregatedCheckResult(
+                ok=aggregate.ok,
+                reason=aggregate.reason,
+                reason_code=aggregate.reason_code,
+                reason_params=aggregate.reason_params,
+                events=[
+                    {
+                        "type": "check_result",
+                        "check_type": check_type,
+                        "ok": result.ok,
+                        "reason": result.reason,
+                        "reason_code": result.reason_code,
+                        "reason_params": result.reason_params,
+                    }
+                    for check_type, result in check_results
+                ],
+            )
 
         return CheckResult.from_code(True, "monitor.check.none_enabled")
 

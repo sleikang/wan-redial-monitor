@@ -18,5 +18,9 @@ MESSAGES = {
     "monitor.check.http.failed_exception": "HTTP 检查失败：{url}，详情：{details}",
     "monitor.check.http.ok": "HTTP 检查成功：{url} -> {status_code}",
     "monitor.check.http.failed_status": "HTTP 检查失败：{url} -> {status_code}",
+    "monitor.check.aggregate.any_succeeded": "{success_count}/{total_count} 项检测成功，WAN 判定为正常。",
+    "monitor.check.aggregate.any_failed": "{total_count} 项检测全部失败，WAN 判定为异常。",
+    "monitor.check.aggregate.all_succeeded": "{total_count} 项检测全部成功，WAN 判定为正常。",
+    "monitor.check.aggregate.all_failed": "{success_count}/{total_count} 项检测成功，WAN 判定为异常。",
     "monitor.check.none_enabled": "当前没有启用任何健康检查。",
 }

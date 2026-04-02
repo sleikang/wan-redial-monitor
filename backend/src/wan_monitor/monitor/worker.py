@@ -71,17 +71,28 @@ class WanMonitorWorker:
             now=now,
         )
 
-        await self.event_bus.publish(
-            {
-                "type": "check_result",
-                "wan_id": getattr(self.wan_config, "id"),
-                "wan_display_name": getattr(self.wan_config, "display_name", None),
-                "ok": bool(getattr(result, "ok")),
-                "reason": getattr(result, "reason", ""),
-                "reason_code": getattr(result, "reason_code", None),
-                "reason_params": getattr(result, "reason_params", {}),
-            }
-        )
+        events = getattr(result, "events", None)
+        if isinstance(events, list) and events:
+            for event in events:
+                await self.event_bus.publish(
+                    {
+                        "wan_id": getattr(self.wan_config, "id"),
+                        "wan_display_name": getattr(self.wan_config, "display_name", None),
+                        **event,
+                    }
+                )
+        else:
+            await self.event_bus.publish(
+                {
+                    "type": "check_result",
+                    "wan_id": getattr(self.wan_config, "id"),
+                    "wan_display_name": getattr(self.wan_config, "display_name", None),
+                    "ok": bool(getattr(result, "ok")),
+                    "reason": getattr(result, "reason", ""),
+                    "reason_code": getattr(result, "reason_code", None),
+                    "reason_params": getattr(result, "reason_params", {}),
+                }
+            )
 
         if triggered:
             await self.recovery_runner(self.wan_config, getattr(result, "reason", ""))

@@ -10,6 +10,15 @@
       </button>
     </div>
 
+    <BaseField :label="t(resolvedLocale, 'checks.judgementMode')">
+      <GlassSelect
+        :label="t(resolvedLocale, 'checks.judgementMode')"
+        :model-value="checkMode"
+        :options="checkPolicyOptions"
+        @update:model-value="emit('update:checkMode', $event as 'all' | 'any')"
+      />
+    </BaseField>
+
     <div v-if="checks.length === 0" class="empty-state">
       {{ t(resolvedLocale, "checks.empty") }}
     </div>
@@ -144,20 +153,27 @@ import GlassSelect from "../ui/GlassSelect.vue";
 
 const props = defineProps<{
   modelValue: WanCheckConfig[];
+  checkMode: "all" | "any";
 }>();
 
 const emit = defineEmits<{
   (event: "update:modelValue", value: WanCheckConfig[]): void;
+  (event: "update:checkMode", value: "all" | "any"): void;
 }>();
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const checks = computed(() => props.modelValue ?? []);
+const checkMode = computed(() => props.checkMode ?? "all");
 const checkTypeOptions = computed(() => [
   { value: "ping", label: t(resolvedLocale.value, "checks.type.ping") },
   { value: "http", label: t(resolvedLocale.value, "checks.type.http") },
   { value: "ip_regex", label: t(resolvedLocale.value, "checks.type.ip_regex") },
+]);
+const checkPolicyOptions = computed(() => [
+  { value: "all", label: t(resolvedLocale.value, "checks.judgementMode.all") },
+  { value: "any", label: t(resolvedLocale.value, "checks.judgementMode.any") },
 ]);
 const checkModeOptions = computed(() => [
   { value: "allow", label: t(resolvedLocale.value, "checks.mode.allow") },

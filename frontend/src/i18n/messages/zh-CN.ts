@@ -238,4 +238,15 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "drawer.remove": "删除 WAN",
 } as const;
 
-export default zhCN;
+export default {
+  ...zhCN,
+  "checks.judgementMode": "判定模式",
+  "checks.judgementMode.all": "全部检测成功才算正常",
+  "checks.judgementMode.any": "任意检测成功就算正常",
+  "feedback.configSaved": "配置已保存。",
+  "feedback.wanSaved": "WAN 设置已保存。",
+  "monitor.check.aggregate.any_succeeded": "{success_count}/{total_count} 项检测成功，WAN 判定为正常。",
+  "monitor.check.aggregate.any_failed": "{total_count} 项检测全部失败，WAN 判定为异常。",
+  "monitor.check.aggregate.all_succeeded": "{total_count} 项检测全部成功，WAN 判定为正常。",
+  "monitor.check.aggregate.all_failed": "{success_count}/{total_count} 项检测成功，WAN 判定为异常。",
+};

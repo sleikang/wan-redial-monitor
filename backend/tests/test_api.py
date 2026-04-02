@@ -175,6 +175,7 @@ def test_create_app_falls_back_to_index_for_frontend_routes(tmp_path: Path):
 def test_events_stream_endpoint_streams_live_events(tmp_path: Path):
     app = _create_empty_config_app(tmp_path)
     app.ctx.stream_idle_timeout_seconds = 0.01
+    app.ctx.stream_keepalive_limit = 1
     asyncio.run(app.ctx.event_bus.publish({"type": "boot"}))
 
     request, response = SanicTestClient(app).get("/api/stream")
@@ -182,6 +183,7 @@ def test_events_stream_endpoint_streams_live_events(tmp_path: Path):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     assert "data: {\"type\": \"boot\"}" not in response.text
+    assert ": keepalive" in response.text
 
 
 def test_get_status_returns_wans(tmp_path: Path):
