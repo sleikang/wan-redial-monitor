@@ -69,12 +69,28 @@ def serialize_status(
     config: AppConfig,
     running_wan_ids: set[str],
     present_interfaces: set[str] | None = None,
+    interface_items: Iterable[Mapping[str, Any]] | None = None,
+    managed_wan_snapshot: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     resolved_present_interfaces = set() if present_interfaces is None else present_interfaces
+    interface_by_name = {
+        str(item.get("interface_name")): dict(item)
+        for item in (interface_items or [])
+        if isinstance(item.get("interface_name"), str)
+    }
+    managed_snapshot = dict(managed_wan_snapshot or {})
+    managed_items = parse_interface_dump_from_mapping(managed_snapshot.get("dump"))
+    managed_item = managed_items[0] if managed_items else None
     return {
         "running_wan_ids": sorted(running_wan_ids),
         "wans": [
-            serialize_wan_status(wan, wan.id in running_wan_ids, resolved_present_interfaces)
+            serialize_wan_status(
+                wan,
+                wan.id in running_wan_ids,
+                resolved_present_interfaces,
+                interface_by_name.get(wan.interface_name),
+                managed_item if wan.interface_name == "wan" else None,
+            )
             for wan in config.wans
         ],
     }
@@ -117,10 +133,22 @@ def serialize_maintenance_actions(
     }
 
 
-def serialize_wan_status(wan: WanConfig, running: bool, present_interfaces: set[str]) -> dict[str, Any]:
+def serialize_wan_status(
+    wan: WanConfig,
+    running: bool,
+    present_interfaces: set[str],
+    interface_item: Mapping[str, Any] | None = None,
+    managed_wan_item: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     payload = wan.to_dict()
     payload["running"] = running
-    payload["interface_present"] = wan.interface_name in present_interfaces
+    runtime_item = dict(interface_item or {})
+    if managed_wan_item is not None:
+        runtime_item = dict(managed_wan_item)
+
+    payload["interface_present"] = wan.interface_name in present_interfaces or bool(runtime_item)
+    if runtime_item.get("ipv4"):
+      payload["current_ip"] = runtime_item["ipv4"][0]
     return payload
 
 

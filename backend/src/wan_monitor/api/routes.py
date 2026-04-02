@@ -83,13 +83,26 @@ def build_api_blueprint() -> Blueprint:
         config = _get_config(request)
         supervisor = request.app.ctx.monitor_supervisor
         running_wan_ids = set(getattr(supervisor, "tasks", {}).keys())
-        dump = _get_interface_snapshot(request)["dump"]
+        snapshot = _get_interface_snapshot(request)
+        interfaces = parse_interface_dump(snapshot["dump"])
         present_interfaces = {
             item["interface_name"]
-            for item in parse_interface_dump(dump)
+            for item in interfaces
             if isinstance(item.get("interface_name"), str)
         }
-        return json(serialize_status(config, running_wan_ids, present_interfaces))
+        managed_wan_snapshot = getattr(request.app.ctx, "managed_wan_snapshot", None)
+        managed_items = parse_interface_dump(managed_wan_snapshot["dump"]) if isinstance(managed_wan_snapshot, Mapping) else []
+        if managed_items:
+            present_interfaces.add("wan")
+        return json(
+            serialize_status(
+                config,
+                running_wan_ids,
+                present_interfaces,
+                interfaces,
+                managed_wan_snapshot,
+            )
+        )
 
     @blueprint.get("/system/interfaces")
     async def get_system_interfaces(request: Request):

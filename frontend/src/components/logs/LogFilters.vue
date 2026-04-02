@@ -39,6 +39,16 @@
         />
       </label>
 
+      <label class="log-filters__field">
+        <span>{{ t(resolvedLocale, "logs.filters.sort") }}</span>
+        <GlassSelect
+          :label="t(resolvedLocale, 'logs.filters.sort')"
+          :model-value="sortOrder"
+          :options="sortOptions"
+          @update:model-value="onSortOrderChange"
+        />
+      </label>
+
       <button type="button" class="log-filters__clear" @click="clearFilters">
         {{ t(resolvedLocale, "logs.filters.clear") }}
       </button>
@@ -61,7 +71,7 @@ const { resolvedLocale } = storeToRefs(localeStore);
 
 const appStore = useAppStore();
 const logsStore = useLogsStore();
-const { search, outcomeFilter, typeFilter } = storeToRefs(logsStore);
+const { search, outcomeFilter, sortOrder, typeFilter } = storeToRefs(logsStore);
 const { eventTypes, filteredEvents } = storeToRefs(logsStore);
 const totalCount = computed(() => appStore.events.length);
 const outcomeOptions = computed(() => [
@@ -73,6 +83,10 @@ const typeOptions = computed(() => [
   { value: "all", label: t(resolvedLocale.value, "logs.filters.type.all") },
   ...eventTypes.value.map((type) => ({ value: type, label: type })),
 ]);
+const sortOptions = computed(() => [
+  { value: "desc", label: t(resolvedLocale.value, "logs.filters.sort.desc") },
+  { value: "asc", label: t(resolvedLocale.value, "logs.filters.sort.asc") },
+]);
 
 const clearFilters = logsStore.clearFilters;
 const onOutcomeFilterChange = (value: string) => {
@@ -80,6 +94,9 @@ const onOutcomeFilterChange = (value: string) => {
 };
 const onTypeFilterChange = (value: string) => {
   typeFilter.value = value;
+};
+const onSortOrderChange = (value: string) => {
+  sortOrder.value = value as typeof sortOrder.value;
 };
 </script>
 
@@ -112,7 +129,7 @@ const onTypeFilterChange = (value: string) => {
 
 .log-filters__controls {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)) auto;
   gap: 12px;
   align-items: end;
 }
@@ -162,11 +179,17 @@ const onTypeFilterChange = (value: string) => {
 
 @media (max-width: 1180px) {
   .log-filters__controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .log-filters__clear {
     width: 100%;
+  }
+}
+
+@media (max-width: 920px) {
+  .log-filters__controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

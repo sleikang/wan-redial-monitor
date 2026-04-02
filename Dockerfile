@@ -28,6 +28,10 @@ RUN apt-get update \
         iputils-ping \
     && rm -rf /var/lib/apt/lists/*
 
+COPY docker/openwrt-shims/ubus /usr/local/bin/ubus
+COPY docker/openwrt-shims/ifstatus /usr/local/bin/ifstatus
+RUN chmod +x /usr/local/bin/ubus /usr/local/bin/ifstatus
+
 COPY backend/ /tmp/backend/
 RUN pip install --no-cache-dir /tmp/backend
 

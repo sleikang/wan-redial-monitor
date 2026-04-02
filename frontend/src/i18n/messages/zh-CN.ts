@@ -231,6 +231,9 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "system.interfaces.source.ubus-wan": "ubus wan 状态",
   "system.interfaces.source.ifstatus-wan": "ifstatus wan",
   "system.interfaces.source.ip-default-route": "默认路由",
+  "logs.filters.sort": "排序",
+  "logs.filters.sort.desc": "最新在前",
+  "logs.filters.sort.asc": "最早在前",
   "monitor.check.ping.command_missing": "设备缺少可用的 ping 命令，无法检查 {target}：{details}",
   "drawer.remove": "删除 WAN",
 } as const;

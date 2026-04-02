@@ -11,7 +11,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
 });
 
-test("keeps the selected event stable when filters change and new events arrive ahead of it", () => {
+test("keeps the selected event stable when filters change and new events arrive in chronological order", () => {
   const appStore = useAppStore();
   appStore.setEvents([
     {
@@ -93,6 +93,30 @@ test("keeps the selected event stable when filters change and new events arrive 
   expect(logsStore.selectedEvent?.timestamp).toBe("2026-04-01T08:00:00Z");
 });
 
+test("supports toggling between newest-first and oldest-first order", () => {
+  const appStore = useAppStore();
+  appStore.setEvents([
+    {
+      type: "first",
+      wan_id: "wan-main",
+      timestamp: "2026-04-01T08:00:00Z",
+    },
+    {
+      type: "second",
+      wan_id: "wan-main",
+      timestamp: "2026-04-01T08:01:00Z",
+    },
+  ]);
+
+  const logsStore = useLogsStore();
+
+  expect(logsStore.filteredEvents.map((event) => event.type)).toEqual(["second", "first"]);
+
+  logsStore.setSortOrder("asc");
+
+  expect(logsStore.filteredEvents.map((event) => event.type)).toEqual(["first", "second"]);
+});
+
 test("updates outcome and type filters through the glass select controls", async () => {
   const pinia = createPinia();
   setActivePinia(pinia);
@@ -128,7 +152,7 @@ test("updates outcome and type filters through the glass select controls", async
   });
 
   const triggers = wrapper.findAll('[data-glass-select-trigger]');
-  expect(triggers).toHaveLength(2);
+  expect(triggers).toHaveLength(3);
 
   await triggers[0].trigger("click");
   (document.body.querySelector('[data-glass-select-option="error"]') as HTMLButtonElement)?.click();
@@ -137,5 +161,9 @@ test("updates outcome and type filters through the glass select controls", async
   await triggers[1].trigger("click");
   (document.body.querySelector('[data-glass-select-option="recovery_failed"]') as HTMLButtonElement)?.click();
   expect(logsStore.typeFilter).toBe("recovery_failed");
+
+  await triggers[2].trigger("click");
+  (document.body.querySelector('[data-glass-select-option="asc"]') as HTMLButtonElement)?.click();
+  expect(logsStore.sortOrder).toBe("asc");
   wrapper.unmount();
 });

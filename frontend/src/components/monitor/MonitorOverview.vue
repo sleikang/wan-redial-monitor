@@ -34,7 +34,7 @@
       />
     </div>
 
-    <EventStream :items="events" compact :max-items="1" show-all-link />
+    <EventStream :items="streamEvents" compact :max-items="1" show-all-link />
   </section>
 </template>
 
@@ -61,6 +61,7 @@ const totalPages = computed(() => Math.max(Math.ceil(wans.value.length / PAGE_SI
 const pagedWans = computed(() =>
   wans.value.slice(currentPage.value * PAGE_SIZE, (currentPage.value + 1) * PAGE_SIZE),
 );
+const streamEvents = computed(() => [...events.value].reverse());
 
 let disconnectStream = () => {};
 

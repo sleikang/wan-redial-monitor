@@ -6,6 +6,7 @@ import type { WanEvent } from "../types";
 
 export type LogOutcomeFilter = "all" | "ok" | "error";
 export type LogTypeFilter = "all" | string;
+export type LogSortOrder = "desc" | "asc";
 
 type AnnotatedLogEvent = {
   event: WanEvent;
@@ -40,6 +41,7 @@ export const useLogsStore = defineStore("logs", {
     search: "",
     outcomeFilter: "all" as LogOutcomeFilter,
     typeFilter: "all" as LogTypeFilter,
+    sortOrder: "desc" as LogSortOrder,
     selectedEventKey: null as string | null,
   }),
   getters: {
@@ -57,7 +59,7 @@ export const useLogsStore = defineStore("logs", {
     filteredEvents(): WanEvent[] {
       const search = this.search.trim().toLowerCase();
 
-      return this.events.filter((event) => {
+      const filtered = this.events.filter((event) => {
         if (this.typeFilter !== "all" && event.type !== this.typeFilter) {
           return false;
         }
@@ -72,6 +74,8 @@ export const useLogsStore = defineStore("logs", {
 
         return JSON.stringify(event).toLowerCase().includes(search);
       });
+
+      return this.sortOrder === "desc" ? [...filtered].reverse() : filtered;
     },
     selectedEvent(): WanEvent | null {
       if (!this.selectedEventKey) {
@@ -94,6 +98,9 @@ export const useLogsStore = defineStore("logs", {
     setTypeFilter(typeFilter: LogTypeFilter) {
       this.typeFilter = typeFilter;
     },
+    setSortOrder(sortOrder: LogSortOrder) {
+      this.sortOrder = sortOrder;
+    },
     selectEvent(event: WanEvent) {
       this.selectedEventKey = getEventKey(event);
     },
@@ -101,6 +108,7 @@ export const useLogsStore = defineStore("logs", {
       this.search = "";
       this.outcomeFilter = "all";
       this.typeFilter = "all";
+      this.sortOrder = "desc";
       this.selectedEventKey = null;
     },
   },

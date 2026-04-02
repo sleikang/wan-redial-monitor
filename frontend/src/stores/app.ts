@@ -486,7 +486,7 @@ export const useAppStore = defineStore("app", {
           .filter((key): key is string => Boolean(key)),
       );
       nextEvent[WAN_EVENT_KEY] = createEventKey(usedKeys);
-      this.events = [nextEvent, ...this.events].slice(0, this.global.event_buffer_size);
+      this.events = [...this.events, nextEvent].slice(-this.global.event_buffer_size);
     },
     openWanEditor(wanId: string) {
       this.selectedWanId = wanId;
