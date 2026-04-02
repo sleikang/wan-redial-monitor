@@ -401,13 +401,13 @@ h1 {
 
 @media (max-width: 720px) {
   .app-shell {
-    padding: 16px 16px calc(110px + env(safe-area-inset-bottom));
+    padding: 12px 12px calc(92px + env(safe-area-inset-bottom));
   }
 
   .app-shell__layout {
     width: 100%;
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 12px;
   }
 
   .app-shell__nav {
@@ -425,8 +425,8 @@ h1 {
   .app-navigation {
     width: min(100%, 560px);
     flex-direction: row;
-    gap: 8px;
-    padding: 10px;
+    gap: 6px;
+    padding: 8px;
     border-radius: 999px;
     pointer-events: auto;
     box-shadow:
@@ -437,21 +437,20 @@ h1 {
   .app-navigation__link {
     flex: 1 1 0;
     justify-content: center;
-    min-height: 54px;
-    padding: 0 10px;
-    font-size: 0.9rem;
+    min-height: 46px;
+    padding: 0 8px;
+    font-size: 0.82rem;
   }
 
   .route-view {
-    padding: 20px;
-    border-radius: 28px;
+    padding: 14px;
+    border-radius: 22px;
   }
 
   .route-grid--paired,
   .route-grid--detail,
-  .dashboard-shell__header,
   .dashboard-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .dashboard-shell__header {
@@ -464,5 +463,13 @@ h1 {
 
   .page-header__status {
     justify-content: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .route-grid--paired,
+  .route-grid--detail,
+  .dashboard-grid {
+    grid-template-columns: 1fr;
   }
 }

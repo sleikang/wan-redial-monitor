@@ -225,6 +225,10 @@ function toAppConfigPayload(config: AppConfigPayload): AppConfigPayload {
   };
 }
 
+function configFingerprint(config: AppConfigPayload): string {
+  return stableStringify(toAppConfigPayload(config));
+}
+
 function toWanConfigPatchPayload(
   currentWan: WanConfig,
   patch: Partial<WanConfigPayload>,
@@ -608,6 +612,10 @@ export const useAppStore = defineStore("app", {
       this.error = null;
       const sanitizedPatch = toWanConfigPatchPayload(currentWan, patch);
       if (Object.keys(sanitizedPatch).length === 0) {
+        this.showFeedback({
+          kind: "success",
+          message: t(useLocaleStore().resolvedLocale, "feedback.noChanges"),
+        });
         return;
       }
 
@@ -637,6 +645,19 @@ export const useAppStore = defineStore("app", {
 
       this.error = null;
       this.savingGlobalConfig = true;
+      if (
+        configFingerprint({
+          global: this.global,
+          wans: this.wans,
+        }) === configFingerprint(config)
+      ) {
+        this.savingGlobalConfig = false;
+        this.showFeedback({
+          kind: "success",
+          message: t(useLocaleStore().resolvedLocale, "feedback.noChanges"),
+        });
+        return;
+      }
 
       const promise = saveConfig(toAppConfigPayload(config))
         .then((nextConfig) => {

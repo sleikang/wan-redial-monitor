@@ -29,8 +29,8 @@
         </span>
       </div>
       <div class="system-panel__managed-stats">
-        <span class="system-panel__managed-pill">{{ managedWanDiscovery?.device_name ?? "—" }}</span>
-        <span class="system-panel__managed-pill">{{ managedWanDiscovery?.current_ip ?? "—" }}</span>
+        <span class="system-panel__managed-pill">{{ managedWanDiscovery?.device_name ?? "-" }}</span>
+        <span class="system-panel__managed-pill">{{ managedWanDiscovery?.current_ip ?? "-" }}</span>
       </div>
     </section>
 
@@ -51,7 +51,7 @@
         :aria-label="t(resolvedLocale, 'system.interfaces.previousPage')"
         @click="currentPage -= 1"
       >
-        ‹
+        <span class="interface-pager__arrow interface-pager__arrow--prev" aria-hidden="true"></span>
       </button>
       <span class="interface-pager__label">
         {{ t(resolvedLocale, "system.interfaces.page", { page: currentPage + 1, total: totalPages }) }}
@@ -63,7 +63,7 @@
         :aria-label="t(resolvedLocale, 'system.interfaces.nextPage')"
         @click="currentPage += 1"
       >
-        ›
+        <span class="interface-pager__arrow interface-pager__arrow--next" aria-hidden="true"></span>
       </button>
     </div>
 
@@ -80,7 +80,7 @@
         <dl class="interface-card__details">
           <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.wans") }}</dt>
-            <dd>{{ item.wanNames.join(", ") || "—" }}</dd>
+            <dd>{{ item.wanNames.join(", ") || "-" }}</dd>
           </div>
           <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.currentIp") }}</dt>
@@ -321,10 +321,13 @@ watch(
 .interface-pager__button {
   width: 34px;
   height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid color-mix(in srgb, var(--surface-border) 88%, rgba(255, 255, 255, 0.18));
   border-radius: 999px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.12)),
     color-mix(in srgb, var(--surface) 90%, transparent);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
@@ -337,6 +340,22 @@ watch(
 .interface-pager__button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+.interface-pager__arrow {
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  opacity: 0.84;
+}
+
+.interface-pager__arrow--prev {
+  transform: translateX(1px) rotate(-135deg);
+}
+
+.interface-pager__arrow--next {
+  transform: translateX(-1px) rotate(45deg);
 }
 
 .interface-pager__label {
@@ -422,11 +441,20 @@ watch(
 @media (max-width: 720px) {
   .system-panel__managed,
   .interface-pager {
-    grid-template-columns: 1fr;
     display: grid;
+    grid-template-columns: 1fr;
     justify-content: stretch;
   }
 
+  .system-panel__capabilities,
+  .interface-grid,
+  .interface-card__details,
+  .system-panel__meta {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 560px) {
   .system-panel__capabilities,
   .interface-grid,
   .interface-card__details,

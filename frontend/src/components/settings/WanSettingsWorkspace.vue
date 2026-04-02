@@ -157,9 +157,7 @@ function showGlobalSettings() {
 }
 
 function showWanSettings() {
-  if (creatingWan.value) {
-    return;
-  }
+  creatingWan.value = null;
 
   if (activeWan.value) {
     appStore.openWanEditor(activeWan.value.id);

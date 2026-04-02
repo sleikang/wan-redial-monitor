@@ -54,7 +54,26 @@ const { resolvedLocale } = storeToRefs(localeStore);
 const logsStore = useLogsStore();
 const { selectedEvent } = storeToRefs(logsStore);
 
-const payload = computed(() => JSON.stringify(selectedEvent.value, null, 2));
+function formatPayloadValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => formatPayloadValue(item));
+  }
+
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => {
+        if (key === "timestamp" && typeof item === "string") {
+          return [key, formatLocalTimestamp(item) ?? item];
+        }
+        return [key, formatPayloadValue(item)];
+      }),
+    );
+  }
+
+  return value;
+}
+
+const payload = computed(() => JSON.stringify(formatPayloadValue(selectedEvent.value), null, 2));
 const selectedEventTimestamp = computed(() =>
   formatLocalTimestamp(selectedEvent.value?.timestamp) ?? selectedEvent.value?.timestamp ?? null,
 );

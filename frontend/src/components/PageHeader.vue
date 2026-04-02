@@ -32,7 +32,7 @@ defineProps<{
 
 <style scoped>
 .page-header__title {
-  font-size: clamp(1.85rem, 3.4vw, 2.8rem);
+  font-size: clamp(1.38rem, 2.55vw, 2.1rem);
   line-height: 1.02;
   letter-spacing: -0.035em;
 }

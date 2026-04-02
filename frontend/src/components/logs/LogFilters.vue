@@ -129,7 +129,7 @@ const onSortOrderChange = (value: string) => {
 
 .log-filters__controls {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(220px, 1.35fr) repeat(3, minmax(148px, 0.82fr)) minmax(136px, auto);
   gap: 12px;
   align-items: end;
 }
@@ -137,6 +137,7 @@ const onSortOrderChange = (value: string) => {
 .log-filters__field {
   display: grid;
   gap: 8px;
+  min-width: 0;
   color: var(--muted);
   font-size: 0.88rem;
   font-weight: 600;
@@ -156,9 +157,14 @@ const onSortOrderChange = (value: string) => {
   backdrop-filter: blur(18px) saturate(150%);
 }
 
+.log-filters__input {
+  min-width: 0;
+}
+
 .log-filters__input::placeholder {
   color: color-mix(in srgb, var(--text) 62%, var(--muted));
   opacity: 1;
+  text-overflow: ellipsis;
 }
 
 .log-filters__input:hover,
@@ -179,7 +185,7 @@ const onSortOrderChange = (value: string) => {
 
 @media (max-width: 1180px) {
   .log-filters__controls {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
   }
 
   .log-filters__clear {
@@ -190,6 +196,10 @@ const onSortOrderChange = (value: string) => {
 @media (max-width: 920px) {
   .log-filters__controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .log-filters__field:first-child {
+    grid-column: 1 / -1;
   }
 }
 

@@ -23,7 +23,7 @@ import { useLocaleStore } from "../stores/locale";
 const appStore = useAppStore();
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
-const { error, loading } = storeToRefs(appStore);
+const { error, loading, systemRuntimeSummary } = storeToRefs(appStore);
 
 onMounted(() => {
   void appStore.ensureDashboardLoaded();
@@ -34,7 +34,15 @@ const statusLabel = computed(() => {
     return t(resolvedLocale.value, "status.syncing");
   }
 
-  if (error.value) {
+  if (systemRuntimeSummary.value.streamStatus === "connected") {
+    return t(resolvedLocale.value, "status.live");
+  }
+
+  if (systemRuntimeSummary.value.streamStatus === "connecting") {
+    return t(resolvedLocale.value, "status.connecting");
+  }
+
+  if (systemRuntimeSummary.value.streamStatus === "error" || error.value) {
     return t(resolvedLocale.value, "status.streamError");
   }
 

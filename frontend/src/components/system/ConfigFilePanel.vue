@@ -153,6 +153,12 @@ const checksumLabel = computed(() => configFileMetadata.value?.sha256 ?? t(resol
 
 @media (max-width: 720px) {
   .config-list {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .config-list {
     grid-template-columns: 1fr;
   }
 }

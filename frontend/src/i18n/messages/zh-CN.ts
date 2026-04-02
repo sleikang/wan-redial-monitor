@@ -1,7 +1,6 @@
 import enUS from "./en-US";
 
 const zhCN: Record<keyof typeof enUS, string> = {
-  ...enUS,
   "app.title": "WAN 监控",
   "app.subtitle": "在一个安静的控制台中监控连通性、查看恢复事件，并统一掌握所有 WAN 状态。",
   "nav.primary": "主导航",
@@ -20,7 +19,7 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "page.systemStatus": "准备就绪",
   "system.interfaces.eyebrow": "接口",
   "system.interfaces.title": "接口发现",
-  "system.interfaces.summary": "根据已配置 WAN 推导出 {count} 个接口",
+  "system.interfaces.summary": "基于当前设备运行时状态发现 {count} 个系统接口",
   "system.interfaces.empty": "当前还没有可展示的接口。先在设置页添加 WAN 后，这里就会出现系统工作区数据。",
   "system.interfaces.wans": "关联 WAN",
   "system.interfaces.currentIp": "当前 IP",
@@ -53,7 +52,7 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "system.runtime.errorNone": "当前没有错误",
   "system.config.eyebrow": "配置",
   "system.config.title": "配置文件状态",
-  "system.config.summary": "这里展示的是当前已加载到控制台中的配置快照，而不是伪造的后端文件元数据。",
+  "system.config.summary": "这里展示的是控制器当前加载的有效配置与文件元数据。",
   "system.config.source": "来源",
   "system.config.sourceValue": "当前仪表板快照",
   "system.config.metadata": "文件元数据",
@@ -187,7 +186,7 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "logs.filters.title": "筛选事件",
   "logs.filters.summary": "显示 {count} / {total} 条事件",
   "logs.filters.search": "搜索",
-  "logs.filters.searchPlaceholder": "输入类型、WAN、消息或时间戳",
+  "logs.filters.searchPlaceholder": "搜索类型、WAN、消息或时间",
   "logs.filters.outcome": "结果",
   "logs.filters.outcome.all": "全部",
   "logs.filters.outcome.ok": "正常",
@@ -236,17 +235,16 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "logs.filters.sort.asc": "最早在前",
   "monitor.check.ping.command_missing": "设备缺少可用的 ping 命令，无法检查 {target}：{details}",
   "drawer.remove": "删除 WAN",
-} as const;
-
-export default {
-  ...zhCN,
   "checks.judgementMode": "判定模式",
   "checks.judgementMode.all": "全部检测成功才算正常",
   "checks.judgementMode.any": "任意检测成功就算正常",
   "feedback.configSaved": "配置已保存。",
   "feedback.wanSaved": "WAN 设置已保存。",
+  "feedback.noChanges": "未检测到配置变更。",
   "monitor.check.aggregate.any_succeeded": "{success_count}/{total_count} 项检测成功，WAN 判定为正常。",
   "monitor.check.aggregate.any_failed": "{total_count} 项检测全部失败，WAN 判定为异常。",
   "monitor.check.aggregate.all_succeeded": "{total_count} 项检测全部成功，WAN 判定为正常。",
   "monitor.check.aggregate.all_failed": "{success_count}/{total_count} 项检测成功，WAN 判定为异常。",
-};
+} as const;
+
+export default zhCN;
