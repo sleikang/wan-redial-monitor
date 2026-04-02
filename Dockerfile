@@ -24,13 +24,10 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         busybox \
+        ifupdown \
         iproute2 \
         iputils-ping \
     && rm -rf /var/lib/apt/lists/*
-
-COPY docker/openwrt-shims/ubus /usr/local/bin/ubus
-COPY docker/openwrt-shims/ifstatus /usr/local/bin/ifstatus
-RUN chmod +x /usr/local/bin/ubus /usr/local/bin/ifstatus
 
 COPY backend/ /tmp/backend/
 RUN pip install --no-cache-dir /tmp/backend
