@@ -1,5 +1,8 @@
 # WAN Redial Monitor
 
+- English: [README.md](C:/Users/sleik/Documents/New%20project%202/.worktrees/codex-wan-redial-monitor/README.md)
+- 中文: [README.zh-CN.md](C:/Users/sleik/Documents/New%20project%202/.worktrees/codex-wan-redial-monitor/README.zh-CN.md)
+
 WAN Redial Monitor is a Sanic + Vue application for OpenWrt devices that monitors WAN connectivity, validates interface IPs, and triggers recovery actions such as redial, interface restart, or custom commands.
 
 It is designed to run as a Docker container with:
