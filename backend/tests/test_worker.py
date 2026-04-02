@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from wan_monitor.app import create_app
 from wan_monitor.events.bus import EventBus
+from wan_monitor.events.store import EventStore
 from wan_monitor.monitor.supervisor import MonitorSupervisor, diff_wan_ids
 from wan_monitor.monitor.worker import WorkerState, WanMonitorWorker, apply_iteration_result
 
@@ -185,6 +186,28 @@ async def test_event_bus_resize_keeps_most_recent_history_and_queue_entries():
     bus.queue.task_done()
     bus.queue.task_done()
     await asyncio.wait_for(bus.queue.join(), timeout=0.1)
+
+
+def test_event_store_persists_and_returns_recent_events(tmp_path: Path):
+    store = EventStore(tmp_path / "events.db")
+
+    first = store.append({"type": "first"})
+    second = store.append({"type": "second"})
+
+    assert first["event_id"] == 1
+    assert second["event_id"] == 2
+    assert [event["type"] for event in store.recent(10)] == ["first", "second"]
+
+
+def test_event_store_trims_oldest_events_when_limit_exceeded(tmp_path: Path):
+    store = EventStore(tmp_path / "events.db")
+
+    store.append({"type": "first"})
+    store.append({"type": "second"})
+    store.append({"type": "third"})
+    store.trim_to_limit(2)
+
+    assert [event["type"] for event in store.recent(10)] == ["second", "third"]
 
 
 @pytest.mark.asyncio

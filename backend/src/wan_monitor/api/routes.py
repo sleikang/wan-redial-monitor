@@ -60,8 +60,6 @@ def build_api_blueprint() -> Blueprint:
 
         async def streaming(response):
             try:
-                for event in event_bus.snapshot():
-                    await response.write(f"data: {json_module.dumps(event)}\n\n")
                 while True:
                     if idle_timeout is None:
                         event = await subscriber.get()

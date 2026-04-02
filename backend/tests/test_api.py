@@ -60,6 +60,12 @@ def _create_sample_config_app(tmp_path: Path):
     return create_app(config_path=config_path)
 
 
+def _create_empty_config_app(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(default_bootstrap_config_text(), encoding="utf-8")
+    return create_app(config_path=config_path)
+
+
 def test_health_endpoint_returns_ok():
     app: Sanic = create_app()
     request, response = SanicTestClient(app).get("/api/health")
@@ -86,16 +92,16 @@ def test_get_config_returns_wans(tmp_path: Path):
     assert "wans" in body
 
 
-def test_get_events_returns_items():
-    app = create_app()
+def test_get_events_returns_items(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
     request, response = SanicTestClient(app).get("/api/events")
 
     assert response.status_code == 200
     assert response.json == {"items": []}
 
 
-def test_events_endpoint_returns_buffer():
-    app = create_app()
+def test_events_endpoint_returns_buffer(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
     app.ctx.event_bus.events = [{"type": "boot"}]
 
     request, response = SanicTestClient(app).get("/api/events")
@@ -159,8 +165,8 @@ def test_create_app_falls_back_to_index_for_frontend_routes(tmp_path: Path):
     assert "WAN UI" in response.text
 
 
-def test_events_stream_endpoint_streams_live_events():
-    app = create_app()
+def test_events_stream_endpoint_streams_live_events(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
     app.ctx.stream_idle_timeout_seconds = 0.01
     asyncio.run(app.ctx.event_bus.publish({"type": "boot"}))
 
@@ -168,7 +174,7 @@ def test_events_stream_endpoint_streams_live_events():
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
-    assert "data: {\"type\": \"boot\"}" in response.text
+    assert "data: {\"type\": \"boot\"}" not in response.text
 
 
 def test_get_status_returns_wans(tmp_path: Path):
@@ -453,6 +459,40 @@ def test_put_config_saves_to_disk(tmp_path):
     assert response.json["wans"][0]["display_name"] == "Primary WAN"
     reloaded = create_app(config_path=config_path)
     assert reloaded.ctx.config.wans[0].display_name == "Primary WAN"
+
+
+def test_events_persist_across_app_restarts(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(SAMPLE_CONFIG_YAML, encoding="utf-8")
+
+    first_app = create_app(config_path=config_path)
+    asyncio.run(first_app.ctx.event_bus.publish({"type": "boot"}))
+    asyncio.run(first_app.ctx.event_bus.publish({"type": "check_result", "ok": True}))
+
+    second_app = create_app(config_path=config_path)
+    request, response = SanicTestClient(second_app).get("/api/events")
+
+    assert response.status_code == 200
+    assert [item["type"] for item in response.json["items"]] == ["boot", "check_result"]
+
+
+def test_events_are_trimmed_to_buffer_size_in_persistent_store(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        SAMPLE_CONFIG_YAML.replace("event_buffer_size: 200", "event_buffer_size: 2"),
+        encoding="utf-8",
+    )
+
+    app = create_app(config_path=config_path)
+    asyncio.run(app.ctx.event_bus.publish({"type": "first"}))
+    asyncio.run(app.ctx.event_bus.publish({"type": "second"}))
+    asyncio.run(app.ctx.event_bus.publish({"type": "third"}))
+
+    reloaded = create_app(config_path=config_path)
+    request, response = SanicTestClient(reloaded).get("/api/events")
+
+    assert response.status_code == 200
+    assert [item["type"] for item in response.json["items"]] == ["second", "third"]
 
 
 def test_manual_recovery_happy_path_invokes_runner_and_records_events(tmp_path: Path):

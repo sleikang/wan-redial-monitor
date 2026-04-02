@@ -15,12 +15,14 @@ from wan_monitor.device.openwrt import (
     read_interface_discovery_snapshot,
 )
 from wan_monitor.events.bus import EventBus
+from wan_monitor.events.store import EventStore
 from wan_monitor.monitor.supervisor import MonitorSupervisor
 from wan_monitor.recovery.actions import run_command_sequence
 from wan_monitor.version import APP_VERSION
 
 APP_NAME = "wan-redial-monitor"
 DEFAULT_RUNTIME_CONFIG_PATH = Path("/app/data/config.yaml")
+DEFAULT_EVENTS_DB_PATH = Path("/app/data/events.db")
 DEFAULT_STATIC_DIR = Path("/app/backend/dist")
 DEFAULT_LISTEN_HOST = "0.0.0.0"
 DEFAULT_LISTEN_PORT = 8080
@@ -57,6 +59,17 @@ def _default_static_dir() -> Path | None:
     return DEFAULT_STATIC_DIR if DEFAULT_STATIC_DIR.is_dir() else None
 
 
+def _default_events_db_path(config_path: Path) -> Path:
+    configured_path = os.getenv("WAN_MONITOR_EVENTS_DB")
+    if configured_path and configured_path.strip():
+        return Path(configured_path.strip())
+
+    if config_path.parent.exists() or config_path.parent == DEFAULT_RUNTIME_CONFIG_PATH.parent:
+        return config_path.parent / DEFAULT_EVENTS_DB_PATH.name
+
+    return DEFAULT_EVENTS_DB_PATH
+
+
 def _bootstrap_config_path(config_path: Path) -> None:
     if config_path.exists():
         if config_path.read_text(encoding="utf-8").strip() == example_config_text().strip():
@@ -83,13 +96,15 @@ def create_app(
     reconciled_config, config_changed = reconcile_config_with_interfaces(loaded_config, discovered_interfaces)
     if config_changed:
         ConfigStore.save(reconciled_config, resolved_config_path)
+    event_store = EventStore(_default_events_db_path(resolved_config_path))
     app.ctx.config_path = resolved_config_path
     app.ctx.static_dir = static_root
     app.ctx.app_name = APP_NAME
     app.ctx.version = APP_VERSION
     app.ctx.config_store = ConfigStore
     app.ctx.config = reconciled_config
-    app.ctx.event_bus = EventBus(app.ctx.config.global_settings.event_buffer_size)
+    app.ctx.event_store = event_store
+    app.ctx.event_bus = EventBus(app.ctx.config.global_settings.event_buffer_size, store=event_store)
     app.ctx.monitor_supervisor = MonitorSupervisor()
     app.ctx.interface_dump_provider = provider
     app.ctx.interface_discovery_snapshot = discovery_snapshot
