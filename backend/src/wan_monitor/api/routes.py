@@ -13,7 +13,11 @@ from sanic.response import ResponseStream
 
 from wan_monitor.config.models import AppConfig, RecoveryType, WanConfig
 from wan_monitor.config.reconcile import reconcile_config_with_interfaces
-from wan_monitor.device.openwrt import normalize_interface_discovery_snapshot, parse_interface_dump
+from wan_monitor.device.openwrt import (
+    normalize_interface_discovery_snapshot,
+    parse_interface_dump,
+    read_managed_wan_dump,
+)
 from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
 
 from .responses import error_response
@@ -270,9 +274,15 @@ async def _reload_runtime(request: Request) -> dict[str, Any]:
     config_path = request.app.ctx.config_path
     loaded_config = config_store.load(config_path)
     dump = _get_interface_snapshot(request)["dump"]
+    managed_wan_interfaces = [
+        item for item in parse_interface_dump(dump)
+        if item.get("interface_name") == "wan"
+    ]
+    if not managed_wan_interfaces:
+        managed_wan_interfaces = parse_interface_dump(read_managed_wan_dump())
     reconciled_config, config_changed = reconcile_config_with_interfaces(
         loaded_config,
-        parse_interface_dump(dump),
+        managed_wan_interfaces,
     )
     if config_changed:
         config_store.save(reconciled_config, config_path)

@@ -13,7 +13,12 @@ from wan_monitor.app import (
     default_listen_port,
     example_config_text,
 )
-from wan_monitor.device.openwrt import parse_interface_dump, read_interface_discovery_snapshot, read_interface_dump
+from wan_monitor.device.openwrt import (
+    parse_interface_dump,
+    read_interface_discovery_snapshot,
+    read_interface_dump,
+    read_managed_wan_dump,
+)
 from wan_monitor.i18n.messages.en_US import MESSAGES as EN_US_MESSAGES
 from wan_monitor.i18n.messages.zh_CN import MESSAGES as ZH_CN_MESSAGES
 from wan_monitor.recovery.actions import build_redial_commands
@@ -291,7 +296,7 @@ def test_create_app_replaces_legacy_demo_config_with_empty_runtime_config(tmp_pa
     assert app.ctx.config.wans == []
 
 
-def test_create_app_adds_discovered_interfaces_without_overwriting_existing_wans(
+def test_create_app_only_auto_adds_logical_wan_without_overwriting_existing_wans(
     tmp_path: Path,
     monkeypatch,
 ):
@@ -329,9 +334,7 @@ wans:
         }
     )
 
-    assert [wan.id for wan in app.ctx.config.wans] == ["wan-main", "wan-fiber-primary"]
-    assert app.ctx.config.wans[1].enabled is False
-    assert app.ctx.config.wans[1].interface_name == "fiber_primary"
+    assert [wan.id for wan in app.ctx.config.wans] == ["wan-main"]
 
 
 def test_create_app_keeps_configured_missing_interfaces_in_place(tmp_path: Path):
@@ -609,6 +612,71 @@ def test_read_interface_dump_returns_empty_dump_when_all_sources_fail():
         raise RuntimeError("no command available")
 
     assert read_interface_dump(command_runner=failing_runner) == {"interface": []}
+
+
+def test_read_managed_wan_dump_prefers_explicit_wan_status_commands():
+    calls: list[list[str]] = []
+
+    def fake_runner(command: list[str]) -> str:
+        calls.append(command)
+        if command == ["ubus", "call", "network.interface.wan", "status"]:
+            return json_module.dumps(
+                {
+                    "up": True,
+                    "device": "eth0.2",
+                    "ipv4-address": [{"address": "198.51.100.10"}],
+                }
+            )
+        raise AssertionError(f"unexpected command: {command}")
+
+    dump = read_managed_wan_dump(command_runner=fake_runner)
+
+    assert calls == [["ubus", "call", "network.interface.wan", "status"]]
+    assert dump == {
+        "interface": [
+            {
+                "interface": "wan",
+                "device": "eth0.2",
+                "up": True,
+                "ipv4-address": [{"address": "198.51.100.10"}],
+            }
+        ]
+    }
+
+
+def test_read_managed_wan_dump_falls_back_to_ifstatus_wan():
+    calls: list[list[str]] = []
+
+    def fake_runner(command: list[str]) -> str:
+        calls.append(command)
+        if command == ["ubus", "call", "network.interface.wan", "status"]:
+            raise RuntimeError("ubus unavailable")
+        if command == ["ifstatus", "wan"]:
+            return json_module.dumps(
+                {
+                    "up": False,
+                    "l3_device": "pppoe-wan",
+                    "ipv4-address": [],
+                }
+            )
+        raise AssertionError(f"unexpected command: {command}")
+
+    dump = read_managed_wan_dump(command_runner=fake_runner)
+
+    assert calls == [
+        ["ubus", "call", "network.interface.wan", "status"],
+        ["ifstatus", "wan"],
+    ]
+    assert dump == {
+        "interface": [
+            {
+                "interface": "wan",
+                "device": "pppoe-wan",
+                "up": False,
+                "ipv4-address": [],
+            }
+        ]
+    }
 
 
 def test_read_interface_discovery_snapshot_falls_back_to_sysfs(tmp_path: Path):

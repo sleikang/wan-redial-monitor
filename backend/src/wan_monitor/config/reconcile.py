@@ -17,6 +17,8 @@ def reconcile_config_with_interfaces(
         interface_name = interface.get("interface_name")
         if not isinstance(interface_name, str):
             continue
+        if interface_name != "wan":
+            continue
         if interface_name in configured_interfaces:
             continue
         additions.append(build_default_wan_config(interface_name))

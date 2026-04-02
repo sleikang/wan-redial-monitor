@@ -76,6 +76,30 @@ def read_interface_dump(
     return read_interface_discovery_snapshot(command_runner=command_runner)["dump"]
 
 
+def read_managed_wan_dump(
+    command_runner: Callable[[list[str]], str] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    runner = command_runner or _run_command
+
+    try:
+        payload = json.loads(runner(["ubus", "call", "network.interface.wan", "status"]))
+        normalized = _normalize_single_interface_status(payload, interface_name="wan")
+        if normalized is not None:
+            return {"interface": [normalized]}
+    except (RuntimeError, json.JSONDecodeError):
+        pass
+
+    try:
+        payload = json.loads(runner(["ifstatus", "wan"]))
+        normalized = _normalize_single_interface_status(payload, interface_name="wan")
+        if normalized is not None:
+            return {"interface": [normalized]}
+    except (RuntimeError, json.JSONDecodeError):
+        pass
+
+    return {"interface": []}
+
+
 def read_interface_discovery_snapshot(
     command_runner: Callable[[list[str]], str] | None = None,
     sysfs_root: Path | None = None,
@@ -210,3 +234,24 @@ def _build_dump_from_sysfs(sysfs_root: Path) -> dict[str, list[dict[str, Any]]]:
         )
 
     return {"interface": interface_items}
+
+
+def _normalize_single_interface_status(
+    payload: Any,
+    interface_name: str,
+) -> dict[str, Any] | None:
+    if not isinstance(payload, dict):
+        return None
+
+    ipv4 = [
+        {"address": item["address"]}
+        for item in payload.get("ipv4-address", [])
+        if isinstance(item, dict) and isinstance(item.get("address"), str)
+    ]
+
+    return {
+        "interface": interface_name,
+        "device": payload.get("device") or payload.get("l3_device") or interface_name,
+        "up": bool(payload.get("up")),
+        "ipv4-address": ipv4,
+    }
