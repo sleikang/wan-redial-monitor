@@ -37,7 +37,7 @@
         <p class="event-stream__message">{{ eventMessage(event) }}</p>
         <p class="event-stream__meta">
           <span v-if="eventWanLabel(event)">{{ eventWanLabel(event) }}</span>
-          <span v-if="event.timestamp">{{ event.timestamp }}</span>
+          <span v-if="eventTimestampLabel(event)">{{ eventTimestampLabel(event) }}</span>
         </p>
       </li>
     </ul>
@@ -50,6 +50,7 @@ import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
 import { t } from "../i18n";
+import { formatLocalTimestamp } from "../lib/dateTime";
 import { resolveEventMessage } from "../lib/eventMessage";
 import { useLocaleStore } from "../stores/locale";
 import type { WanEvent } from "../types";
@@ -75,6 +76,7 @@ const visibleItems = computed(() => props.items.slice(0, props.maxItems));
 const overflowCount = computed(() => Math.max(props.items.length - visibleItems.value.length, 0));
 const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLocale.value, "events.fallback");
 const eventWanLabel = (event: WanEvent) => event.wan_display_name ?? event.wan_id ?? null;
+const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.timestamp) ?? event.timestamp ?? null;
 </script>
 
 <style scoped>

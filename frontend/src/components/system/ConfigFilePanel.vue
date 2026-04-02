@@ -64,6 +64,7 @@ import { storeToRefs } from "pinia";
 import { computed } from "vue";
 
 import { t } from "../../i18n";
+import { formatLocalTimestamp } from "../../lib/dateTime";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
 
@@ -76,7 +77,11 @@ const checkCount = computed(() => wans.value.reduce((total, wan) => total + wan.
 const customCommandRecoveryCount = computed(
   () => wans.value.filter((wan) => wan.recovery.type === "custom_command").length,
 );
-const modifiedAtLabel = computed(() => configFileMetadata.value?.modified_at ?? t(resolvedLocale.value, "system.config.metadataUnavailable"));
+const modifiedAtLabel = computed(() =>
+  formatLocalTimestamp(configFileMetadata.value?.modified_at)
+  ?? configFileMetadata.value?.modified_at
+  ?? t(resolvedLocale.value, "system.config.metadataUnavailable"),
+);
 const sizeLabel = computed(() =>
   configFileMetadata.value?.size_bytes !== null && configFileMetadata.value?.size_bytes !== undefined
     ? String(configFileMetadata.value.size_bytes)

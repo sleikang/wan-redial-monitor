@@ -19,7 +19,7 @@
         </div>
         <div>
           <dt>{{ t(resolvedLocale, "logs.detail.meta.timestamp") }}</dt>
-          <dd>{{ selectedEvent.timestamp ?? "—" }}</dd>
+          <dd>{{ selectedEventTimestamp ?? "—" }}</dd>
         </div>
         <div>
           <dt>{{ t(resolvedLocale, "logs.detail.meta.outcome") }}</dt>
@@ -44,6 +44,7 @@ import { computed } from "vue";
 import { storeToRefs } from "pinia";
 
 import { t } from "../../i18n";
+import { formatLocalTimestamp } from "../../lib/dateTime";
 import { useLocaleStore } from "../../stores/locale";
 import { useLogsStore } from "../../stores/logs";
 
@@ -54,6 +55,9 @@ const logsStore = useLogsStore();
 const { selectedEvent } = storeToRefs(logsStore);
 
 const payload = computed(() => JSON.stringify(selectedEvent.value, null, 2));
+const selectedEventTimestamp = computed(() =>
+  formatLocalTimestamp(selectedEvent.value?.timestamp) ?? selectedEvent.value?.timestamp ?? null,
+);
 </script>
 
 <style scoped>

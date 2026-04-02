@@ -31,7 +31,7 @@
           <p class="log-list__message">{{ eventMessage(item.event) }}</p>
           <p class="log-list__meta">
             <span v-if="eventWanLabel(item.event)">{{ eventWanLabel(item.event) }}</span>
-            <span v-if="item.event.timestamp">{{ item.event.timestamp }}</span>
+            <span v-if="eventTimestampLabel(item.event)">{{ eventTimestampLabel(item.event) }}</span>
           </p>
         </button>
       </li>
@@ -44,6 +44,7 @@ import { computed } from "vue";
 import { storeToRefs } from "pinia";
 
 import { t } from "../../i18n";
+import { formatLocalTimestamp } from "../../lib/dateTime";
 import { resolveEventMessage } from "../../lib/eventMessage";
 import { useLocaleStore } from "../../stores/locale";
 import { getEventKey, useLogsStore } from "../../stores/logs";
@@ -64,6 +65,7 @@ const annotatedFilteredEvents = computed(() =>
 );
 const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLocale.value, "logs.list.fallback");
 const eventWanLabel = (event: WanEvent) => event.wan_display_name ?? event.wan_id ?? null;
+const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.timestamp) ?? event.timestamp ?? null;
 </script>
 
 <style scoped>

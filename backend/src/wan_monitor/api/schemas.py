@@ -96,7 +96,7 @@ def serialize_config_file_metadata(config_path: Path) -> dict[str, Any]:
     payload["modified_at"] = datetime.fromtimestamp(
         stat_result.st_mtime,
         tz=timezone.utc,
-    ).isoformat()
+    ).isoformat(timespec="milliseconds")
     payload["sha256"] = sha256(config_path.read_bytes()).hexdigest()
     return payload
 

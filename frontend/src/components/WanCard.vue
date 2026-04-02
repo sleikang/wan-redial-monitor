@@ -107,8 +107,9 @@ const recoveryLabel = computed(() =>
 }
 
 .wan-card--compact {
-  gap: 14px;
-  padding: 18px;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
 }
 
 .wan-card:hover {
@@ -142,7 +143,7 @@ const recoveryLabel = computed(() =>
 }
 
 .wan-card--compact h2 {
-  font-size: 1.05rem;
+  font-size: 0.92rem;
 }
 
 .wan-card__button {
@@ -164,6 +165,11 @@ const recoveryLabel = computed(() =>
   font-weight: 600;
 }
 
+.wan-card--compact .wan-card__status {
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
 .wan-card__dot {
   width: 10px;
   height: 10px;
@@ -182,6 +188,11 @@ const recoveryLabel = computed(() =>
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--muted) 10%, transparent);
 }
 
+.wan-card--compact .wan-card__dot {
+  width: 8px;
+  height: 8px;
+}
+
 .wan-card--missing .wan-card__dot {
   background: #c55a11;
   box-shadow: 0 0 0 6px rgba(197, 90, 17, 0.14);
@@ -195,7 +206,7 @@ const recoveryLabel = computed(() =>
 }
 
 .wan-card--compact .wan-card__details {
-  gap: 12px 14px;
+  gap: 8px 10px;
 }
 
 .wan-card__details dt {
@@ -211,6 +222,15 @@ const recoveryLabel = computed(() =>
   margin: 0;
   font-size: 0.96rem;
   font-weight: 600;
+}
+
+.wan-card--compact .wan-card__details dt {
+  margin-bottom: 2px;
+  font-size: 0.64rem;
+}
+
+.wan-card--compact .wan-card__details dd {
+  font-size: 0.8rem;
 }
 
 @media (max-width: 720px) {

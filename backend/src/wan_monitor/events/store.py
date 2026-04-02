@@ -15,7 +15,7 @@ class EventStore:
 
     def append(self, event: dict[str, Any]) -> dict[str, Any]:
         payload = dict(event)
-        payload.setdefault("timestamp", datetime.now(timezone.utc).isoformat())
+        payload.setdefault("timestamp", datetime.now(timezone.utc).isoformat(timespec="milliseconds"))
 
         with sqlite3.connect(self.db_path) as connection:
             cursor = connection.execute(
