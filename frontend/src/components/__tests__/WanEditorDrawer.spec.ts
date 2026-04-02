@@ -28,6 +28,25 @@ function createWan(overrides: Partial<WanConfig> = {}): WanConfig {
   } as WanConfig;
 }
 
+const availableInterfaces = [
+  {
+    interface_name: "wan",
+    device_name: "eth0.2",
+    is_up: true,
+    ipv4: ["198.51.100.10"],
+    configured: true,
+    configured_wan_id: "wan-main",
+  },
+  {
+    interface_name: "fiber_primary",
+    device_name: "eth1.20",
+    is_up: true,
+    ipv4: [],
+    configured: false,
+    configured_wan_id: null,
+  },
+];
+
 test("emits a saved patch for the WAN name", async () => {
   const pinia = createPinia();
   setActivePinia(pinia);
@@ -45,6 +64,7 @@ test("emits a saved patch for the WAN name", async () => {
     props: {
       open: true,
       wan: createWan(),
+      availableInterfaces,
     },
   });
 
@@ -54,6 +74,7 @@ test("emits a saved patch for the WAN name", async () => {
   expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
     display_name: "Primary WAN",
   });
+  expect(wrapper.get("select").element).toBeTruthy();
   expect(wrapper.text()).toContain(t("zh-CN", "form.displayName"));
   expect(wrapper.text()).toContain(t("zh-CN", "field.required"));
   expect(wrapper.find(".drawer-panel__close").exists()).toBe(false);
@@ -77,6 +98,7 @@ test("renders inline without a teleport backdrop when embedded in settings", () 
       inline: true,
       open: true,
       wan: createWan(),
+      availableInterfaces,
     },
   });
 
@@ -112,6 +134,7 @@ test("does not show a timeout field for ip regex checks", () => {
           },
         ],
       }),
+      availableInterfaces,
     },
   });
 
@@ -140,6 +163,7 @@ test("emits close when the footer cancel button is clicked", async () => {
     props: {
       open: true,
       wan: createWan(),
+      availableInterfaces,
     },
   });
 
@@ -163,6 +187,7 @@ test("emits close when the backdrop itself is clicked in overlay mode", async ()
     props: {
       open: true,
       wan: createWan(),
+      availableInterfaces,
     },
   });
 
@@ -200,6 +225,7 @@ test("switches between the global tab and a WAN editor in the settings workspace
       cooldown_seconds: 90,
     }),
   ];
+  appStore.discoveredInterfaceItems = availableInterfaces;
 
   const wrapper = mount(WanSettingsWorkspace, {
     global: {
@@ -233,4 +259,58 @@ test("switches between the global tab and a WAN editor in the settings workspace
   expect(appStore.selectedWanId).toBe("wan-main");
   expect(wrapper.get('[data-settings-tab="wan"]').attributes("aria-pressed")).toBe("true");
   expect(wrapper.text()).toContain(t("zh-CN", "drawer.eyebrow"));
+});
+
+test("opens a draft WAN when the add button is clicked", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const appStore = useAppStore();
+  appStore.global = {
+    event_buffer_size: 200,
+    command_timeout_seconds: 20,
+    default_cooldown_seconds: 60,
+  };
+  appStore.wans = [createWan()];
+  appStore.discoveredInterfaceItems = availableInterfaces;
+
+  const wrapper = mount(WanSettingsWorkspace, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  await wrapper.get("button:not([data-settings-tab])").trigger("click");
+  await nextTick();
+
+  expect(wrapper.text()).toContain(t("zh-CN", "settings.workspace.addWan"));
+  expect(wrapper.find("select").exists()).toBe(true);
+});
+
+test("renders interface selector options instead of a free-text interface input", () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const wrapper = mount(WanEditorDrawer, {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        teleport: true,
+      },
+    },
+    props: {
+      open: true,
+      wan: createWan(),
+      availableInterfaces,
+    },
+  });
+
+  const select = wrapper.get("select");
+  const options = select.findAll("option").map((option) => option.text());
+
+  expect(options).toEqual(["wan", "fiber_primary"]);
+  expect(wrapper.find('input[type="text"][name="interface_name"]').exists()).toBe(false);
 });

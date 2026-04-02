@@ -4,7 +4,13 @@ import asyncio
 from sanic import Sanic
 from sanic_testing.testing import SanicTestClient
 
-from wan_monitor.app import APP_NAME, create_app, default_listen_port, example_config_text
+from wan_monitor.app import (
+    APP_NAME,
+    create_app,
+    default_bootstrap_config_text,
+    default_listen_port,
+    example_config_text,
+)
 from wan_monitor.device.openwrt import parse_interface_dump
 from wan_monitor.i18n.messages.en_US import MESSAGES as EN_US_MESSAGES
 from wan_monitor.i18n.messages.zh_CN import MESSAGES as ZH_CN_MESSAGES
@@ -174,12 +180,66 @@ def test_get_status_returns_wans(tmp_path: Path):
     assert body["wans"][0]["running"] is True
 
 
+def test_status_marks_configured_wan_interface_presence(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+    app.ctx.interface_dump_provider = lambda: {
+        "interface": [{"interface": "fiber_primary", "up": True}]
+    }
+
+    request, response = SanicTestClient(app).get("/api/status")
+
+    assert response.status_code == 200
+    assert response.json["wans"][0]["interface_present"] is False
+
+
 def test_get_system_interfaces_returns_items():
     app = create_app()
     request, response = SanicTestClient(app).get("/api/system/interfaces")
 
     assert response.status_code == 200
     assert response.json == {"items": []}
+
+
+def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+    app.ctx.interface_dump_provider = lambda: {
+        "interface": [
+            {
+                "interface": "wan",
+                "up": True,
+                "device": "eth0.2",
+                "ipv4-address": [{"address": "198.51.100.10"}],
+            },
+            {
+                "interface": "fiber_primary",
+                "up": True,
+                "device": "eth1.20",
+                "ipv4-address": [],
+            },
+        ]
+    }
+
+    request, response = SanicTestClient(app).get("/api/system/interfaces")
+
+    assert response.status_code == 200
+    assert response.json["items"] == [
+        {
+            "interface_name": "fiber_primary",
+            "device_name": "eth1.20",
+            "is_up": True,
+            "ipv4": [],
+            "configured_wan_id": None,
+            "configured": False,
+        },
+        {
+            "interface_name": "wan",
+            "device_name": "eth0.2",
+            "is_up": True,
+            "ipv4": ["198.51.100.10"],
+            "configured_wan_id": "wan-main",
+            "configured": True,
+        },
+    ]
 
 
 def test_runtime_metadata_includes_expected_config_path(tmp_path: Path, monkeypatch):
@@ -203,7 +263,73 @@ def test_create_app_bootstraps_runtime_config_from_example(tmp_path: Path, monke
 
     assert app.ctx.config_path == config_path
     assert config_path.exists()
-    assert config_path.read_text(encoding="utf-8") == example_config_text()
+    assert config_path.read_text(encoding="utf-8") == default_bootstrap_config_text()
+    assert app.ctx.config.wans == []
+
+
+def test_create_app_replaces_legacy_demo_config_with_empty_runtime_config(tmp_path: Path, monkeypatch):
+    config_path = tmp_path / "data" / "config.yaml"
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text(example_config_text(), encoding="utf-8")
+    monkeypatch.setenv("WAN_MONITOR_CONFIG", str(config_path))
+
+    app = create_app()
+
+    assert config_path.read_text(encoding="utf-8") == default_bootstrap_config_text()
+    assert app.ctx.config.wans == []
+
+
+def test_create_app_adds_discovered_interfaces_without_overwriting_existing_wans(
+    tmp_path: Path,
+    monkeypatch,
+):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+global: {}
+wans:
+  - id: wan-main
+    enabled: true
+    display_name: Main WAN
+    interface_name: wan
+    check_interval_seconds: 10
+    failure_threshold: 3
+    cooldown_seconds: 60
+    checks:
+      - type: ping
+        enabled: true
+        targets: [223.5.5.5]
+        timeout_seconds: 3
+    recovery:
+      type: redial
+      delay_seconds: 3
+""".strip(),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("WAN_MONITOR_CONFIG", str(config_path))
+
+    app = create_app(
+        interface_dump_provider=lambda: {
+            "interface": [
+                {"interface": "wan", "up": True},
+                {"interface": "fiber_primary", "up": True},
+            ]
+        }
+    )
+
+    assert [wan.id for wan in app.ctx.config.wans] == ["wan-main", "wan-fiber-primary"]
+    assert app.ctx.config.wans[1].enabled is False
+    assert app.ctx.config.wans[1].interface_name == "fiber_primary"
+
+
+def test_create_app_keeps_configured_missing_interfaces_in_place(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+    app.ctx.interface_dump_provider = lambda: {"interface": []}
+
+    request, response = SanicTestClient(app).get("/api/config")
+
+    assert response.status_code == 200
+    assert response.json["wans"][0]["interface_name"] == "wan"
 
 
 def test_default_listen_port_uses_env_override(monkeypatch):
@@ -254,6 +380,56 @@ def test_patch_wan_config_rejects_id_change(tmp_path: Path):
     assert response.json["message"] == EN_US_MESSAGES["wan.id_immutable"]
 
 
+def test_patch_wan_config_rejects_duplicate_interface_name(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+global: {}
+wans:
+  - id: wan-main
+    enabled: true
+    display_name: Main WAN
+    interface_name: wan
+    check_interval_seconds: 10
+    failure_threshold: 3
+    cooldown_seconds: 60
+    checks:
+      - type: ping
+        enabled: true
+        targets: [223.5.5.5]
+        timeout_seconds: 3
+    recovery:
+      type: redial
+      delay_seconds: 3
+  - id: wan-backup
+    enabled: false
+    display_name: Backup WAN
+    interface_name: fiber_primary
+    check_interval_seconds: 10
+    failure_threshold: 3
+    cooldown_seconds: 60
+    checks:
+      - type: ping
+        enabled: true
+        targets: [223.5.5.5]
+        timeout_seconds: 3
+    recovery:
+      type: redial
+      delay_seconds: 3
+""".strip(),
+        encoding="utf-8",
+    )
+    app = create_app(config_path=config_path)
+
+    request, response = SanicTestClient(app).patch(
+        "/api/config/wans/wan-main",
+        json={"interface_name": "fiber_primary"},
+    )
+
+    assert response.status_code == 400
+    assert response.json["code"] == "wan.interface_conflict"
+
+
 def test_put_config_saves_to_disk(tmp_path):
     config_path = tmp_path / "config.yaml"
     config_path.write_text(
@@ -296,42 +472,42 @@ def test_manual_recovery_happy_path_invokes_runner_and_records_events(tmp_path: 
     assert events[1]["ok"] is True
 
 
-def test_extracts_wan_like_interfaces_from_ubus_dump():
+def test_parse_interface_dump_returns_all_interfaces_without_wan_name_filter():
     dump = {
         "interface": [
-            {"interface": "wan", "up": True, "l3_device": "eth0.2"},
-            {"interface": "wanb", "up": False, "l3_device": "eth1.2"},
-            {"interface": "wan6", "up": True, "l3_device": "pppoe-wan"},
-            {"interface": "wanbackup", "up": True, "l3_device": "eth9"},
-            {"interface": "lan", "up": True, "l3_device": "br-lan"},
+            {
+                "interface": "wan",
+                "up": True,
+                "device": "eth0.2",
+                "ipv4-address": [{"address": "198.51.100.10"}],
+            },
+            {
+                "interface": "fiber_primary",
+                "up": True,
+                "device": "eth1.20",
+                "ipv4-address": [{"address": "203.0.113.8"}],
+            },
+            {"interface": "lte_backup", "up": False, "device": "wwan0", "ipv4-address": []},
             "not-an-interface",
         ]
     }
 
     results = parse_interface_dump(dump)
 
-    assert [item["interface_name"] for item in results] == ["wan", "wanb", "wan6"]
+    assert [item["interface_name"] for item in results] == ["fiber_primary", "lte_backup", "wan"]
+    assert results[0]["is_up"] is True
+    assert results[0]["device_name"] == "eth1.20"
+    assert results[0]["ipv4"] == ["203.0.113.8"]
 
 
 def test_parse_interface_dump_ignores_malformed_input():
     assert parse_interface_dump(None) == []
     assert parse_interface_dump({"interface": "wan"}) == []
-    assert parse_interface_dump({"interface": [None, {}, {"interface": "lan"}]}) == []
-
-
-def test_parse_interface_dump_accepts_custom_matcher():
-    dump = {
-        "interface": [
-            {"interface": "wan", "up": True, "l3_device": "eth0.2"},
-            {"interface": "wan_backup", "up": False, "l3_device": "eth1.2"},
-            {"interface": "wan6", "up": True, "l3_device": "pppoe-wan"},
-            {"interface": "lan", "up": True, "l3_device": "br-lan"},
-        ]
-    }
-
-    results = parse_interface_dump(
-        dump,
-        interface_matcher=lambda interface_name: interface_name in {"wan_backup"},
-    )
-
-    assert [item["interface_name"] for item in results] == ["wan_backup"]
+    assert parse_interface_dump({"interface": [None, {}, {"interface": "lan"}]}) == [
+        {
+            "interface_name": "lan",
+            "device_name": None,
+            "is_up": False,
+            "ipv4": [],
+        }
+    ]

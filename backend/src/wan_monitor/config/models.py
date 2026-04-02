@@ -297,6 +297,39 @@ class WanConfig:
         }
 
 
+def build_default_wan_config(interface_name: str) -> WanConfig:
+    normalized_id = "".join(
+        character.lower() if character.isalnum() else "-"
+        for character in interface_name
+    ).strip("-")
+    while "--" in normalized_id:
+        normalized_id = normalized_id.replace("--", "-")
+
+    return WanConfig.from_dict(
+        {
+            "id": f"wan-{normalized_id or 'interface'}",
+            "enabled": False,
+            "display_name": interface_name,
+            "interface_name": interface_name,
+            "check_interval_seconds": 10,
+            "failure_threshold": 3,
+            "cooldown_seconds": 60,
+            "checks": [
+                {
+                    "type": "ping",
+                    "enabled": True,
+                    "targets": ["223.5.5.5"],
+                    "timeout_seconds": 3,
+                }
+            ],
+            "recovery": {
+                "type": "redial",
+                "delay_seconds": 3,
+            },
+        }
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class AppConfig:
     global_settings: GlobalSettings

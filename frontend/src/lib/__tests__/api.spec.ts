@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { fetchConfig } from "../api";
+import { fetchConfig, fetchSystemInterfaces } from "../api";
 import { useLocaleStore } from "../../stores/locale";
 
 const fetchMock = vi.fn();
@@ -56,4 +56,20 @@ test("fetchConfig falls back to backend message contract before legacy error fie
   });
 
   await expect(fetchConfig()).rejects.toThrow("Request body must be a valid JSON object.");
+});
+
+test("fetchSystemInterfaces uses the same api base and locale headers", async () => {
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  await fetchSystemInterfaces();
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/system/interfaces",
+    expect.objectContaining({
+      headers: expect.any(Headers),
+    }),
+  );
+  const [, init] = fetchMock.mock.calls[0];
+  expect(new Headers(init?.headers).get("X-Locale")).toBe("zh-CN");
 });

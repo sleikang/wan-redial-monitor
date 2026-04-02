@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from wan_monitor.config.models import AppConfig, IpRegexMode
+from wan_monitor.config.models import AppConfig, IpRegexMode, RecoveryType, build_default_wan_config
 from wan_monitor.config.store import ConfigStore
 
 
@@ -130,6 +130,17 @@ wans:
 
     saved = ConfigStore.load(output_path)
     assert saved == config
+
+
+def test_build_default_wan_config_creates_disabled_valid_entry():
+    wan = build_default_wan_config("fiber_primary")
+
+    assert wan.id == "wan-fiber-primary"
+    assert wan.enabled is False
+    assert wan.display_name == "fiber_primary"
+    assert wan.interface_name == "fiber_primary"
+    assert wan.recovery.type is RecoveryType.REDIAL
+    assert wan.checks[0].type == "ping"
 
 
 @pytest.mark.parametrize(

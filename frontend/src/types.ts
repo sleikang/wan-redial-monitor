@@ -62,6 +62,7 @@ export interface WanRuntimeState {
   consecutive_failures?: number;
   last_result?: string | null;
   running?: boolean;
+  interface_present?: boolean;
 }
 
 export interface WanConfig extends WanConfigPayload, WanRuntimeState {}
@@ -87,13 +88,16 @@ export interface WanEvent {
 
 export interface WanStatus extends WanConfig {
   running: boolean;
+  interface_present?: boolean;
 }
 
 export interface SystemInterface {
   interface_name: string;
   device_name?: string | null;
   is_up: boolean;
-  current_ip?: string | null;
+  ipv4: string[];
+  configured: boolean;
+  configured_wan_id?: string | null;
 }
 
 export interface SystemRuntimeMetadata {

@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 
-import { fetchConfig, fetchEvents, fetchStatus, patchWan, saveConfig } from "../lib/api";
+import { fetchConfig, fetchEvents, fetchStatus, fetchSystemInterfaces, patchWan, saveConfig } from "../lib/api";
 import { WAN_EVENT_KEY } from "../types";
 import type {
   AppConfigPayload,
@@ -11,6 +11,7 @@ import type {
   WanConfigPayload,
   WanCheckConfig,
   RecoveryConfig,
+  SystemInterface,
   WanEvent,
   WanStatus,
 } from "../types";
@@ -273,6 +274,7 @@ function applyStatusToWan(wan: WanConfig, status?: WanStatus): WanConfig {
     consecutive_failures: status.consecutive_failures ?? wan.consecutive_failures,
     last_result: status.last_result ?? wan.last_result,
     running: status.running,
+    interface_present: status.interface_present ?? wan.interface_present,
   };
 }
 
@@ -288,6 +290,7 @@ function mergeWanRuntimeState(
         consecutive_failures: wan.consecutive_failures,
         last_result: wan.last_result,
         running: wan.running,
+        interface_present: wan.interface_present,
       },
     ]),
   );
@@ -302,6 +305,7 @@ export const useAppStore = defineStore("app", {
   state: () => ({
     global: { ...DEFAULT_GLOBAL },
     wans: [] as WanConfig[],
+    discoveredInterfaceItems: [] as SystemInterface[],
     events: [] as WanEvent[],
     selectedWanId: null as string | null,
     selectedSettingsTab: "global" as "global" | "wan",
@@ -326,6 +330,11 @@ export const useAppStore = defineStore("app", {
         string,
         {
           interfaceName: string;
+          deviceName: string | null;
+          isUp: boolean;
+          ipv4: string[];
+          configured: boolean;
+          configuredWanId: string | null;
           wanCount: number;
           wanNames: string[];
           runningWanCount: number;
@@ -334,6 +343,22 @@ export const useAppStore = defineStore("app", {
         }
       >();
 
+      for (const item of state.discoveredInterfaceItems) {
+        interfaces.set(item.interface_name, {
+          interfaceName: item.interface_name,
+          deviceName: item.device_name ?? null,
+          isUp: item.is_up,
+          ipv4: [...item.ipv4],
+          configured: item.configured,
+          configuredWanId: item.configured_wan_id ?? null,
+          wanCount: 0,
+          wanNames: [],
+          runningWanCount: 0,
+          enabledWanCount: 0,
+          currentIp: item.ipv4[0] ?? null,
+        });
+      }
+
       for (const wan of state.wans) {
         const existing = interfaces.get(wan.interface_name);
         if (existing) {
@@ -341,12 +366,19 @@ export const useAppStore = defineStore("app", {
           existing.wanNames.push(wan.display_name);
           existing.runningWanCount += wan.running ? 1 : 0;
           existing.enabledWanCount += wan.enabled ? 1 : 0;
+          existing.configured = true;
+          existing.configuredWanId ??= wan.id;
           existing.currentIp ??= wan.current_ip ?? null;
           continue;
         }
 
         interfaces.set(wan.interface_name, {
           interfaceName: wan.interface_name,
+          deviceName: null,
+          isUp: wan.interface_present ?? false,
+          ipv4: [],
+          configured: true,
+          configuredWanId: wan.id,
           wanCount: 1,
           wanNames: [wan.display_name],
           runningWanCount: wan.running ? 1 : 0,
@@ -394,6 +426,11 @@ export const useAppStore = defineStore("app", {
     setConfig(config: AppConfigPayload) {
       this.global = { ...config.global };
       this.wans = mergeWanRuntimeState(this.wans, config.wans);
+    },
+    setDiscoveredInterfaces(items: SystemInterface[]) {
+      this.discoveredInterfaceItems = [...items].sort((left, right) =>
+        left.interface_name.localeCompare(right.interface_name),
+      );
     },
     setEvents(events: WanEvent[]) {
       this.events = assignEventKeys(this.events, events);
@@ -469,8 +506,9 @@ export const useAppStore = defineStore("app", {
       this.error = null;
 
       try {
-        const config = await fetchConfig();
+        const [config, interfaces] = await Promise.all([fetchConfig(), fetchSystemInterfaces()]);
         this.setConfig(config);
+        this.setDiscoveredInterfaces(interfaces.items);
 
         try {
           const events = await fetchEvents();

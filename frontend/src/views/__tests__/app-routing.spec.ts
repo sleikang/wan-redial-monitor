@@ -9,6 +9,7 @@ import { useAppStore } from "../../stores/app";
 
 const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
+  fetchSystemInterfaces: vi.fn(),
   fetchEvents: vi.fn(),
   fetchStatus: vi.fn(),
   fetchSystemRuntime: vi.fn(),
@@ -32,6 +33,7 @@ describe("app routing", () => {
       },
       wans: [],
     });
+    api.fetchSystemInterfaces.mockResolvedValue({ items: [] });
     api.fetchEvents.mockResolvedValue({ items: [] });
     api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
     api.fetchSystemRuntime.mockResolvedValue({
@@ -106,6 +108,18 @@ describe("app routing", () => {
           message: "Main WAN healthy",
           ok: true,
           timestamp: "2026-04-01T08:00:00Z",
+        },
+      ],
+    });
+    api.fetchSystemInterfaces.mockResolvedValue({
+      items: [
+        {
+          interface_name: "wan",
+          device_name: "eth0.2",
+          is_up: true,
+          ipv4: [],
+          configured: true,
+          configured_wan_id: "wan-main",
         },
       ],
     });

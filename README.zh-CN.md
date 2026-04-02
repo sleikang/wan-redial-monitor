@@ -19,9 +19,13 @@ WAN Redial Monitor 是一个面向 OpenWrt 设备的 `Sanic + Vue` 应用，用�
 - 容器内数据目录：`/app/data`
 - 生效配置文件：`/app/data/config.yaml`
 
-首次启动时，如果 `/app/data/config.yaml` 不存在，容器会自动把内置示例配置复制到这个位置。
+首次启动时，如果 `/app/data/config.yaml` 不存在，容器会自动创建一份不包含任何 WAN 条目的最小运行配置。
+
+如果已有的 `/app/data/config.yaml` 与历史版本内置的演示配置完全一致，容器会在启动时自动将其迁移为空运行配置。
 
 监听端口默认为 `8080`，也可以通过 `WAN_MONITOR_PORT` 环境变量覆盖。
+
+运行时后端会自动发现设备当前接口，并把新发现但尚未配置的接口追加为默认禁用的 WAN 条目。已有 WAN 配置不会被覆盖，前端新增/编辑 WAN 时也会改为从已发现接口列表中选择，而不是手工输入接口名。
 
 推荐的 OpenWrt 宿主目录：
 

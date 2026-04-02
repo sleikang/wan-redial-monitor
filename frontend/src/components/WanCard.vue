@@ -62,6 +62,9 @@ const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const tone = computed(() => {
+  if (props.wan.interface_present === false) {
+    return "missing";
+  }
   if (!props.wan.enabled) {
     return "paused";
   }
@@ -70,6 +73,9 @@ const tone = computed(() => {
 });
 
 const statusLabel = computed(() => {
+  if (props.wan.interface_present === false) {
+    return t(resolvedLocale.value, "wan.status.missing");
+  }
   if (!props.wan.enabled) {
     return t(resolvedLocale.value, "wan.status.paused");
   }
@@ -174,6 +180,11 @@ const recoveryLabel = computed(() =>
 .wan-card--paused .wan-card__dot {
   background: color-mix(in srgb, var(--muted) 70%, white);
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--muted) 10%, transparent);
+}
+
+.wan-card--missing .wan-card__dot {
+  background: #c55a11;
+  box-shadow: 0 0 0 6px rgba(197, 90, 17, 0.14);
 }
 
 .wan-card__details {

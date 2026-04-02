@@ -10,6 +10,7 @@ import { useLocaleStore } from "./stores/locale";
 
 const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
+  fetchSystemInterfaces: vi.fn(),
   fetchEvents: vi.fn(),
   fetchStatus: vi.fn(),
   fetchSystemRuntime: vi.fn(),
@@ -31,6 +32,9 @@ beforeEach(() => {
       default_cooldown_seconds: 60,
     },
     wans: [],
+  });
+  api.fetchSystemInterfaces.mockResolvedValue({
+    items: [],
   });
   api.fetchEvents.mockResolvedValue({ items: [] });
   api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
@@ -100,6 +104,18 @@ test("renders the monitor overview without monitor-page editing UI", async () =>
         message: "Recovered after redial",
         ok: true,
         timestamp: "2026-04-01T08:00:00Z",
+      },
+    ],
+  });
+  api.fetchSystemInterfaces.mockResolvedValue({
+    items: [
+      {
+        interface_name: "wan",
+        device_name: "eth0.2",
+        is_up: true,
+        ipv4: ["192.0.2.1"],
+        configured: true,
+        configured_wan_id: "wan-main",
       },
     ],
   });
@@ -180,6 +196,18 @@ test("preserves settings editing context when navigating through the monitor rou
     ],
   });
   api.fetchEvents.mockResolvedValue({ items: [] });
+  api.fetchSystemInterfaces.mockResolvedValue({
+    items: [
+      {
+        interface_name: "wan",
+        device_name: "eth0.2",
+        is_up: true,
+        ipv4: [],
+        configured: true,
+        configured_wan_id: "wan-main",
+      },
+    ],
+  });
   api.fetchStatus.mockResolvedValue({
     running_wan_ids: ["wan-main"],
     wans: [],
@@ -254,6 +282,18 @@ test("loads data when the settings route is opened directly", async () => {
     ],
   });
   api.fetchEvents.mockResolvedValue({ items: [] });
+  api.fetchSystemInterfaces.mockResolvedValue({
+    items: [
+      {
+        interface_name: "wan",
+        device_name: "eth0.2",
+        is_up: true,
+        ipv4: [],
+        configured: true,
+        configured_wan_id: "wan-main",
+      },
+    ],
+  });
   api.fetchStatus.mockResolvedValue({ running_wan_ids: ["wan-main"], wans: [] });
 
   router.push("/settings");
@@ -321,6 +361,18 @@ test("renders the system workspace instead of a placeholder when /system is open
         message: "Main WAN healthy",
         ok: true,
         timestamp: "2026-04-01T08:00:00Z",
+      },
+    ],
+  });
+  api.fetchSystemInterfaces.mockResolvedValue({
+    items: [
+      {
+        interface_name: "wan",
+        device_name: "eth0.2",
+        is_up: true,
+        ipv4: ["192.0.2.10"],
+        configured: true,
+        configured_wan_id: "wan-main",
       },
     ],
   });
@@ -421,6 +473,18 @@ test("does not reload dashboard data when navigating from settings to system wit
       },
     ],
   });
+  api.fetchSystemInterfaces.mockResolvedValue({
+    items: [
+      {
+        interface_name: "wan",
+        device_name: "eth0.2",
+        is_up: true,
+        ipv4: ["192.0.2.10"],
+        configured: true,
+        configured_wan_id: "wan-main",
+      },
+    ],
+  });
   api.fetchStatus.mockResolvedValue({
     running_wan_ids: ["wan-main"],
     wans: [
@@ -463,6 +527,7 @@ test("does not reload dashboard data when navigating from settings to system wit
   await flushPromises();
 
   const fetchConfigCount = api.fetchConfig.mock.calls.length;
+  const fetchSystemInterfacesCount = api.fetchSystemInterfaces.mock.calls.length;
   const fetchEventsCount = api.fetchEvents.mock.calls.length;
   const fetchStatusCount = api.fetchStatus.mock.calls.length;
 
@@ -470,6 +535,7 @@ test("does not reload dashboard data when navigating from settings to system wit
   await flushPromises();
 
   expect(api.fetchConfig.mock.calls.length).toBe(fetchConfigCount);
+  expect(api.fetchSystemInterfaces.mock.calls.length).toBe(fetchSystemInterfacesCount);
   expect(api.fetchEvents.mock.calls.length).toBe(fetchEventsCount);
   expect(api.fetchStatus.mock.calls.length).toBe(fetchStatusCount);
   expect(wrapper.text()).toContain(t("zh-CN", "system.runtime.title"));
@@ -517,6 +583,18 @@ test("does not reload dashboard data when navigating back to monitor with existi
       },
     ],
   });
+  api.fetchSystemInterfaces.mockResolvedValue({
+    items: [
+      {
+        interface_name: "wan",
+        device_name: "eth0.2",
+        is_up: true,
+        ipv4: ["192.0.2.10"],
+        configured: true,
+        configured_wan_id: "wan-main",
+      },
+    ],
+  });
   api.fetchStatus.mockResolvedValue({
     running_wan_ids: ["wan-main"],
     wans: [
@@ -559,6 +637,7 @@ test("does not reload dashboard data when navigating back to monitor with existi
   await flushPromises();
 
   const fetchConfigCount = api.fetchConfig.mock.calls.length;
+  const fetchSystemInterfacesCount = api.fetchSystemInterfaces.mock.calls.length;
   const fetchEventsCount = api.fetchEvents.mock.calls.length;
   const fetchStatusCount = api.fetchStatus.mock.calls.length;
 
@@ -566,6 +645,7 @@ test("does not reload dashboard data when navigating back to monitor with existi
   await flushPromises();
 
   expect(api.fetchConfig.mock.calls.length).toBe(fetchConfigCount);
+  expect(api.fetchSystemInterfaces.mock.calls.length).toBe(fetchSystemInterfacesCount);
   expect(api.fetchEvents.mock.calls.length).toBe(fetchEventsCount);
   expect(api.fetchStatus.mock.calls.length).toBe(fetchStatusCount);
   expect(wrapper.text()).toContain(t("zh-CN", "app.title"));

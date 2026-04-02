@@ -19,9 +19,13 @@ The production container uses a persistent data directory:
 - container data directory: `/app/data`
 - active config file: `/app/data/config.yaml`
 
-On first boot, if `/app/data/config.yaml` does not exist, the container automatically copies the bundled example configuration into that path.
+On first boot, if `/app/data/config.yaml` does not exist, the container automatically creates a minimal runtime configuration with no WAN entries.
+
+If an existing `/app/data/config.yaml` exactly matches the legacy bundled demo config, the container will migrate it to the empty runtime config on startup.
 
 The listen port defaults to `8080` and can be overridden with `WAN_MONITOR_PORT`.
+
+At runtime, the backend discovers the device's current interfaces and automatically appends newly found interfaces into the WAN config as disabled entries. Existing WAN configuration is preserved, and manual WAN editing/creation now uses the discovered interface list instead of free-text names.
 
 Recommended host directory on OpenWrt:
 

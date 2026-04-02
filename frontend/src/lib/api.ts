@@ -1,5 +1,6 @@
 import type {
   AppConfigPayload,
+  SystemInterface,
   SystemRuntimeMetadata,
   WanConfigPayload,
   WanEvent,
@@ -77,6 +78,10 @@ export function fetchEvents() {
 
 export function fetchStatus() {
   return requestJson<{ running_wan_ids: string[]; wans: WanStatus[] }>("/status");
+}
+
+export function fetchSystemInterfaces() {
+  return requestJson<{ items: SystemInterface[] }>("/system/interfaces");
 }
 
 export function fetchSystemRuntime() {

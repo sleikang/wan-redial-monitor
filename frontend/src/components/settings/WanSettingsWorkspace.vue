@@ -12,7 +12,7 @@
           :key="wan.id"
           :data-settings-wan="wan.id"
           class="wan-settings-workspace__wan"
-          :class="{ 'wan-settings-workspace__wan--active': selectedWanId === wan.id }"
+          :class="{ 'wan-settings-workspace__wan--active': selectedWanId === wan.id && !creatingWan }"
           type="button"
           @click="selectWan(wan.id)"
         >
@@ -31,10 +31,10 @@
         <button
           data-settings-tab="global"
           class="wan-settings-workspace__tab"
-          :class="{ 'wan-settings-workspace__tab--active': selectedSettingsTab === 'global' }"
+          :class="{ 'wan-settings-workspace__tab--active': selectedSettingsTab === 'global' && !creatingWan }"
           role="tab"
           type="button"
-          :aria-pressed="selectedSettingsTab === 'global'"
+          :aria-pressed="selectedSettingsTab === 'global' && !creatingWan"
           @click="showGlobalSettings"
         >
           {{ t(resolvedLocale, "settings.workspace.globalTab") }}
@@ -42,19 +42,27 @@
         <button
           data-settings-tab="wan"
           class="wan-settings-workspace__tab"
-          :class="{ 'wan-settings-workspace__tab--active': selectedSettingsTab === 'wan' }"
+          :class="{ 'wan-settings-workspace__tab--active': selectedSettingsTab === 'wan' || Boolean(creatingWan) }"
           role="tab"
           type="button"
-          :aria-pressed="selectedSettingsTab === 'wan'"
-          :disabled="wans.length === 0"
+          :aria-pressed="selectedSettingsTab === 'wan' || Boolean(creatingWan)"
+          :disabled="wans.length === 0 && !creatingWan"
           @click="showWanSettings"
         >
           {{ t(resolvedLocale, "settings.workspace.wanTab") }}
         </button>
+        <button
+          class="wan-settings-workspace__tab"
+          type="button"
+          :disabled="availableNewInterfaces.length === 0"
+          @click="openCreateWan"
+        >
+          {{ t(resolvedLocale, "settings.workspace.addWan") }}
+        </button>
       </div>
 
       <GlobalSettingsCard
-        v-if="selectedSettingsTab === 'global'"
+        v-if="selectedSettingsTab === 'global' && !creatingWan"
         :global="global"
         :error="error"
         :saving="savingGlobalConfig"
@@ -65,8 +73,9 @@
         v-else
         inline
         :open="Boolean(activeWan)"
-        :saving="Boolean(activeWan && savingWanId === activeWan.id)"
+        :saving="Boolean(activeWan && !creatingWan && savingWanId === activeWan.id)"
         :wan="activeWan"
+        :available-interfaces="availableInterfaces"
         @close="showGlobalSettings"
         @save="handleWanSave"
       />
@@ -76,30 +85,77 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import { computed, ref } from "vue";
 
 import { t } from "../../i18n";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
-import type { GlobalConfig, WanConfig } from "../../types";
-import GlobalSettingsCard from "./GlobalSettingsCard.vue";
+import type { GlobalConfig, WanConfig, WanConfigPayload } from "../../types";
 import WanEditorDrawer from "../WanEditorDrawer.vue";
+import GlobalSettingsCard from "./GlobalSettingsCard.vue";
 
 const appStore = useAppStore();
-const { error, global, savingGlobalConfig, savingWanId, selectedSettingsTab, selectedWan, selectedWanId, wans } =
-  storeToRefs(appStore);
-const activeWan = selectedWan;
+const {
+  error,
+  global,
+  savingGlobalConfig,
+  savingWanId,
+  selectedSettingsTab,
+  selectedWan,
+  selectedWanId,
+  wans,
+  discoveredInterfaceItems,
+} = storeToRefs(appStore);
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
+const creatingWan = ref<WanConfig | null>(null);
+const activeWan = computed(() => creatingWan.value ?? selectedWan.value);
+const availableInterfaces = computed(() => discoveredInterfaceItems.value);
+const availableNewInterfaces = computed(() =>
+  discoveredInterfaceItems.value.filter(
+    (item) => !wans.value.some((wan) => wan.interface_name === item.interface_name),
+  ),
+);
+
+function createDraftWan(interfaceName: string): WanConfig {
+  return {
+    id: `wan-${interfaceName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`,
+    enabled: false,
+    display_name: interfaceName,
+    interface_name: interfaceName,
+    check_interval_seconds: 10,
+    failure_threshold: 3,
+    cooldown_seconds: 60,
+    checks: [
+      {
+        type: "ping",
+        enabled: true,
+        targets: ["223.5.5.5"],
+        timeout_seconds: 3,
+      },
+    ],
+    recovery: { type: "redial", delay_seconds: 3 },
+    running: false,
+    interface_present: true,
+  };
+}
+
 function selectWan(wanId: string) {
+  creatingWan.value = null;
   appStore.openWanEditor(wanId);
 }
 
 function showGlobalSettings() {
+  creatingWan.value = null;
   appStore.openGlobalSettings();
 }
 
 function showWanSettings() {
+  if (creatingWan.value) {
+    return;
+  }
+
   if (activeWan.value) {
     appStore.openWanEditor(activeWan.value.id);
     return;
@@ -111,7 +167,27 @@ function showWanSettings() {
   }
 }
 
+function openCreateWan() {
+  const firstAvailableInterface = availableNewInterfaces.value[0];
+  if (!firstAvailableInterface) {
+    return;
+  }
+
+  creatingWan.value = createDraftWan(firstAvailableInterface.interface_name);
+  appStore.selectedSettingsTab = "wan";
+}
+
 async function handleWanSave(nextWan: WanConfig) {
+  if (creatingWan.value) {
+    await appStore.saveWholeConfig({
+      global: global.value,
+      wans: [...wans.value, nextWan as WanConfigPayload],
+    });
+    creatingWan.value = null;
+    appStore.openWanEditor(nextWan.id);
+    return;
+  }
+
   if (!activeWan.value) {
     return;
   }

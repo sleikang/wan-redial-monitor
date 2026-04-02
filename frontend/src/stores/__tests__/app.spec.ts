@@ -6,6 +6,7 @@ import type { AppConfigPayload, WanConfig, WanConfigPayload } from "../../types"
 
 const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
+  fetchSystemInterfaces: vi.fn(),
   fetchEvents: vi.fn(),
   fetchStatus: vi.fn(),
   patchWan: vi.fn(),
@@ -32,6 +33,7 @@ function createWan(overrides: Partial<WanConfig> = {}): WanConfig {
 beforeEach(() => {
   setActivePinia(createPinia());
   api.fetchConfig.mockReset();
+  api.fetchSystemInterfaces.mockReset();
   api.fetchEvents.mockReset();
   api.fetchStatus.mockReset();
   api.patchWan.mockReset();
@@ -79,6 +81,7 @@ test("ensureDashboardLoaded avoids duplicate full loads and skips once data exis
         deferred.resolveConfig = resolve;
       }),
   );
+  api.fetchSystemInterfaces.mockResolvedValue({ items: [] });
   api.fetchEvents.mockResolvedValue({ items: [] });
   api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
 
@@ -86,6 +89,7 @@ test("ensureDashboardLoaded avoids duplicate full loads and skips once data exis
   const secondLoad = store.ensureDashboardLoaded();
 
   expect(api.fetchConfig).toHaveBeenCalledTimes(1);
+  expect(api.fetchSystemInterfaces).toHaveBeenCalledTimes(1);
   expect(api.fetchEvents).toHaveBeenCalledTimes(0);
   expect(api.fetchStatus).toHaveBeenCalledTimes(0);
   expect(store.dashboardLoadPromise).not.toBeNull();
@@ -106,13 +110,86 @@ test("ensureDashboardLoaded avoids duplicate full loads and skips once data exis
   await store.ensureDashboardLoaded();
 
   expect(api.fetchConfig).toHaveBeenCalledTimes(1);
+  expect(api.fetchSystemInterfaces).toHaveBeenCalledTimes(1);
   expect(api.fetchEvents).toHaveBeenCalledTimes(1);
   expect(api.fetchStatus).toHaveBeenCalledTimes(1);
 });
 
-test("derives discovered interfaces and runtime summary for the system workspace", () => {
+test("loads discovered interfaces into app state and runtime summary", async () => {
   const store = useAppStore();
-  store.wans = [
+  api.fetchConfig.mockResolvedValue({
+    global: {
+      event_buffer_size: 200,
+      command_timeout_seconds: 20,
+      default_cooldown_seconds: 60,
+    },
+    wans: [
+      createWan({
+        id: "wan-main",
+        display_name: "Main WAN",
+        interface_name: "wan",
+      }),
+      createWan({
+        id: "wan-backup",
+        display_name: "Backup WAN",
+        interface_name: "wwan",
+        enabled: false,
+      }),
+    ],
+  });
+  api.fetchSystemInterfaces.mockResolvedValue({
+    items: [
+      {
+        interface_name: "wan",
+        device_name: "eth0.2",
+        is_up: true,
+        ipv4: ["192.0.2.10"],
+        configured: true,
+        configured_wan_id: "wan-main",
+      },
+      {
+        interface_name: "fiber_primary",
+        device_name: "eth1.20",
+        is_up: true,
+        ipv4: [],
+        configured: false,
+        configured_wan_id: null,
+      },
+      {
+        interface_name: "wwan",
+        device_name: "wwan0",
+        is_up: false,
+        ipv4: [],
+        configured: true,
+        configured_wan_id: "wan-backup",
+      },
+    ],
+  });
+  api.fetchEvents.mockResolvedValue({ items: [{ type: "status", message: "ok" }, { type: "status", message: "warn" }] });
+  api.fetchStatus.mockResolvedValue({
+    running_wan_ids: ["wan-main"],
+    wans: [
+      createWan({
+        id: "wan-main",
+        display_name: "Main WAN",
+        interface_name: "wan",
+        running: true,
+        current_ip: "192.0.2.10",
+      }),
+      createWan({
+        id: "wan-backup",
+        display_name: "Backup WAN",
+        interface_name: "wwan",
+        enabled: false,
+        running: false,
+        interface_present: true,
+      }),
+    ],
+  });
+
+  await store.loadDashboard();
+
+  expect(store.wans).toMatchObject([
     createWan({
       id: "wan-main",
       display_name: "Main WAN",
@@ -126,39 +203,44 @@ test("derives discovered interfaces and runtime summary for the system workspace
       interface_name: "wwan",
       enabled: false,
       running: false,
-      checks: [
-        {
-          type: "http",
-          enabled: true,
-          urls: ["https://example.com"],
-          timeout_seconds: 5,
-        },
-      ],
+      interface_present: true,
     }),
-    createWan({
-      id: "wan-guest",
-      display_name: "Guest WAN",
-      interface_name: "wan",
-      running: false,
-    }),
-  ];
-  store.events = [
-    { type: "status", message: "ok" },
-    { type: "status", message: "warn" },
-  ];
-  store.streamStatus = "connected";
+  ]);
 
   expect(store.discoveredInterfaces).toEqual([
     {
+      interfaceName: "fiber_primary",
+      deviceName: "eth1.20",
+      isUp: true,
+      ipv4: [],
+      configured: false,
+      configuredWanId: null,
+      wanCount: 0,
+      wanNames: [],
+      runningWanCount: 0,
+      enabledWanCount: 0,
+      currentIp: null,
+    },
+    {
       interfaceName: "wan",
-      wanCount: 2,
-      wanNames: ["Main WAN", "Guest WAN"],
+      deviceName: "eth0.2",
+      isUp: true,
+      ipv4: ["192.0.2.10"],
+      configured: true,
+      configuredWanId: "wan-main",
+      wanCount: 1,
+      wanNames: ["Main WAN"],
       runningWanCount: 1,
-      enabledWanCount: 2,
+      enabledWanCount: 1,
       currentIp: "192.0.2.10",
     },
     {
       interfaceName: "wwan",
+      deviceName: "wwan0",
+      isUp: false,
+      ipv4: [],
+      configured: true,
+      configuredWanId: "wan-backup",
       wanCount: 1,
       wanNames: ["Backup WAN"],
       runningWanCount: 0,
@@ -167,13 +249,13 @@ test("derives discovered interfaces and runtime summary for the system workspace
     },
   ]);
   expect(store.systemRuntimeSummary).toEqual({
-    totalWanCount: 3,
-    enabledWanCount: 2,
+    totalWanCount: 2,
+    enabledWanCount: 1,
     runningWanCount: 1,
-    pausedWanCount: 2,
-    discoveredInterfaceCount: 2,
+    pausedWanCount: 1,
+    discoveredInterfaceCount: 3,
     eventCount: 2,
-    streamStatus: "connected",
+    streamStatus: "idle",
     hasConfig: true,
     hasError: false,
   });

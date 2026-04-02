@@ -14,8 +14,19 @@ def serialize_events(events: Iterable[Mapping[str, Any]]) -> dict[str, list[dict
     return {"items": [dict(event) for event in events]}
 
 
-def serialize_interfaces(interfaces: Iterable[Mapping[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    return {"items": [dict(interface) for interface in interfaces]}
+def serialize_interfaces(
+    interfaces: Iterable[Mapping[str, Any]],
+    configured_wans: Iterable[WanConfig],
+) -> dict[str, list[dict[str, Any]]]:
+    configured_by_interface = {wan.interface_name: wan.id for wan in configured_wans}
+    items: list[dict[str, Any]] = []
+    for interface in interfaces:
+        payload = dict(interface)
+        interface_name = payload.get("interface_name")
+        payload["configured_wan_id"] = configured_by_interface.get(interface_name)
+        payload["configured"] = interface_name in configured_by_interface
+        items.append(payload)
+    return {"items": items}
 
 
 def serialize_runtime(app_name: str, version: str, config_path: str) -> dict[str, str]:
@@ -26,16 +37,25 @@ def serialize_runtime(app_name: str, version: str, config_path: str) -> dict[str
     }
 
 
-def serialize_status(config: AppConfig, running_wan_ids: set[str]) -> dict[str, Any]:
+def serialize_status(
+    config: AppConfig,
+    running_wan_ids: set[str],
+    present_interfaces: set[str] | None = None,
+) -> dict[str, Any]:
+    resolved_present_interfaces = set() if present_interfaces is None else present_interfaces
     return {
         "running_wan_ids": sorted(running_wan_ids),
-        "wans": [serialize_wan_status(wan, wan.id in running_wan_ids) for wan in config.wans],
+        "wans": [
+            serialize_wan_status(wan, wan.id in running_wan_ids, resolved_present_interfaces)
+            for wan in config.wans
+        ],
     }
 
 
-def serialize_wan_status(wan: WanConfig, running: bool) -> dict[str, Any]:
+def serialize_wan_status(wan: WanConfig, running: bool, present_interfaces: set[str]) -> dict[str, Any]:
     payload = wan.to_dict()
     payload["running"] = running
+    payload["interface_present"] = wan.interface_name in present_interfaces
     return payload
 
 

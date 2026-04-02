@@ -1,4 +1,5 @@
 import os
+from collections.abc import Callable
 from importlib.resources import files
 from pathlib import Path
 
@@ -6,7 +7,9 @@ from sanic import Sanic, json
 from sanic.response import file
 
 from wan_monitor.api.routes import build_api_blueprint
+from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.config.store import ConfigStore
+from wan_monitor.device.openwrt import parse_interface_dump
 from wan_monitor.events.bus import EventBus
 from wan_monitor.monitor.supervisor import MonitorSupervisor
 from wan_monitor.recovery.actions import run_command_sequence
@@ -21,6 +24,10 @@ DEFAULT_LISTEN_PORT = 8080
 
 def example_config_text() -> str:
     return files("wan_monitor.config").joinpath("config.example.yaml").read_text(encoding="utf-8")
+
+
+def default_bootstrap_config_text() -> str:
+    return "global: {}\nwans: []\n"
 
 
 def _default_config_path() -> Path:
@@ -48,26 +55,38 @@ def _default_static_dir() -> Path | None:
 
 def _bootstrap_config_path(config_path: Path) -> None:
     if config_path.exists():
+        if config_path.read_text(encoding="utf-8").strip() == example_config_text().strip():
+            config_path.write_text(default_bootstrap_config_text(), encoding="utf-8")
         return
 
     config_path.parent.mkdir(parents=True, exist_ok=True)
-    config_path.write_text(example_config_text(), encoding="utf-8")
+    config_path.write_text(default_bootstrap_config_text(), encoding="utf-8")
 
 
-def create_app(config_path: str | Path | None = None, static_dir: str | Path | None = None) -> Sanic:
+def create_app(
+    config_path: str | Path | None = None,
+    static_dir: str | Path | None = None,
+    interface_dump_provider: Callable[[], object] | None = None,
+) -> Sanic:
     app = Sanic(APP_NAME)
     resolved_config_path = Path(config_path) if config_path is not None else _default_config_path()
     static_root = Path(static_dir) if static_dir is not None else _default_static_dir()
     _bootstrap_config_path(resolved_config_path)
+    provider = interface_dump_provider if interface_dump_provider is not None else (lambda: None)
+    discovered_interfaces = parse_interface_dump(provider())
+    loaded_config = ConfigStore.load(resolved_config_path)
+    reconciled_config, config_changed = reconcile_config_with_interfaces(loaded_config, discovered_interfaces)
+    if config_changed:
+        ConfigStore.save(reconciled_config, resolved_config_path)
     app.ctx.config_path = resolved_config_path
     app.ctx.static_dir = static_root
     app.ctx.app_name = APP_NAME
     app.ctx.version = APP_VERSION
     app.ctx.config_store = ConfigStore
-    app.ctx.config = ConfigStore.load(resolved_config_path)
+    app.ctx.config = reconciled_config
     app.ctx.event_bus = EventBus(app.ctx.config.global_settings.event_buffer_size)
     app.ctx.monitor_supervisor = MonitorSupervisor()
-    app.ctx.interface_dump_provider = lambda: None
+    app.ctx.interface_dump_provider = provider
     app.ctx.recovery_runner = run_command_sequence
     app.ctx.stream_idle_timeout_seconds = None
     app.blueprint(build_api_blueprint())

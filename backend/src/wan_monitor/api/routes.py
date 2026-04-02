@@ -75,13 +75,21 @@ def build_api_blueprint() -> Blueprint:
         config = _get_config(request)
         supervisor = request.app.ctx.monitor_supervisor
         running_wan_ids = set(getattr(supervisor, "tasks", {}).keys())
-        return json(serialize_status(config, running_wan_ids))
+        provider = getattr(request.app.ctx, "interface_dump_provider", None)
+        dump = provider() if callable(provider) else getattr(request.app.ctx, "interface_dump", None)
+        present_interfaces = {
+            item["interface_name"]
+            for item in parse_interface_dump(dump)
+            if isinstance(item.get("interface_name"), str)
+        }
+        return json(serialize_status(config, running_wan_ids, present_interfaces))
 
     @blueprint.get("/system/interfaces")
     async def get_system_interfaces(request: Request):
+        config = _get_config(request)
         provider = getattr(request.app.ctx, "interface_dump_provider", None)
         dump = provider() if callable(provider) else getattr(request.app.ctx, "interface_dump", None)
-        return json(serialize_interfaces(parse_interface_dump(dump)))
+        return json(serialize_interfaces(parse_interface_dump(dump), config.wans))
 
     @blueprint.get("/system/runtime")
     async def get_system_runtime(request: Request):
@@ -106,6 +114,17 @@ def build_api_blueprint() -> Blueprint:
             return error_response(request, status=400, code="request.invalid_body")
         if "id" in patch and patch["id"] != wan_id:
             return error_response(request, status=400, code="wan.id_immutable")
+        if "interface_name" in patch:
+            target_interface = patch["interface_name"]
+            conflict = next(
+                (
+                    item for item in config.wans
+                    if item.id != wan_id and item.interface_name == target_interface
+                ),
+                None,
+            )
+            if conflict is not None:
+                return error_response(request, status=400, code="wan.interface_conflict")
         merged_wan = deep_merge_mapping(wan.to_dict(), patch)
         try:
             updated_wan = _coerce_wan_config(merged_wan)

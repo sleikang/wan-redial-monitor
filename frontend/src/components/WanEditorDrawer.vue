@@ -26,7 +26,7 @@ import { ref, watch, defineComponent, h } from "vue";
 
 import { t } from "../i18n";
 import { useLocaleStore } from "../stores/locale";
-import type { WanConfig } from "../types";
+import type { SystemInterface, WanConfig } from "../types";
 import ChecksEditor from "./forms/ChecksEditor.vue";
 import RecoveryEditor from "./forms/RecoveryEditor.vue";
 import BaseField from "./ui/BaseField.vue";
@@ -34,6 +34,7 @@ import BaseField from "./ui/BaseField.vue";
 const props = defineProps<{
   open: boolean;
   wan: WanConfig | null;
+  availableInterfaces?: SystemInterface[];
   saving?: boolean;
   inline?: boolean;
 }>();
@@ -125,16 +126,17 @@ const DrawerContent = defineComponent({
               }),
               h(BaseField, { label: t(resolvedLocale.value, "form.interfaceName"), required: true }, {
                 default: () =>
-                  h("input", {
+                  h("select", {
                     class: "field-control",
-                    type: "text",
                     value: draft.value?.interface_name ?? "",
-                    onInput: (event: Event) => {
+                    onChange: (event: Event) => {
                       if (draft.value) {
-                        draft.value.interface_name = (event.target as HTMLInputElement).value;
+                        draft.value.interface_name = (event.target as HTMLSelectElement).value;
                       }
                     },
-                  }),
+                  }, (props.availableInterfaces ?? []).map((item) =>
+                    h("option", { value: item.interface_name }, item.interface_name),
+                  )),
               }),
               h(BaseField, { label: t(resolvedLocale.value, "form.checkIntervalSeconds"), required: true }, {
                 default: () =>
