@@ -81,6 +81,21 @@ async def test_run_ping_reports_failure_with_mocked_subprocess(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_run_ping_returns_failed_result_when_command_is_unavailable(monkeypatch):
+    async def fake_create_subprocess_exec(*args, **kwargs):
+        raise FileNotFoundError("ping not found")
+
+    monkeypatch.setattr(checks.sys, "platform", "linux")
+    monkeypatch.setattr(checks.asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
+
+    result = await checks.run_ping(target="1.1.1.1", timeout_seconds=3)
+
+    assert result.ok is False
+    assert result.reason_code == "monitor.check.ping.failed_with_details"
+    assert "ping not found" in result.reason
+
+
+@pytest.mark.asyncio
 async def test_run_http_reports_success_with_mocked_client(monkeypatch):
     class FakeResponse:
         status_code = 204

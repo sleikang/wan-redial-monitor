@@ -30,6 +30,7 @@ import type { SystemInterface, WanConfig } from "../types";
 import ChecksEditor from "./forms/ChecksEditor.vue";
 import RecoveryEditor from "./forms/RecoveryEditor.vue";
 import BaseField from "./ui/BaseField.vue";
+import GlassSelect from "./ui/GlassSelect.vue";
 
 const props = defineProps<{
   open: boolean;
@@ -71,6 +72,23 @@ function submit() {
   }
 
   emit("save", JSON.parse(JSON.stringify(draft.value)) as WanConfig);
+}
+
+function buildInterfaceOptions() {
+  const currentValue = draft.value?.interface_name ?? "";
+  const discoveredOptions = (props.availableInterfaces ?? []).map((item) => ({
+    value: item.interface_name,
+    label: item.interface_name,
+  }));
+
+  if (!currentValue || discoveredOptions.some((item) => item.value === currentValue)) {
+    return discoveredOptions;
+  }
+
+  return [
+    { value: currentValue, label: currentValue },
+    ...discoveredOptions,
+  ];
 }
 
 const DrawerContent = defineComponent({
@@ -126,17 +144,16 @@ const DrawerContent = defineComponent({
               }),
               h(BaseField, { label: t(resolvedLocale.value, "form.interfaceName"), required: true }, {
                 default: () =>
-                  h("select", {
-                    class: "field-control",
-                    value: draft.value?.interface_name ?? "",
-                    onChange: (event: Event) => {
+                  h(GlassSelect, {
+                    label: t(resolvedLocale.value, "form.interfaceName"),
+                    modelValue: draft.value?.interface_name ?? "",
+                    options: buildInterfaceOptions(),
+                    "onUpdate:modelValue": (value: string) => {
                       if (draft.value) {
-                        draft.value.interface_name = (event.target as HTMLSelectElement).value;
+                        draft.value.interface_name = value;
                       }
                     },
-                  }, (props.availableInterfaces ?? []).map((item) =>
-                    h("option", { value: item.interface_name }, item.interface_name),
-                  )),
+                  }),
               }),
               h(BaseField, { label: t(resolvedLocale.value, "form.checkIntervalSeconds"), required: true }, {
                 default: () =>

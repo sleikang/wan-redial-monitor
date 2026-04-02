@@ -74,7 +74,7 @@ test("emits a saved patch for the WAN name", async () => {
   expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
     display_name: "Primary WAN",
   });
-  expect(wrapper.get("select").element).toBeTruthy();
+  expect(wrapper.get('[aria-label="接口名称"]').exists()).toBe(true);
   expect(wrapper.text()).toContain(t("zh-CN", "form.displayName"));
   expect(wrapper.text()).toContain(t("zh-CN", "field.required"));
   expect(wrapper.find(".drawer-panel__close").exists()).toBe(false);
@@ -287,7 +287,7 @@ test("opens a draft WAN when the add button is clicked", async () => {
   await nextTick();
 
   expect(wrapper.text()).toContain(t("zh-CN", "settings.workspace.addWan"));
-  expect(wrapper.find("select").exists()).toBe(true);
+  expect(wrapper.find('[aria-label="接口名称"]').exists()).toBe(true);
 });
 
 test("renders interface selector options instead of a free-text interface input", () => {
@@ -308,8 +308,8 @@ test("renders interface selector options instead of a free-text interface input"
     },
   });
 
-  const select = wrapper.get("select");
-  const options = select.findAll("option").map((option) => option.text());
+  const interfaceSelect = wrapper.findAllComponents({ name: "GlassSelect" })[0];
+  const options = interfaceSelect.props("options").map((option: { label: string }) => option.label);
 
   expect(options).toEqual(["wan", "fiber_primary"]);
   expect(wrapper.find('input[type="text"][name="interface_name"]').exists()).toBe(false);

@@ -17,6 +17,7 @@ from wan_monitor.device.openwrt import (
 )
 from wan_monitor.events.bus import EventBus
 from wan_monitor.events.store import EventStore
+from wan_monitor.monitor.runtime import build_monitor_task_factory
 from wan_monitor.monitor.supervisor import MonitorSupervisor
 from wan_monitor.recovery.actions import run_command_sequence
 from wan_monitor.version import APP_VERSION
@@ -85,6 +86,7 @@ def create_app(
     config_path: str | Path | None = None,
     static_dir: str | Path | None = None,
     interface_dump_provider: Callable[[], object] | None = None,
+    enable_monitoring: bool = True,
 ) -> Sanic:
     app = Sanic(APP_NAME)
     resolved_config_path = Path(config_path) if config_path is not None else _default_config_path()
@@ -109,10 +111,20 @@ def create_app(
     app.ctx.config = reconciled_config
     app.ctx.event_store = event_store
     app.ctx.event_bus = EventBus(app.ctx.config.global_settings.event_buffer_size, store=event_store)
-    app.ctx.monitor_supervisor = MonitorSupervisor()
+    app.ctx.recovery_runner = run_command_sequence
     app.ctx.interface_dump_provider = provider
     app.ctx.interface_discovery_snapshot = discovery_snapshot
-    app.ctx.recovery_runner = run_command_sequence
+    app.ctx.monitor_supervisor = MonitorSupervisor(
+        task_factory=(
+            build_monitor_task_factory(
+                event_bus=app.ctx.event_bus,
+                interface_dump_provider=provider,
+                fingerprint_value=lambda value: tuple(sorted(vars(value).items())) if hasattr(value, "__dict__") else value,
+            )
+            if enable_monitoring
+            else None
+        )
+    )
     app.ctx.system_maintenance_running = set()
     app.ctx.stream_idle_timeout_seconds = None
     app.blueprint(build_api_blueprint())
@@ -120,6 +132,10 @@ def create_app(
     @app.before_server_start
     async def seed_supervisor(_app: Sanic):
         await _app.ctx.monitor_supervisor.apply_config(_app.ctx.config.wans)
+
+    @app.after_server_stop
+    async def shutdown_supervisor(_app: Sanic):
+        await _app.ctx.monitor_supervisor.shutdown()
 
     @app.get("/api/health")
     async def health(request):

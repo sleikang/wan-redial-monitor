@@ -152,6 +152,64 @@ async def test_apply_config_restarts_mutated_slotted_config_for_same_wan_id():
 
 
 @pytest.mark.asyncio
+async def test_apply_config_uses_injected_task_factory_for_enabled_wans():
+    created_ids: list[str] = []
+
+    class FakeTask:
+        def __init__(self, config):
+            self.wan_id = config.id
+            self.config = config
+            self.config_fingerprint = config.revision
+            self.cancelled = False
+
+        def cancel(self) -> None:
+            self.cancelled = True
+
+    def task_factory(config):
+        created_ids.append(config.id)
+        return FakeTask(config)
+
+    supervisor = MonitorSupervisor(task_factory=task_factory)
+
+    await supervisor.apply_config(
+        [
+            WanConfigStub("wan-main", enabled=True, revision=1),
+            WanConfigStub("wan-backup", enabled=False, revision=1),
+        ]
+    )
+
+    assert created_ids == ["wan-main"]
+    assert set(supervisor.tasks) == {"wan-main"}
+
+
+@pytest.mark.asyncio
+async def test_shutdown_cancels_all_running_tasks():
+    class FakeTask:
+        def __init__(self, config):
+            self.wan_id = config.id
+            self.config = config
+            self.config_fingerprint = config.revision
+            self.cancelled = False
+
+        def cancel(self) -> None:
+            self.cancelled = True
+
+    supervisor = MonitorSupervisor(task_factory=lambda config: FakeTask(config))
+    await supervisor.apply_config(
+        [
+            WanConfigStub("wan-main", enabled=True, revision=1),
+            WanConfigStub("wan-backup", enabled=True, revision=1),
+        ]
+    )
+
+    running_tasks = list(supervisor.tasks.values())
+    await supervisor.shutdown()
+
+    assert supervisor.tasks == {}
+    assert all(task.cancelled for task in running_tasks)
+
+
+@pytest.mark.asyncio
 async def test_event_bus_bounds_history_and_queue():
     bus = EventBus(buffer_size=2)
 

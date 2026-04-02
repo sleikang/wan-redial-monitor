@@ -62,13 +62,13 @@ wans:
 def _create_sample_config_app(tmp_path: Path):
     config_path = tmp_path / "config.yaml"
     config_path.write_text(SAMPLE_CONFIG_YAML, encoding="utf-8")
-    return create_app(config_path=config_path)
+    return create_app(config_path=config_path, enable_monitoring=False)
 
 
 def _create_empty_config_app(tmp_path: Path):
     config_path = tmp_path / "config.yaml"
     config_path.write_text(default_bootstrap_config_text(), encoding="utf-8")
-    return create_app(config_path=config_path)
+    return create_app(config_path=config_path, enable_monitoring=False)
 
 
 def test_health_endpoint_returns_ok():
@@ -468,11 +468,11 @@ def test_events_persist_across_app_restarts(tmp_path: Path):
     config_path = tmp_path / "config.yaml"
     config_path.write_text(SAMPLE_CONFIG_YAML, encoding="utf-8")
 
-    first_app = create_app(config_path=config_path)
+    first_app = create_app(config_path=config_path, enable_monitoring=False)
     asyncio.run(first_app.ctx.event_bus.publish({"type": "boot"}))
     asyncio.run(first_app.ctx.event_bus.publish({"type": "check_result", "ok": True}))
 
-    second_app = create_app(config_path=config_path)
+    second_app = create_app(config_path=config_path, enable_monitoring=False)
     request, response = SanicTestClient(second_app).get("/api/events")
 
     assert response.status_code == 200
@@ -486,12 +486,12 @@ def test_events_are_trimmed_to_buffer_size_in_persistent_store(tmp_path: Path):
         encoding="utf-8",
     )
 
-    app = create_app(config_path=config_path)
+    app = create_app(config_path=config_path, enable_monitoring=False)
     asyncio.run(app.ctx.event_bus.publish({"type": "first"}))
     asyncio.run(app.ctx.event_bus.publish({"type": "second"}))
     asyncio.run(app.ctx.event_bus.publish({"type": "third"}))
 
-    reloaded = create_app(config_path=config_path)
+    reloaded = create_app(config_path=config_path, enable_monitoring=False)
     request, response = SanicTestClient(reloaded).get("/api/events")
 
     assert response.status_code == 200

@@ -17,4 +17,5 @@ MESSAGES = {
     "monitor.check.http.failed_exception": "http failed: {url}: {details}",
     "monitor.check.http.ok": "http ok: {url} -> {status_code}",
     "monitor.check.http.failed_status": "http failed: {url} -> {status_code}",
+    "monitor.check.none_enabled": "No health checks are enabled.",
 }

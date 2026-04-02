@@ -41,7 +41,7 @@ async def run_command_sequence(
                 stderr=asyncio.subprocess.PIPE,
             )
             stdout, stderr = await process.communicate()
-        except OSError as exc:
+        except (OSError, NotImplementedError) as exc:
             record = {
                 "command": list(command),
                 "returncode": None,

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Callable
 
 
 def _fingerprint_value(value: object) -> object:
@@ -46,8 +47,12 @@ class TrackedTask:
 
 
 class MonitorSupervisor:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        task_factory: Callable[[object], TrackedTask] | None = None,
+    ) -> None:
         self.tasks: dict[str, TrackedTask] = {}
+        self._task_factory = task_factory
 
     async def apply_config(self, configs: Iterable[object]) -> None:
         configs = list(configs)
@@ -74,7 +79,14 @@ class MonitorSupervisor:
         for wan_id in start_ids | restart_ids:
             self.tasks[wan_id] = self._start_task(next_configs[wan_id][0])
 
+    async def shutdown(self) -> None:
+        for task in list(self.tasks.values()):
+            task.cancel()
+        self.tasks.clear()
+
     def _start_task(self, config: object) -> TrackedTask:
+        if self._task_factory is not None:
+            return self._task_factory(config)
         return TrackedTask(
             wan_id=getattr(config, "id"),
             config=config,

@@ -48,11 +48,19 @@ def _build_ping_command(target: str, timeout_seconds: int) -> list[str]:
 
 
 async def run_ping(target: str, timeout_seconds: int) -> CheckResult:
-    process = await asyncio.create_subprocess_exec(
-        *_build_ping_command(target, timeout_seconds),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
+    try:
+        process = await asyncio.create_subprocess_exec(
+            *_build_ping_command(target, timeout_seconds),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except (OSError, NotImplementedError) as exc:
+        return _result(
+            False,
+            "monitor.check.ping.failed_with_details",
+            target=target,
+            details=str(exc),
+        )
     stdout, stderr = await process.communicate()
     if process.returncode == 0:
         return _result(True, "monitor.check.ping.ok", target=target)

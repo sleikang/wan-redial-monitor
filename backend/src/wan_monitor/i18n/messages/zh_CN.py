@@ -17,4 +17,5 @@ MESSAGES = {
     "monitor.check.http.failed_exception": "HTTP 检查失败：{url}，详情：{details}",
     "monitor.check.http.ok": "HTTP 检查成功：{url} -> {status_code}",
     "monitor.check.http.failed_status": "HTTP 检查失败：{url} -> {status_code}",
+    "monitor.check.none_enabled": "当前没有启用任何健康检查。",
 }

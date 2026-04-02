@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import time
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from wan_monitor.device.openwrt import normalize_interface_discovery_snapshot, parse_interface_dump
+from wan_monitor.monitor.checks import evaluate_ip_regex, run_http, run_ping
+from wan_monitor.monitor.models import CheckResult
+from wan_monitor.monitor.worker import WanMonitorWorker
+from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
+
+
+def build_wan_checker(
+    interface_dump_provider: Callable[[], object],
+) -> Callable[[object], asyncio.Future[CheckResult]]:
+    async def checker(wan_config: object) -> CheckResult:
+        current_ip = _resolve_current_ip(interface_dump_provider, getattr(wan_config, "interface_name"))
+        last_success: CheckResult | None = None
+
+        for check in getattr(wan_config, "checks", []):
+            if not getattr(check, "enabled", True):
+                continue
+
+            if getattr(check, "type", "") == "ping":
+                result = await _run_ping_check(check)
+            elif getattr(check, "type", "") == "http":
+                result = await _run_http_check(check)
+            elif getattr(check, "type", "") == "ip_regex":
+                result = evaluate_ip_regex(
+                    current_ip=current_ip,
+                    mode=getattr(check, "mode"),
+                    patterns=list(getattr(check, "patterns", [])),
+                )
+            else:
+                continue
+
+            if not result.ok:
+                return result
+            last_success = result
+
+        if last_success is not None:
+            return last_success
+
+        return CheckResult.from_code(True, "monitor.check.none_enabled")
+
+    return checker
+
+
+@dataclass(slots=True)
+class RunningMonitorTask:
+    wan_id: str
+    config: object
+    config_fingerprint: object
+    handle: asyncio.Task[None]
+    cancelled: bool = False
+
+    def cancel(self) -> None:
+        self.cancelled = True
+        self.handle.cancel()
+
+
+def build_monitor_task_factory(
+    *,
+    event_bus: Any,
+    interface_dump_provider: Callable[[], object],
+    fingerprint_value: Callable[[object], object],
+) -> Callable[[object], RunningMonitorTask]:
+    checker = build_wan_checker(interface_dump_provider)
+
+    def task_factory(config: object) -> RunningMonitorTask:
+        worker = WanMonitorWorker(
+            wan_config=config,
+            checker=checker,
+            recovery_runner=run_wan_recovery,
+            event_bus=event_bus,
+            clock=lambda: int(time.time()),
+        )
+
+        async def runner() -> None:
+            try:
+                await worker.run()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                with contextlib.suppress(Exception):
+                    await event_bus.publish(
+                        {
+                            "type": "monitoring_error",
+                            "wan_id": getattr(config, "id", None),
+                            "details": f"{exc.__class__.__name__}: {exc}",
+                        }
+                    )
+
+        handle = asyncio.create_task(runner(), name=f"wan-monitor:{getattr(config, 'id', 'unknown')}")
+        return RunningMonitorTask(
+            wan_id=getattr(config, "id"),
+            config=config,
+            config_fingerprint=fingerprint_value(config),
+            handle=handle,
+        )
+
+    return task_factory
+
+
+async def run_wan_recovery(wan_config: object, _reason: str) -> tuple[bool, list[dict[str, Any]]]:
+    commands = build_redial_commands(
+        getattr(wan_config, "interface_name"),
+        getattr(getattr(wan_config, "recovery"), "delay_seconds", 0),
+    )
+    return await run_command_sequence(commands)
+
+
+def _resolve_current_ip(
+    interface_dump_provider: Callable[[], object],
+    interface_name: str,
+) -> str | None:
+    snapshot = normalize_interface_discovery_snapshot(interface_dump_provider())
+    interfaces = parse_interface_dump(snapshot["dump"])
+    for interface in interfaces:
+        if interface.get("interface_name") == interface_name:
+            ipv4 = interface.get("ipv4")
+            if isinstance(ipv4, list) and ipv4:
+                return str(ipv4[0])
+    return None
+
+
+async def _run_ping_check(check: object) -> CheckResult:
+    last_result: CheckResult | None = None
+    for target in getattr(check, "targets", []):
+        result = await run_ping(target, getattr(check, "timeout_seconds", 3))
+        if result.ok:
+            return result
+        last_result = result
+    return last_result or CheckResult.from_code(False, "monitor.check.ping.failed", target="unknown")
+
+
+async def _run_http_check(check: object) -> CheckResult:
+    last_result: CheckResult | None = None
+    allowed_status_codes = list(getattr(check, "allowed_status_codes", [200, 204]))
+    for url in getattr(check, "urls", []):
+        result = await run_http(url, getattr(check, "timeout_seconds", 5), allowed_status_codes)
+        if result.ok:
+            return result
+        last_result = result
+    return last_result or CheckResult.from_code(
+        False,
+        "monitor.check.http.failed_exception",
+        url="unknown",
+        details="no urls configured",
+    )
