@@ -151,6 +151,17 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
   background: color-mix(in srgb, var(--surface-strong) 96%, black 4%);
 }
 
+.base-field :deep(input[type="number"].field-control) {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.base-field :deep(input[type="number"].field-control::-webkit-outer-spin-button),
+.base-field :deep(input[type="number"].field-control::-webkit-inner-spin-button) {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .base-field :deep(.field-control--textarea) {
   min-height: 96px;
   padding: 12px 14px;

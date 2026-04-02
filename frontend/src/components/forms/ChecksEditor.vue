@@ -378,17 +378,22 @@ function onIpv4OnlyChange(index: number, event: Event) {
 }
 
 .link-button {
-  padding: 8px 10px;
+  padding: 9px 14px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04)),
-    color-mix(in srgb, var(--surface) 88%, transparent);
-  color: var(--text);
-  backdrop-filter: blur(14px) saturate(150%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02)),
+    color-mix(in srgb, rgba(160, 74, 94, 0.16) 68%, var(--surface) 32%);
+  color: color-mix(in srgb, var(--text) 88%, #f5bcc8 12%);
+  border-color: color-mix(in srgb, rgba(190, 95, 117, 0.46) 62%, var(--surface-border) 38%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 22px rgba(16, 33, 63, 0.08);
+  backdrop-filter: blur(16px) saturate(155%);
 }
 
 .action-button:hover,
 .link-button:hover {
   transform: translateY(-1px);
+  border-color: color-mix(in srgb, rgba(214, 118, 140, 0.62) 68%, var(--surface-border) 32%);
 }
 
 .empty-state {
