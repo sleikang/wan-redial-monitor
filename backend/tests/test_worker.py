@@ -312,6 +312,7 @@ async def test_run_iteration_publishes_event_and_triggers_recovery():
 
     async def fake_recovery_runner(wan_config, reason):
         recovery_calls.append((wan_config.id, reason))
+        return True, []
 
     worker = WanMonitorWorker(
         wan_config=WanConfig(),
@@ -335,7 +336,21 @@ async def test_run_iteration_publishes_event_and_triggers_recovery():
             "reason": "ping failed",
             "reason_code": None,
             "reason_params": {},
-        }
+        },
+        {
+            "type": "recovery_started",
+            "wan_id": "wan-main",
+            "wan_display_name": "Main WAN",
+            "recovery_type": None,
+        },
+        {
+            "type": "recovery_finished",
+            "wan_id": "wan-main",
+            "wan_display_name": "Main WAN",
+            "ok": True,
+            "recovery_type": None,
+            "results": [],
+        },
     ]
     assert recovery_calls == [("wan-main", "ping failed")]
 
@@ -511,6 +526,7 @@ async def test_worker_publishes_every_enabled_check_result_before_recovery():
 
     async def fake_recovery_runner(wan_config, reason):
         recovery_calls.append((wan_config.id, reason))
+        return True, []
 
     worker = WanMonitorWorker(
         wan_config=WanConfig(),
@@ -522,7 +538,79 @@ async def test_worker_publishes_every_enabled_check_result_before_recovery():
 
     await worker.run_iteration()
 
-    assert [event["check_type"] for event in worker.event_bus.events] == ["ping", "http"]
+    assert [event["type"] for event in worker.event_bus.events] == [
+        "check_result",
+        "check_result",
+        "recovery_started",
+        "recovery_finished",
+    ]
+    assert [event["check_type"] for event in worker.event_bus.events[:2]] == ["ping", "http"]
     assert worker.event_bus.events[0]["wan_id"] == "wan-main"
     assert worker.event_bus.events[1]["wan_display_name"] == "Main WAN"
     assert recovery_calls == [("wan-main", "aggregate failed")]
+
+
+@pytest.mark.asyncio
+async def test_worker_publishes_automatic_recovery_lifecycle_events():
+    class RecoveryConfig:
+        type = type("RecoveryType", (), {"value": "redial"})()
+
+    class WanConfig:
+        id = "wan-main"
+        display_name = "Main WAN"
+        interface_name = "wan"
+        failure_threshold = 1
+        cooldown_seconds = 60
+        recovery = RecoveryConfig()
+
+    checker_result = type(
+        "CheckerResult",
+        (),
+        {
+            "ok": False,
+            "reason": "aggregate failed",
+            "reason_code": "monitor.check.aggregate.all_failed",
+            "reason_params": {},
+            "events": [
+                {
+                    "type": "check_result",
+                    "check_type": "ping",
+                    "ok": False,
+                    "reason": "ping failed",
+                    "reason_code": "monitor.check.ping.failed",
+                    "reason_params": {"target": "233.5.5.5"},
+                }
+            ],
+        },
+    )()
+
+    async def fake_checker(_wan_config):
+        return checker_result
+
+    class FakeEventBus:
+        def __init__(self):
+            self.events = []
+
+        async def publish(self, event):
+            self.events.append(event)
+
+    async def fake_recovery_runner(_wan_config, _reason):
+        return True, [{"command": ["ifdown", "wan"], "returncode": 0, "stdout": "", "stderr": ""}]
+
+    worker = WanMonitorWorker(
+        wan_config=WanConfig(),
+        checker=fake_checker,
+        recovery_runner=fake_recovery_runner,
+        event_bus=FakeEventBus(),
+        clock=lambda: 100,
+    )
+
+    await worker.run_iteration()
+
+    assert [event["type"] for event in worker.event_bus.events] == [
+        "check_result",
+        "recovery_started",
+        "recovery_finished",
+    ]
+    assert worker.event_bus.events[1]["wan_id"] == "wan-main"
+    assert worker.event_bus.events[2]["ok"] is True

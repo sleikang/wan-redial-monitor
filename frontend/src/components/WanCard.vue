@@ -68,6 +68,9 @@ const tone = computed(() => {
   if (!props.wan.enabled) {
     return "paused";
   }
+  if (props.wan.last_result === "error") {
+    return "unhealthy";
+  }
 
   return props.wan.running ? "healthy" : "watching";
 });
@@ -78,6 +81,9 @@ const statusLabel = computed(() => {
   }
   if (!props.wan.enabled) {
     return t(resolvedLocale.value, "wan.status.paused");
+  }
+  if (props.wan.last_result === "error") {
+    return t(resolvedLocale.value, "wan.status.unhealthy");
   }
 
   return props.wan.running
@@ -194,6 +200,11 @@ const recoveryLabel = computed(() =>
 }
 
 .wan-card--missing .wan-card__dot {
+  background: #c55a11;
+  box-shadow: 0 0 0 6px rgba(197, 90, 17, 0.14);
+}
+
+.wan-card--unhealthy .wan-card__dot {
   background: #c55a11;
   box-shadow: 0 0 0 6px rgba(197, 90, 17, 0.14);
 }

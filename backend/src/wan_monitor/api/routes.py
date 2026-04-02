@@ -103,7 +103,7 @@ def build_api_blueprint() -> Blueprint:
         return json(
             serialize_status(
                 config,
-                running_wan_ids,
+                getattr(supervisor, "tasks", {}),
                 present_interfaces,
                 interfaces,
                 managed_wan_snapshot,

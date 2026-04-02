@@ -197,6 +197,33 @@ def test_get_status_returns_wans(tmp_path: Path):
     assert body["wans"][0]["running"] is True
 
 
+def test_status_includes_worker_runtime_state(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+
+    class FakeTask:
+        wan_id = "wan-main"
+        config_fingerprint = "unchanged"
+        consecutive_failures = 2
+        last_result = "error"
+        last_check_ok = False
+
+        def cancel(self):
+            return None
+
+    async def fake_apply_config(_configs):
+        return None
+
+    app.ctx.monitor_supervisor.apply_config = fake_apply_config
+    app.ctx.monitor_supervisor.tasks = {"wan-main": FakeTask()}
+
+    request, response = SanicTestClient(app).get("/api/status")
+
+    assert response.status_code == 200
+    assert response.json["wans"][0]["consecutive_failures"] == 2
+    assert response.json["wans"][0]["last_result"] == "error"
+    assert response.json["wans"][0]["last_check_ok"] is False
+
+
 def test_status_marks_configured_wan_interface_presence(tmp_path: Path):
     app = _create_sample_config_app(tmp_path)
     app.ctx.interface_dump_provider = lambda: {

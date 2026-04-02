@@ -143,6 +143,7 @@ const enUS = {
   "wan.card.unavailable": "Unavailable",
   "wan.status.paused": "Paused",
   "wan.status.missing": "Interface missing",
+  "wan.status.unhealthy": "Unhealthy",
   "wan.status.healthy": "Healthy",
   "wan.status.monitoring": "Monitoring",
   "drawer.aria": "WAN editor",

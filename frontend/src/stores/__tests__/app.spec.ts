@@ -773,3 +773,42 @@ test("records a success toast after saving global settings", async () => {
   expect(store.feedback?.kind).toBe("success");
   expect(store.feedback?.message).toBeTruthy();
 });
+
+test("applies check_result stream events to WAN runtime state immediately", () => {
+  const store = useAppStore();
+  api.fetchStatus.mockResolvedValue({
+    running_wan_ids: ["wan-main"],
+    wans: [
+      createWan({
+        id: "wan-main",
+        running: true,
+        interface_present: true,
+        current_ip: "10.0.0.2",
+        consecutive_failures: 1,
+        last_result: "error",
+        last_check_ok: false,
+      }),
+    ],
+  });
+  store.wans = [
+    createWan({
+      id: "wan-main",
+      running: true,
+      interface_present: true,
+      current_ip: "10.0.0.2",
+      consecutive_failures: 0,
+      last_result: "ok",
+    }),
+  ];
+
+  store.receiveStreamEvent({
+    type: "check_result",
+    wan_id: "wan-main",
+    ok: false,
+    reason: "ping failed",
+  });
+
+  expect(store.wans[0].consecutive_failures).toBe(1);
+  expect(store.wans[0].last_result).toBe("error");
+  expect(store.wans[0].running).toBe(true);
+});

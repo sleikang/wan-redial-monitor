@@ -10,6 +10,8 @@ class WorkerState:
     consecutive_failures: int
     failure_threshold: int
     cooldown_until: int
+    last_result: str | None = None
+    last_check_ok: bool | None = None
 
 
 def apply_iteration_result(state: WorkerState, iteration_ok: bool, now: int) -> bool:
@@ -65,6 +67,8 @@ class WanMonitorWorker:
     async def run_iteration(self) -> None:
         result = await self.checker(self.wan_config)
         now = self.clock()
+        self.state.last_check_ok = bool(getattr(result, "ok"))
+        self.state.last_result = "ok" if self.state.last_check_ok else "error"
         triggered = apply_iteration_result(
             state=self.state,
             iteration_ok=bool(getattr(result, "ok")),
@@ -95,7 +99,27 @@ class WanMonitorWorker:
             )
 
         if triggered:
-            await self.recovery_runner(self.wan_config, getattr(result, "reason", ""))
+            recovery_type = getattr(getattr(self.wan_config, "recovery", None), "type", None)
+            recovery_type_value = getattr(recovery_type, "value", recovery_type)
+            await self.event_bus.publish(
+                {
+                    "type": "recovery_started",
+                    "wan_id": getattr(self.wan_config, "id"),
+                    "wan_display_name": getattr(self.wan_config, "display_name", None),
+                    "recovery_type": recovery_type_value,
+                }
+            )
+            ok, results = await self.recovery_runner(self.wan_config, getattr(result, "reason", ""))
+            await self.event_bus.publish(
+                {
+                    "type": "recovery_finished",
+                    "wan_id": getattr(self.wan_config, "id"),
+                    "wan_display_name": getattr(self.wan_config, "display_name", None),
+                    "ok": ok,
+                    "recovery_type": recovery_type_value,
+                    "results": results,
+                }
+            )
             self.state.cooldown_until = now + getattr(self.wan_config, "cooldown_seconds")
             self.state.consecutive_failures = 0
 

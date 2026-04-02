@@ -105,6 +105,7 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "wan.card.unavailable": "不可用",
   "wan.status.paused": "已暂停",
   "wan.status.missing": "接口不存在",
+  "wan.status.unhealthy": "异常",
   "wan.status.healthy": "健康",
   "wan.status.monitoring": "监控中",
   "drawer.aria": "WAN 编辑器",

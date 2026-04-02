@@ -305,6 +305,7 @@ function applyStatusToWan(wan: WanConfig, status?: WanStatus): WanConfig {
     current_ip: status.current_ip ?? wan.current_ip,
     consecutive_failures: status.consecutive_failures ?? wan.consecutive_failures,
     last_result: status.last_result ?? wan.last_result,
+    last_check_ok: status.last_check_ok ?? wan.last_check_ok,
     running: status.running,
     interface_present: status.interface_present ?? wan.interface_present,
   };
@@ -321,6 +322,7 @@ function mergeWanRuntimeState(
         current_ip: wan.current_ip,
         consecutive_failures: wan.consecutive_failures,
         last_result: wan.last_result,
+        last_check_ok: wan.last_check_ok,
         running: wan.running,
         interface_present: wan.interface_present,
       },
@@ -356,6 +358,7 @@ export const useAppStore = defineStore("app", {
     feedbackTimeoutId: null as ReturnType<typeof setTimeout> | null,
     globalSavePromise: null as Promise<void> | null,
     dashboardLoadPromise: null as Promise<void> | null,
+    runtimeStatusRefreshPromise: null as Promise<void> | null,
     streamStatus: "idle" as "idle" | "connecting" | "connected" | "error",
     error: null as string | null,
   }),
@@ -521,6 +524,23 @@ export const useAppStore = defineStore("app", {
       );
       nextEvent[WAN_EVENT_KEY] = createEventKey(usedKeys);
       this.events = [...this.events, nextEvent].slice(-this.global.event_buffer_size);
+    },
+    applyRuntimeEvent(event: WanEvent) {
+      if (!event.wan_id) {
+        return;
+      }
+
+      const wan = this.wans.find((item) => item.id === event.wan_id);
+      if (!wan) {
+        return;
+      }
+
+      if (event.type === "check_result") {
+        const eventOk = event.ok === true;
+        wan.last_check_ok = event.ok ?? null;
+        wan.last_result = eventOk ? "ok" : "error";
+        wan.consecutive_failures = eventOk ? 0 : (wan.consecutive_failures ?? 0) + 1;
+      }
     },
     openWanEditor(wanId: string) {
       this.selectedWanId = wanId;
@@ -705,6 +725,24 @@ export const useAppStore = defineStore("app", {
       this.setConfigFileMetadata(configFileResult.status === "fulfilled" ? configFileResult.value : null);
       this.setMaintenanceActions(maintenanceResult.status === "fulfilled" ? maintenanceResult.value.actions : []);
     },
+    async refreshRuntimeStatus() {
+      if (this.runtimeStatusRefreshPromise) {
+        return this.runtimeStatusRefreshPromise;
+      }
+
+      const promise = fetchStatus()
+        .then((status) => {
+          this.applyStatus(status);
+        })
+        .finally(() => {
+          if (this.runtimeStatusRefreshPromise === promise) {
+            this.runtimeStatusRefreshPromise = null;
+          }
+        });
+
+      this.runtimeStatusRefreshPromise = promise;
+      return promise;
+    },
     async runMaintenanceAction(actionId: SystemMaintenanceActionId) {
       const actionIndex = this.maintenanceActions.findIndex((action) => action.id === actionId);
       if (actionIndex === -1) {
@@ -741,6 +779,10 @@ export const useAppStore = defineStore("app", {
     },
     receiveStreamEvent(event: WanEvent) {
       this.appendEvent(event);
+      this.applyRuntimeEvent(event);
+      if (event.type === "check_result" || event.type === "recovery_finished" || event.type === "monitoring_error") {
+        void this.refreshRuntimeStatus();
+      }
     },
   },
 });

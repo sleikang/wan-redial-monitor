@@ -96,11 +96,24 @@ class RunningMonitorTask:
     config: object
     config_fingerprint: object
     handle: asyncio.Task[None]
+    worker: WanMonitorWorker
     cancelled: bool = False
 
     def cancel(self) -> None:
         self.cancelled = True
         self.handle.cancel()
+
+    @property
+    def consecutive_failures(self) -> int:
+        return self.worker.state.consecutive_failures
+
+    @property
+    def last_result(self) -> str | None:
+        return self.worker.state.last_result
+
+    @property
+    def last_check_ok(self) -> bool | None:
+        return self.worker.state.last_check_ok
 
 
 def build_monitor_task_factory(
@@ -142,6 +155,7 @@ def build_monitor_task_factory(
             config=config,
             config_fingerprint=fingerprint_value(config),
             handle=handle,
+            worker=worker,
         )
 
     return task_factory

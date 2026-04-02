@@ -67,12 +67,13 @@ def serialize_runtime(app_name: str, version: str, config_path: str) -> dict[str
 
 def serialize_status(
     config: AppConfig,
-    running_wan_ids: set[str],
+    running_tasks: Mapping[str, Any],
     present_interfaces: set[str] | None = None,
     interface_items: Iterable[Mapping[str, Any]] | None = None,
     managed_wan_snapshot: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     resolved_present_interfaces = set() if present_interfaces is None else present_interfaces
+    running_wan_ids = set(running_tasks.keys())
     interface_by_name = {
         str(item.get("interface_name")): dict(item)
         for item in (interface_items or [])
@@ -88,6 +89,7 @@ def serialize_status(
                 wan,
                 wan.id in running_wan_ids,
                 resolved_present_interfaces,
+                running_tasks.get(wan.id),
                 interface_by_name.get(wan.interface_name),
                 managed_item if wan.interface_name == "wan" else None,
             )
@@ -137,6 +139,7 @@ def serialize_wan_status(
     wan: WanConfig,
     running: bool,
     present_interfaces: set[str],
+    running_task: Any = None,
     interface_item: Mapping[str, Any] | None = None,
     managed_wan_item: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -147,8 +150,11 @@ def serialize_wan_status(
         runtime_item = dict(managed_wan_item)
 
     payload["interface_present"] = wan.interface_name in present_interfaces or bool(runtime_item)
+    payload["consecutive_failures"] = getattr(running_task, "consecutive_failures", 0)
+    payload["last_result"] = getattr(running_task, "last_result", None)
+    payload["last_check_ok"] = getattr(running_task, "last_check_ok", None)
     if runtime_item.get("ipv4"):
-      payload["current_ip"] = runtime_item["ipv4"][0]
+        payload["current_ip"] = runtime_item["ipv4"][0]
     return payload
 
 

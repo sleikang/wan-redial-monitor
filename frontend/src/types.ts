@@ -63,6 +63,7 @@ export interface WanRuntimeState {
   current_ip?: string | null;
   consecutive_failures?: number;
   last_result?: string | null;
+  last_check_ok?: boolean | null;
   running?: boolean;
   interface_present?: boolean;
 }
