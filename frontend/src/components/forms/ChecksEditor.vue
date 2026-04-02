@@ -65,9 +65,8 @@
       </div>
 
       <div class="check-card__toggle-row">
-        <div class="toggle-field">
-          <span class="toggle-field__label">{{ t(resolvedLocale, "checks.enabled") }}</span>
-          <label class="toggle-field__control">
+        <BaseField :label="t(resolvedLocale, 'checks.enabled')">
+          <label class="toggle">
             <input
               :checked="check.enabled"
               type="checkbox"
@@ -75,11 +74,10 @@
             />
             <span>{{ t(resolvedLocale, "checks.enabled") }}</span>
           </label>
-        </div>
+        </BaseField>
 
-        <div v-if="check.type === 'ip_regex'" class="toggle-field">
-          <span class="toggle-field__label">{{ t(resolvedLocale, "checks.ipv4Only") }}</span>
-          <label class="toggle-field__control">
+        <BaseField v-if="check.type === 'ip_regex'" :label="t(resolvedLocale, 'checks.ipv4Only')">
+          <label class="toggle">
             <input
               :checked="check.ipv4_only"
               type="checkbox"
@@ -87,7 +85,7 @@
             />
             <span>{{ t(resolvedLocale, "checks.preferIpv4") }}</span>
           </label>
-        </div>
+        </BaseField>
       </div>
 
       <div class="check-card__long-row">
@@ -400,32 +398,7 @@ function onIpv4OnlyChange(index: number, event: Event) {
   color: var(--muted);
 }
 
-.toggle-field {
-  display: grid;
-  gap: 8px;
-  min-height: 52px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14)),
-    color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    0 14px 32px rgba(16, 33, 63, 0.1);
-  backdrop-filter: blur(22px) saturate(165%);
-}
-
-.toggle-field__label {
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.toggle-field__control {
+.toggle {
   display: inline-flex;
   align-items: center;
   gap: 10px;

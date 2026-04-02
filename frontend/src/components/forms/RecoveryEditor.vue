@@ -22,15 +22,19 @@
 
       <BaseField
         :label="t(resolvedLocale, 'recovery.delaySeconds')"
-        :hint="t(resolvedLocale, 'recovery.delayHint')"
         required
       >
-        <input
-          v-model.number="draft.delay_seconds"
-          class="field-control"
-          min="0"
-          type="number"
-        />
+        <div class="recovery-field">
+          <input
+            v-model.number="draft.delay_seconds"
+            class="field-control"
+            min="0"
+            type="number"
+          />
+          <p class="recovery-field__hint">
+            {{ t(resolvedLocale, "recovery.delayHint") }}
+          </p>
+        </div>
       </BaseField>
     </div>
 
@@ -167,6 +171,19 @@ watch(
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
+}
+
+.recovery-field {
+  display: grid;
+  gap: 8px;
+}
+
+.recovery-field__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
 }
 
 @media (max-width: 720px) {
