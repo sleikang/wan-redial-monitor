@@ -4,7 +4,7 @@ import asyncio
 from sanic import Sanic
 from sanic_testing.testing import SanicTestClient
 
-from wan_monitor.app import APP_NAME, create_app
+from wan_monitor.app import APP_NAME, create_app, default_listen_port, example_config_text
 from wan_monitor.device.openwrt import parse_interface_dump
 from wan_monitor.i18n.messages.en_US import MESSAGES as EN_US_MESSAGES
 from wan_monitor.i18n.messages.zh_CN import MESSAGES as ZH_CN_MESSAGES
@@ -203,7 +203,19 @@ def test_create_app_bootstraps_runtime_config_from_example(tmp_path: Path, monke
 
     assert app.ctx.config_path == config_path
     assert config_path.exists()
-    assert "wans:" in config_path.read_text(encoding="utf-8")
+    assert config_path.read_text(encoding="utf-8") == example_config_text()
+
+
+def test_default_listen_port_uses_env_override(monkeypatch):
+    monkeypatch.setenv("WAN_MONITOR_PORT", "18080")
+
+    assert default_listen_port() == 18080
+
+
+def test_default_listen_port_falls_back_for_invalid_value(monkeypatch):
+    monkeypatch.setenv("WAN_MONITOR_PORT", "invalid")
+
+    assert default_listen_port() == 8080
 
 
 def test_manual_recovery_returns_404_for_unknown_wan():

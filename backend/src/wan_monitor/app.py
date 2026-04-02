@@ -1,5 +1,5 @@
 import os
-import shutil
+from importlib.resources import files
 from pathlib import Path
 
 from sanic import Sanic, json
@@ -13,15 +13,37 @@ from wan_monitor.recovery.actions import run_command_sequence
 from wan_monitor.version import APP_VERSION
 
 APP_NAME = "wan-redial-monitor"
-EXAMPLE_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "config.example.yaml"
 DEFAULT_RUNTIME_CONFIG_PATH = Path("/app/data/config.yaml")
+DEFAULT_STATIC_DIR = Path("/app/backend/dist")
+DEFAULT_LISTEN_HOST = "0.0.0.0"
+DEFAULT_LISTEN_PORT = 8080
+
+
+def example_config_text() -> str:
+    return files("wan_monitor.config").joinpath("config.example.yaml").read_text(encoding="utf-8")
 
 
 def _default_config_path() -> Path:
     configured_path = os.getenv("WAN_MONITOR_CONFIG")
     if configured_path and configured_path.strip():
         return Path(configured_path.strip())
-    return EXAMPLE_CONFIG_PATH
+    return DEFAULT_RUNTIME_CONFIG_PATH
+
+
+def default_listen_port() -> int:
+    configured_port = os.getenv("WAN_MONITOR_PORT")
+    if configured_port and configured_port.strip():
+        try:
+            parsed_port = int(configured_port.strip())
+        except ValueError:
+            return DEFAULT_LISTEN_PORT
+        if 1 <= parsed_port <= 65535:
+            return parsed_port
+    return DEFAULT_LISTEN_PORT
+
+
+def _default_static_dir() -> Path | None:
+    return DEFAULT_STATIC_DIR if DEFAULT_STATIC_DIR.is_dir() else None
 
 
 def _bootstrap_config_path(config_path: Path) -> None:
@@ -29,15 +51,14 @@ def _bootstrap_config_path(config_path: Path) -> None:
         return
 
     config_path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(EXAMPLE_CONFIG_PATH, config_path)
+    config_path.write_text(example_config_text(), encoding="utf-8")
 
 
 def create_app(config_path: str | Path | None = None, static_dir: str | Path | None = None) -> Sanic:
     app = Sanic(APP_NAME)
     resolved_config_path = Path(config_path) if config_path is not None else _default_config_path()
-    static_root = Path(static_dir) if static_dir is not None else None
-    if resolved_config_path != EXAMPLE_CONFIG_PATH:
-        _bootstrap_config_path(resolved_config_path)
+    static_root = Path(static_dir) if static_dir is not None else _default_static_dir()
+    _bootstrap_config_path(resolved_config_path)
     app.ctx.config_path = resolved_config_path
     app.ctx.static_dir = static_root
     app.ctx.app_name = APP_NAME
@@ -73,3 +94,12 @@ def create_app(config_path: str | Path | None = None, static_dir: str | Path | N
             return await file(static_root / "index.html")
 
     return app
+
+
+def run() -> None:
+    create_app().run(
+        host=DEFAULT_LISTEN_HOST,
+        port=default_listen_port(),
+        access_log=False,
+        single_process=True,
+    )

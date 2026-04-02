@@ -10,7 +10,7 @@ It is designed to run as a Docker container with:
 - `network_mode: host`
 - `privileged: true`
 - persistent YAML config storage
-- a built-in web console on `http://<device>:8080`
+- a built-in web console on `http://<device>:8080` by default
 
 ## Runtime Model
 
@@ -20,6 +20,8 @@ The production container uses a persistent data directory:
 - active config file: `/app/data/config.yaml`
 
 On first boot, if `/app/data/config.yaml` does not exist, the container automatically copies the bundled example configuration into that path.
+
+The listen port defaults to `8080` and can be overridden with `WAN_MONITOR_PORT`.
 
 Recommended host directory on OpenWrt:
 
@@ -50,6 +52,7 @@ docker run -d \
   --privileged \
   -e TZ=Asia/Shanghai \
   -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.0 \
   -v /opt/wan-redial-monitor/data:/app/data \
   wan-redial-monitor:v0.1.0
@@ -58,7 +61,7 @@ docker run -d \
 Then open:
 
 ```text
-http://<openwrt-ip>:8080
+http://<openwrt-ip>:${WAN_MONITOR_PORT:-8080}
 ```
 
 ## Docker Compose
@@ -75,6 +78,7 @@ The compose file assumes:
 
 - host path: `/opt/wan-redial-monitor/data`
 - config path inside container: `/app/data/config.yaml`
+- listen port inside container: `WAN_MONITOR_PORT` (default `8080`)
 - `TZ=Asia/Shanghai`
 - `restart: unless-stopped`
 
@@ -85,6 +89,8 @@ Check the container health endpoint:
 ```bash
 curl http://127.0.0.1:8080/api/health
 ```
+
+If you changed `WAN_MONITOR_PORT`, use that port instead.
 
 Expected response:
 
@@ -149,6 +155,7 @@ docker run -d \
   --privileged \
   -e TZ=Asia/Shanghai \
   -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.1 \
   -v /opt/wan-redial-monitor/data:/app/data \
   wan-redial-monitor:v0.1.1
@@ -165,6 +172,8 @@ docker compose up -d --build
 ```bash
 curl http://127.0.0.1:8080/api/health
 ```
+
+If `WAN_MONITOR_PORT` was changed for this deployment, verify with that port.
 
 5. Open the `System` page and confirm the version string is the expected release.
 
@@ -186,6 +195,7 @@ docker run -d \
   --privileged \
   -e TZ=Asia/Shanghai \
   -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.0 \
   -v /opt/wan-redial-monitor/data:/app/data \
   wan-redial-monitor:v0.1.0

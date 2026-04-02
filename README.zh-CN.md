@@ -10,7 +10,7 @@ WAN Redial Monitor 是一个面向 OpenWrt 设备的 `Sanic + Vue` 应用，用�
 - `network_mode: host`
 - `privileged: true`
 - 持久化 YAML 配置存储
-- 内置 Web 控制台，访问地址为 `http://<设备地址>:8080`
+- 内置 Web 控制台，默认访问地址为 `http://<设备地址>:8080`
 
 ## 运行模型
 
@@ -20,6 +20,8 @@ WAN Redial Monitor 是一个面向 OpenWrt 设备的 `Sanic + Vue` 应用，用�
 - 生效配置文件：`/app/data/config.yaml`
 
 首次启动时，如果 `/app/data/config.yaml` 不存在，容器会自动把内置示例配置复制到这个位置。
+
+监听端口默认为 `8080`，也可以通过 `WAN_MONITOR_PORT` 环境变量覆盖。
 
 推荐的 OpenWrt 宿主目录：
 
@@ -50,6 +52,7 @@ docker run -d \
   --privileged \
   -e TZ=Asia/Shanghai \
   -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.0 \
   -v /opt/wan-redial-monitor/data:/app/data \
   wan-redial-monitor:v0.1.0
@@ -58,7 +61,7 @@ docker run -d \
 然后打开：
 
 ```text
-http://<openwrt-ip>:8080
+http://<openwrt-ip>:${WAN_MONITOR_PORT:-8080}
 ```
 
 ## Docker Compose
@@ -75,6 +78,7 @@ docker compose up -d --build
 
 - 宿主目录：`/opt/wan-redial-monitor/data`
 - 容器内配置路径：`/app/data/config.yaml`
+- 容器内监听端口：`WAN_MONITOR_PORT`，默认 `8080`
 - `TZ=Asia/Shanghai`
 - `restart: unless-stopped`
 
@@ -85,6 +89,8 @@ docker compose up -d --build
 ```bash
 curl http://127.0.0.1:8080/api/health
 ```
+
+如果你修改了 `WAN_MONITOR_PORT`，请改用对应端口验证。
 
 预期返回：
 
@@ -149,6 +155,7 @@ docker run -d \
   --privileged \
   -e TZ=Asia/Shanghai \
   -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.1 \
   -v /opt/wan-redial-monitor/data:/app/data \
   wan-redial-monitor:v0.1.1
@@ -165,6 +172,8 @@ docker compose up -d --build
 ```bash
 curl http://127.0.0.1:8080/api/health
 ```
+
+如果这次部署修改了 `WAN_MONITOR_PORT`，请用对应端口进行验证。
 
 5. 打开 `系统` 页面，确认版本号已经切换到目标发布版本。
 
@@ -186,6 +195,7 @@ docker run -d \
   --privileged \
   -e TZ=Asia/Shanghai \
   -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.0 \
   -v /opt/wan-redial-monitor/data:/app/data \
   wan-redial-monitor:v0.1.0
