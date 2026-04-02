@@ -116,6 +116,7 @@ test("does not show a timeout field for ip regex checks", () => {
   });
 
   expect(wrapper.findAll(".check-card input[type='number']")).toHaveLength(0);
+  expect(wrapper.findComponent({ name: "ChecksEditor" }).exists()).toBe(true);
   expect(wrapper.text()).toContain(t("zh-CN", "checks.mode"));
   expect(wrapper.text()).toContain(t("zh-CN", "checks.type.ip_regex"));
   expect(wrapper.text()).toContain(t("zh-CN", "checks.eyebrow"));

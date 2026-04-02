@@ -30,18 +30,7 @@
         </button>
       </div>
 
-      <div class="check-card__grid">
-        <BaseField :label="t(resolvedLocale, 'checks.enabled')">
-          <label class="toggle">
-            <input
-              :checked="check.enabled"
-              type="checkbox"
-              @change="onEnabledChange(index, $event)"
-            />
-            <span>{{ t(resolvedLocale, "checks.enabled") }}</span>
-          </label>
-        </BaseField>
-
+      <div class="check-card__short-row">
         <BaseField
           v-if="check.type === 'ping' || check.type === 'http'"
           :label="t(resolvedLocale, 'checks.timeoutSeconds')"
@@ -55,6 +44,53 @@
           />
         </BaseField>
 
+        <BaseField v-if="check.type === 'http'" :label="t(resolvedLocale, 'checks.allowedStatusCodes')">
+          <input
+            :value="(check.allowed_status_codes ?? []).join(', ')"
+            class="field-control"
+            placeholder="200, 204, 301, 302"
+            type="text"
+            @input="onAllowedStatusCodesInput(index, $event)"
+          />
+        </BaseField>
+
+        <BaseField v-if="check.type === 'ip_regex'" :label="t(resolvedLocale, 'checks.mode')">
+          <GlassSelect
+            :label="t(resolvedLocale, 'checks.mode')"
+            :model-value="check.mode"
+            :options="checkModeOptions"
+            @update:model-value="onModeSelect(index, $event)"
+          />
+        </BaseField>
+      </div>
+
+      <div class="check-card__toggle-row">
+        <div class="toggle-field">
+          <span class="toggle-field__label">{{ t(resolvedLocale, "checks.enabled") }}</span>
+          <label class="toggle-field__control">
+            <input
+              :checked="check.enabled"
+              type="checkbox"
+              @change="onEnabledChange(index, $event)"
+            />
+            <span>{{ t(resolvedLocale, "checks.enabled") }}</span>
+          </label>
+        </div>
+
+        <div v-if="check.type === 'ip_regex'" class="toggle-field">
+          <span class="toggle-field__label">{{ t(resolvedLocale, "checks.ipv4Only") }}</span>
+          <label class="toggle-field__control">
+            <input
+              :checked="check.ipv4_only"
+              type="checkbox"
+              @change="onIpv4OnlyChange(index, $event)"
+            />
+            <span>{{ t(resolvedLocale, "checks.preferIpv4") }}</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="check-card__long-row">
         <BaseField
           v-if="check.type === 'ping'"
           :label="t(resolvedLocale, 'checks.targets')"
@@ -81,25 +117,6 @@
           ></textarea>
         </BaseField>
 
-        <BaseField v-if="check.type === 'http'" :label="t(resolvedLocale, 'checks.allowedStatusCodes')">
-          <input
-            :value="(check.allowed_status_codes ?? []).join(', ')"
-            class="field-control"
-            placeholder="200, 204, 301, 302"
-            type="text"
-            @input="onAllowedStatusCodesInput(index, $event)"
-          />
-        </BaseField>
-
-        <BaseField v-if="check.type === 'ip_regex'" :label="t(resolvedLocale, 'checks.mode')">
-          <GlassSelect
-            :label="t(resolvedLocale, 'checks.mode')"
-            :model-value="check.mode"
-            :options="checkModeOptions"
-            @update:model-value="onModeSelect(index, $event)"
-          />
-        </BaseField>
-
         <BaseField
           v-if="check.type === 'ip_regex'"
           :label="t(resolvedLocale, 'checks.patterns')"
@@ -111,17 +128,6 @@
             rows="3"
             @input="onPatternsInput(index, $event)"
           ></textarea>
-        </BaseField>
-
-        <BaseField v-if="check.type === 'ip_regex'" :label="t(resolvedLocale, 'checks.ipv4Only')">
-          <label class="toggle">
-            <input
-              :checked="check.ipv4_only"
-              type="checkbox"
-              @change="onIpv4OnlyChange(index, $event)"
-            />
-            <span>{{ t(resolvedLocale, "checks.preferIpv4") }}</span>
-          </label>
         </BaseField>
       </div>
     </article>
@@ -284,7 +290,7 @@ function onIpv4OnlyChange(index: number, event: Event) {
 <style scoped>
 .editor-section {
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
 
 .editor-section__header {
@@ -310,8 +316,8 @@ function onIpv4OnlyChange(index: number, event: Event) {
 
 .check-card {
   display: grid;
-  gap: 16px;
-  padding: 16px;
+  gap: 14px;
+  padding: 14px;
   border: 1px solid var(--surface-border);
   border-radius: 24px;
   background: rgba(255, 255, 255, 0.14);
@@ -328,7 +334,18 @@ function onIpv4OnlyChange(index: number, event: Event) {
   min-width: 220px;
 }
 
-.check-card__grid {
+.check-card__short-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.check-card__long-row {
+  display: grid;
+  gap: 12px;
+}
+
+.check-card__toggle-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
@@ -383,15 +400,42 @@ function onIpv4OnlyChange(index: number, event: Event) {
   color: var(--muted);
 }
 
-.toggle {
+.toggle-field {
+  display: grid;
+  gap: 8px;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14)),
+    color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 14px 32px rgba(16, 33, 63, 0.1);
+  backdrop-filter: blur(22px) saturate(165%);
+}
+
+.toggle-field__label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.toggle-field__control {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   color: var(--text);
+  font-weight: 600;
 }
 
 @media (max-width: 720px) {
-  .check-card__grid {
+  .check-card__short-row,
+  .check-card__toggle-row {
     grid-template-columns: 1fr;
   }
 
