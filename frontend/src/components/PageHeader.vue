@@ -29,3 +29,11 @@ defineProps<{
   status?: string;
 }>();
 </script>
+
+<style scoped>
+.page-header__title {
+  font-size: clamp(1.85rem, 3.4vw, 2.8rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+</style>
