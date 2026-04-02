@@ -4,7 +4,7 @@ import asyncio
 from sanic import Sanic
 from sanic_testing.testing import SanicTestClient
 
-from wan_monitor.app import create_app
+from wan_monitor.app import APP_NAME, create_app
 from wan_monitor.device.openwrt import parse_interface_dump
 from wan_monitor.i18n.messages.en_US import MESSAGES as EN_US_MESSAGES
 from wan_monitor.i18n.messages.zh_CN import MESSAGES as ZH_CN_MESSAGES
@@ -57,16 +57,16 @@ def test_health_endpoint_returns_ok():
     request, response = SanicTestClient(app).get("/api/health")
 
     assert response.status_code == 200
-    assert response.json == {"status": "ok"}
+    assert response.json["status"] == "ok"
+    assert response.json["version"]
 
 
 def test_create_app_can_be_called_multiple_times():
     first_app: Sanic = create_app()
     second_app: Sanic = create_app()
 
-    assert first_app.name != second_app.name
-    assert first_app.name.startswith("wan-redial-monitor-")
-    assert second_app.name.startswith("wan-redial-monitor-")
+    assert first_app.name == APP_NAME
+    assert second_app.name == APP_NAME
 
 
 def test_get_config_returns_wans(tmp_path: Path):
@@ -180,6 +180,30 @@ def test_get_system_interfaces_returns_items():
 
     assert response.status_code == 200
     assert response.json == {"items": []}
+
+
+def test_runtime_metadata_includes_expected_config_path(tmp_path: Path, monkeypatch):
+    config_path = tmp_path / "data" / "config.yaml"
+    monkeypatch.setenv("WAN_MONITOR_CONFIG", str(config_path))
+
+    app = create_app()
+    request, response = SanicTestClient(app).get("/api/system/runtime")
+
+    assert response.status_code == 200
+    assert response.json["config_path"] == str(config_path)
+    assert response.json["app_name"] == APP_NAME
+    assert response.json["version"]
+
+
+def test_create_app_bootstraps_runtime_config_from_example(tmp_path: Path, monkeypatch):
+    config_path = tmp_path / "data" / "config.yaml"
+    monkeypatch.setenv("WAN_MONITOR_CONFIG", str(config_path))
+
+    app = create_app()
+
+    assert app.ctx.config_path == config_path
+    assert config_path.exists()
+    assert "wans:" in config_path.read_text(encoding="utf-8")
 
 
 def test_manual_recovery_returns_404_for_unknown_wan():

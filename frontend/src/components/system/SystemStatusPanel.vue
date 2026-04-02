@@ -43,6 +43,14 @@
         <dd>{{ systemRuntimeSummary.discoveredInterfaceCount }}</dd>
       </div>
       <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.version") }}</dt>
+        <dd>{{ runtimeMetadata?.version ?? t(resolvedLocale, "system.runtime.versionUnknown") }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.configPath") }}</dt>
+        <dd>{{ runtimeMetadata?.config_path ?? t(resolvedLocale, "system.runtime.configPathUnknown") }}</dd>
+      </div>
+      <div>
         <dt>{{ t(resolvedLocale, "system.runtime.error") }}</dt>
         <dd>{{ error ?? t(resolvedLocale, "system.runtime.errorNone") }}</dd>
       </div>
@@ -57,6 +65,11 @@ import { computed } from "vue";
 import { t } from "../../i18n";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
+import type { SystemRuntimeMetadata } from "../../types";
+
+defineProps<{
+  runtimeMetadata?: SystemRuntimeMetadata | null;
+}>();
 
 const appStore = useAppStore();
 const localeStore = useLocaleStore();

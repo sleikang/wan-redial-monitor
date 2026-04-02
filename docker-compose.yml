@@ -2,8 +2,20 @@ services:
   wan-redial-monitor:
     build:
       context: .
+      args:
+        WAN_MONITOR_VERSION: 0.1.0
     network_mode: host
     privileged: true
     restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      WAN_MONITOR_CONFIG: /app/data/config.yaml
+      WAN_MONITOR_VERSION: 0.1.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     volumes:
-      - ./backend/config:/app/backend/config
+      - /opt/wan-redial-monitor/data:/app/data

@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
   fetchEvents: vi.fn(),
   fetchStatus: vi.fn(),
+  fetchSystemRuntime: vi.fn(),
 }));
 
 const stream = vi.hoisted(() => ({
@@ -33,6 +34,11 @@ describe("app routing", () => {
     });
     api.fetchEvents.mockResolvedValue({ items: [] });
     api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
+    api.fetchSystemRuntime.mockResolvedValue({
+      app_name: "wan-redial-monitor",
+      version: "0.1.0",
+      config_path: "/app/data/config.yaml",
+    });
     router.push("/");
     await router.isReady();
   });

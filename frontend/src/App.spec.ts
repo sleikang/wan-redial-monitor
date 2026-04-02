@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
   fetchEvents: vi.fn(),
   fetchStatus: vi.fn(),
+  fetchSystemRuntime: vi.fn(),
 }));
 
 const stream = vi.hoisted(() => ({
@@ -33,6 +34,11 @@ beforeEach(() => {
   });
   api.fetchEvents.mockResolvedValue({ items: [] });
   api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
+  api.fetchSystemRuntime.mockResolvedValue({
+    app_name: "wan-redial-monitor",
+    version: "0.1.0",
+    config_path: "/app/data/config.yaml",
+  });
 });
 
 test("renders the shell in Chinese when the locale is zh-CN", async () => {
@@ -370,6 +376,8 @@ test("renders the system workspace instead of a placeholder when /system is open
   expect(wrapper.text()).toContain(t("zh-CN", "system.maintenance.title"));
   expect(wrapper.text()).toContain("Main WAN");
   expect(wrapper.text()).toContain("192.0.2.10");
+  expect(wrapper.text()).toContain("0.1.0");
+  expect(wrapper.text()).toContain("/app/data/config.yaml");
 });
 
 test("does not reload dashboard data when navigating from settings to system with existing store data", async () => {

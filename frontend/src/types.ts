@@ -95,3 +95,9 @@ export interface SystemInterface {
   is_up: boolean;
   current_ip?: string | null;
 }
+
+export interface SystemRuntimeMetadata {
+  app_name: string;
+  version: string;
+  config_path: string;
+}

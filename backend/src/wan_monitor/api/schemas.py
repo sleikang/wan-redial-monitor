@@ -18,6 +18,14 @@ def serialize_interfaces(interfaces: Iterable[Mapping[str, Any]]) -> dict[str, l
     return {"items": [dict(interface) for interface in interfaces]}
 
 
+def serialize_runtime(app_name: str, version: str, config_path: str) -> dict[str, str]:
+    return {
+        "app_name": app_name,
+        "version": version,
+        "config_path": config_path,
+    }
+
+
 def serialize_status(config: AppConfig, running_wan_ids: set[str]) -> dict[str, Any]:
     return {
         "running_wan_ids": sorted(running_wan_ids),

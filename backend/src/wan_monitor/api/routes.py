@@ -19,6 +19,7 @@ from .schemas import (
     serialize_config,
     serialize_events,
     serialize_interfaces,
+    serialize_runtime,
     serialize_status,
 )
 
@@ -81,6 +82,16 @@ def build_api_blueprint() -> Blueprint:
         provider = getattr(request.app.ctx, "interface_dump_provider", None)
         dump = provider() if callable(provider) else getattr(request.app.ctx, "interface_dump", None)
         return json(serialize_interfaces(parse_interface_dump(dump)))
+
+    @blueprint.get("/system/runtime")
+    async def get_system_runtime(request: Request):
+        return json(
+            serialize_runtime(
+                request.app.ctx.app_name,
+                request.app.ctx.version,
+                str(request.app.ctx.config_path),
+            )
+        )
 
     @blueprint.patch("/config/wans/<wan_id:str>")
     async def patch_wan_config(request: Request, wan_id: str):

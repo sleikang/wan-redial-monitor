@@ -1,33 +1,208 @@
 # WAN Redial Monitor
 
-WAN Redial Monitor is a Sanic backend that serves the built Vue dashboard and manages OpenWrt WAN recovery from a single container.
+WAN Redial Monitor is a Sanic + Vue application for OpenWrt devices that monitors WAN connectivity, validates interface IPs, and triggers recovery actions such as redial, interface restart, or custom commands.
 
-## Build And Run
+It is designed to run as a Docker container with:
+
+- `network_mode: host`
+- `privileged: true`
+- persistent YAML config storage
+- a built-in web console on `http://<device>:8080`
+
+## Runtime Model
+
+The production container uses a persistent data directory:
+
+- container data directory: `/app/data`
+- active config file: `/app/data/config.yaml`
+
+On first boot, if `/app/data/config.yaml` does not exist, the container automatically copies the bundled example configuration into that path.
+
+Recommended host directory on OpenWrt:
+
+- `/opt/wan-redial-monitor/data`
+
+## Quick Start
+
+Create the host data directory:
 
 ```bash
-docker build -t wan-redial-monitor .
-docker run --rm --network host --privileged -v "$PWD/backend/config:/app/backend/config" wan-redial-monitor
+mkdir -p /opt/wan-redial-monitor/data
 ```
 
-With Docker Compose:
+Build the image:
 
 ```bash
-docker compose up --build
+docker build -t wan-redial-monitor:v0.1.0 --build-arg WAN_MONITOR_VERSION=v0.1.0 .
+docker tag wan-redial-monitor:v0.1.0 wan-redial-monitor:latest
 ```
 
-## Runtime Expectations
+Run it directly:
 
-- The container is designed for OpenWrt-style host networking, so the service binds to `0.0.0.0:8080` and expects `network_mode: host`.
-- The container is intended to run privileged so WAN redial and interface recovery commands can operate on the host.
-- YAML configuration lives in `backend/config/config.example.yaml` by default. Mount `backend/config` into the container to keep the config writable and persistent.
-- The Vue frontend is built into `backend/dist` during the Docker image build and served by the Sanic process.
+```bash
+docker run -d \
+  --name wan-redial-monitor \
+  --restart unless-stopped \
+  --network host \
+  --privileged \
+  -e TZ=Asia/Shanghai \
+  -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_VERSION=v0.1.0 \
+  -v /opt/wan-redial-monitor/data:/app/data \
+  wan-redial-monitor:v0.1.0
+```
 
-## Verification
+Then open:
 
-The basic end-to-end smoke check is:
+```text
+http://<openwrt-ip>:8080
+```
+
+## Docker Compose
+
+The repository includes a hardened compose example in [docker-compose.yml](C:/Users/sleik/Documents/New%20project%202/.worktrees/codex-wan-redial-monitor/docker-compose.yml).
+
+Start it with:
+
+```bash
+docker compose up -d --build
+```
+
+The compose file assumes:
+
+- host path: `/opt/wan-redial-monitor/data`
+- config path inside container: `/app/data/config.yaml`
+- `TZ=Asia/Shanghai`
+- `restart: unless-stopped`
+
+## Health Verification
+
+Check the container health endpoint:
 
 ```bash
 curl http://127.0.0.1:8080/api/health
 ```
 
-If you expose the dashboard on a different host or port, update the URL accordingly.
+Expected response:
+
+```json
+{"status":"ok","version":"v0.1.0"}
+```
+
+You can also confirm the running version from the web UI in the `System` page.
+
+## OpenWrt Deployment Notes
+
+- The container must run with host networking so it can observe and act on host WAN interfaces.
+- The container is expected to run privileged because recovery actions may call host networking tools.
+- Persist `/app/data` outside the container so upgrades do not overwrite configuration.
+- If OpenWrt storage is limited, keep only the YAML config and let the image provide application code and frontend assets.
+
+## Release Tagging
+
+Recommended image tag policy:
+
+- stable release: `wan-redial-monitor:v0.1.0`
+- floating stable alias: `wan-redial-monitor:latest`
+
+Example:
+
+```bash
+docker build -t wan-redial-monitor:v0.1.0 --build-arg WAN_MONITOR_VERSION=v0.1.0 .
+docker tag wan-redial-monitor:v0.1.0 wan-redial-monitor:latest
+```
+
+The version string should match:
+
+- the Docker image tag
+- the `WAN_MONITOR_VERSION` environment value
+- the backend runtime metadata
+- the version shown in the web UI
+
+## Upgrade
+
+1. Back up the active config:
+
+```bash
+cp /opt/wan-redial-monitor/data/config.yaml /opt/wan-redial-monitor/data/config.yaml.bak
+```
+
+2. Build or load the new tagged image:
+
+```bash
+docker build -t wan-redial-monitor:v0.1.1 --build-arg WAN_MONITOR_VERSION=v0.1.1 .
+```
+
+3. Recreate the container with the same mounted data directory.
+
+For `docker run` users:
+
+```bash
+docker rm -f wan-redial-monitor
+docker run -d \
+  --name wan-redial-monitor \
+  --restart unless-stopped \
+  --network host \
+  --privileged \
+  -e TZ=Asia/Shanghai \
+  -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_VERSION=v0.1.1 \
+  -v /opt/wan-redial-monitor/data:/app/data \
+  wan-redial-monitor:v0.1.1
+```
+
+For Compose users:
+
+```bash
+docker compose up -d --build
+```
+
+4. Verify the release:
+
+```bash
+curl http://127.0.0.1:8080/api/health
+```
+
+5. Open the `System` page and confirm the version string is the expected release.
+
+## Rollback
+
+1. Stop and remove the current container:
+
+```bash
+docker rm -f wan-redial-monitor
+```
+
+2. Start the previous tagged version while reusing the same mounted data directory:
+
+```bash
+docker run -d \
+  --name wan-redial-monitor \
+  --restart unless-stopped \
+  --network host \
+  --privileged \
+  -e TZ=Asia/Shanghai \
+  -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_VERSION=v0.1.0 \
+  -v /opt/wan-redial-monitor/data:/app/data \
+  wan-redial-monitor:v0.1.0
+```
+
+3. Verify health and UI-reported version again.
+
+## Development Verification
+
+Backend:
+
+```bash
+python -m pytest -v
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm test
+npm run typecheck
+npm run build
+```

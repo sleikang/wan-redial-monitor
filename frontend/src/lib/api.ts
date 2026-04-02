@@ -1,4 +1,10 @@
-import type { AppConfigPayload, WanConfigPayload, WanEvent, WanStatus } from "../types";
+import type {
+  AppConfigPayload,
+  SystemRuntimeMetadata,
+  WanConfigPayload,
+  WanEvent,
+  WanStatus,
+} from "../types";
 import { useLocaleStore } from "../stores/locale";
 
 const API_BASE = "/api";
@@ -71,4 +77,8 @@ export function fetchEvents() {
 
 export function fetchStatus() {
   return requestJson<{ running_wan_ids: string[]; wans: WanStatus[] }>("/status");
+}
+
+export function fetchSystemRuntime() {
+  return requestJson<SystemRuntimeMetadata>("/system/runtime");
 }
