@@ -2,23 +2,29 @@ from __future__ import annotations
 
 import asyncio
 import json as json_module
+import shutil
 from collections.abc import Mapping
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from sanic import Blueprint, Request, json
 from sanic.response import ResponseStream
 
 from wan_monitor.config.models import AppConfig, RecoveryType, WanConfig
-from wan_monitor.device.openwrt import parse_interface_dump
+from wan_monitor.config.reconcile import reconcile_config_with_interfaces
+from wan_monitor.device.openwrt import normalize_interface_discovery_snapshot, parse_interface_dump
 from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
 
 from .responses import error_response
 from .schemas import (
     deep_merge_mapping,
     find_wan,
+    serialize_config_file_metadata,
     serialize_config,
     serialize_events,
     serialize_interfaces,
+    serialize_maintenance_actions,
     serialize_runtime,
     serialize_status,
 )
@@ -75,8 +81,7 @@ def build_api_blueprint() -> Blueprint:
         config = _get_config(request)
         supervisor = request.app.ctx.monitor_supervisor
         running_wan_ids = set(getattr(supervisor, "tasks", {}).keys())
-        provider = getattr(request.app.ctx, "interface_dump_provider", None)
-        dump = provider() if callable(provider) else getattr(request.app.ctx, "interface_dump", None)
+        dump = _get_interface_snapshot(request)["dump"]
         present_interfaces = {
             item["interface_name"]
             for item in parse_interface_dump(dump)
@@ -87,9 +92,15 @@ def build_api_blueprint() -> Blueprint:
     @blueprint.get("/system/interfaces")
     async def get_system_interfaces(request: Request):
         config = _get_config(request)
-        provider = getattr(request.app.ctx, "interface_dump_provider", None)
-        dump = provider() if callable(provider) else getattr(request.app.ctx, "interface_dump", None)
-        return json(serialize_interfaces(parse_interface_dump(dump), config.wans))
+        snapshot = _get_interface_snapshot(request)
+        return json(
+            serialize_interfaces(
+                parse_interface_dump(snapshot["dump"]),
+                config.wans,
+                source=snapshot["source"],
+                errors=snapshot["errors"],
+            )
+        )
 
     @blueprint.get("/system/runtime")
     async def get_system_runtime(request: Request):
@@ -100,6 +111,35 @@ def build_api_blueprint() -> Blueprint:
                 str(request.app.ctx.config_path),
             )
         )
+
+    @blueprint.get("/system/config-file")
+    async def get_system_config_file(request: Request):
+        return json(serialize_config_file_metadata(Path(request.app.ctx.config_path)))
+
+    @blueprint.get("/system/maintenance")
+    async def get_system_maintenance(request: Request):
+        running_actions = getattr(request.app.ctx, "system_maintenance_running", set())
+        return json(serialize_maintenance_actions(set(running_actions)))
+
+    @blueprint.post("/system/maintenance/<action_id:str>")
+    async def run_system_maintenance(request: Request, action_id: str):
+        running_actions = getattr(request.app.ctx, "system_maintenance_running", set())
+        supported_actions = {"reload-runtime", "restart-monitoring", "create-backup"}
+        if action_id not in supported_actions:
+            return error_response(request, status=404, code="request.not_found")
+
+        running_actions.add(action_id)
+        try:
+            if action_id == "reload-runtime":
+                payload = await _reload_runtime(request)
+            elif action_id == "restart-monitoring":
+                payload = await _restart_monitoring(request)
+            else:
+                payload = await _create_backup(request)
+        finally:
+            running_actions.discard(action_id)
+
+        return json(payload)
 
     @blueprint.patch("/config/wans/<wan_id:str>")
     async def patch_wan_config(request: Request, wan_id: str):
@@ -220,13 +260,73 @@ async def _save_config(request: Request, config: AppConfig) -> None:
     request.app.ctx.config = config
 
     event_bus = request.app.ctx.event_bus
-    event_bus.buffer_size = config.global_settings.event_buffer_size
-    event_bus.events = event_bus.events[-event_bus.buffer_size :]
-    event_bus.queue = asyncio.Queue(maxsize=event_bus.buffer_size)
+    event_bus.resize_buffer(config.global_settings.event_buffer_size)
 
     supervisor = request.app.ctx.monitor_supervisor
     await supervisor.apply_config(config.wans)
     await event_bus.publish({"type": "config_saved", "wan_count": len(config.wans)})
+
+
+async def _reload_runtime(request: Request) -> dict[str, Any]:
+    config_store = request.app.ctx.config_store
+    config_path = request.app.ctx.config_path
+    loaded_config = config_store.load(config_path)
+    dump = _get_interface_snapshot(request)["dump"]
+    reconciled_config, config_changed = reconcile_config_with_interfaces(
+        loaded_config,
+        parse_interface_dump(dump),
+    )
+    if config_changed:
+        config_store.save(reconciled_config, config_path)
+    await _save_config(request, reconciled_config)
+    return {
+        "action": "reload-runtime",
+        "ok": True,
+        "wan_count": len(reconciled_config.wans),
+    }
+
+
+def _get_interface_snapshot(request: Request) -> dict[str, Any]:
+    provider = getattr(request.app.ctx, "interface_dump_provider", None)
+    if callable(provider):
+        snapshot = normalize_interface_discovery_snapshot(provider())
+    else:
+        snapshot = normalize_interface_discovery_snapshot(getattr(request.app.ctx, "interface_dump", None))
+    request.app.ctx.interface_discovery_snapshot = snapshot
+    return snapshot
+
+
+async def _restart_monitoring(request: Request) -> dict[str, Any]:
+    config = _get_config(request)
+    supervisor = request.app.ctx.monitor_supervisor
+    await supervisor.apply_config(config.wans)
+    event_bus = request.app.ctx.event_bus
+    await event_bus.publish({"type": "monitoring_restarted", "wan_count": len(config.wans)})
+    return {
+        "action": "restart-monitoring",
+        "ok": True,
+        "wan_count": len(config.wans),
+    }
+
+
+async def _create_backup(request: Request) -> dict[str, Any]:
+    config_path = Path(request.app.ctx.config_path)
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    backup_path = config_path.with_name(f"{config_path.stem}.{timestamp}.bak{config_path.suffix}")
+    backup_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(config_path, backup_path)
+    event_bus = request.app.ctx.event_bus
+    await event_bus.publish(
+        {
+            "type": "config_backup_created",
+            "backup_path": str(backup_path),
+        }
+    )
+    return {
+        "action": "create-backup",
+        "ok": True,
+        "backup_path": str(backup_path),
+    }
 
 
 def _build_recovery_commands(wan: WanConfig) -> list[list[str]]:

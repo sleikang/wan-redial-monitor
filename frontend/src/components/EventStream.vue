@@ -1,22 +1,27 @@
 <template>
-  <section class="event-stream" :class="{ 'event-stream--compact': compact }">
+  <section class="event-stream" :class="{ 'event-stream--compact': props.compact }">
     <div class="event-stream__header">
       <div>
-        <p v-if="!compact" class="event-stream__eyebrow">{{ t(resolvedLocale, "events.eyebrow") }}</p>
+        <p v-if="!props.compact" class="event-stream__eyebrow">{{ t(resolvedLocale, "events.eyebrow") }}</p>
         <h2>{{ t(resolvedLocale, "events.title") }}</h2>
       </div>
-      <p v-if="!compact" class="event-stream__summary">
-        {{ t(resolvedLocale, "events.summary", { count: items.length }) }}
-      </p>
+      <div class="event-stream__header-meta">
+        <p v-if="!props.compact" class="event-stream__summary">
+          {{ t(resolvedLocale, "events.summary", { count: props.items.length }) }}
+        </p>
+        <RouterLink v-if="props.showAllLink && overflowCount > 0" class="event-stream__more-link" to="/logs">
+          {{ t(resolvedLocale, "events.more", { count: overflowCount }) }}
+        </RouterLink>
+      </div>
     </div>
 
-    <div v-if="items.length === 0" class="event-stream__empty">
+    <div v-if="props.items.length === 0" class="event-stream__empty">
       {{ t(resolvedLocale, "events.empty") }}
     </div>
 
     <ul v-else class="event-stream__list">
       <li
-        v-for="(event, index) in items"
+        v-for="(event, index) in visibleItems"
         :key="`${event.type}-${event.timestamp ?? index}`"
         class="event-stream__item"
       >
@@ -29,9 +34,7 @@
             {{ t(resolvedLocale, "events.error") }}
           </span>
         </div>
-        <p class="event-stream__message">
-          {{ event.message || event.reason || t(resolvedLocale, "events.fallback", { wanId: event.wan_id ?? "event" }) }}
-        </p>
+        <p class="event-stream__message">{{ eventMessage(event) }}</p>
         <p class="event-stream__meta">
           <span v-if="event.wan_id">{{ event.wan_id }}</span>
           <span v-if="event.timestamp">{{ event.timestamp }}</span>
@@ -43,29 +46,41 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import { computed } from "vue";
+import { RouterLink } from "vue-router";
 
 import { t } from "../i18n";
+import { resolveEventMessage } from "../lib/eventMessage";
 import { useLocaleStore } from "../stores/locale";
 import type { WanEvent } from "../types";
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     items: WanEvent[];
     compact?: boolean;
+    maxItems?: number;
+    showAllLink?: boolean;
   }>(),
   {
     compact: false,
+    maxItems: Number.POSITIVE_INFINITY,
+    showAllLink: false,
   },
 );
+
+const visibleItems = computed(() => props.items.slice(0, props.maxItems));
+const overflowCount = computed(() => Math.max(props.items.length - visibleItems.value.length, 0));
+const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLocale.value, "events.fallback");
 </script>
 
 <style scoped>
 .event-stream {
   display: grid;
   gap: 16px;
+  align-content: start;
   margin-top: 22px;
   padding: 18px;
   border-radius: 24px;
@@ -84,6 +99,12 @@ withDefaults(
   align-items: start;
   justify-content: space-between;
   gap: 12px;
+}
+
+.event-stream__header-meta {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
 }
 
 .event-stream__eyebrow {
@@ -105,6 +126,13 @@ withDefaults(
   color: var(--muted);
 }
 
+.event-stream__more-link {
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .event-stream__empty {
   color: var(--muted);
   line-height: 1.6;
@@ -121,6 +149,7 @@ withDefaults(
 .event-stream__item {
   display: grid;
   gap: 8px;
+  align-content: start;
   padding: 14px 16px;
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.14);

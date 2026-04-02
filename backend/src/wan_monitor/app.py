@@ -9,7 +9,11 @@ from sanic.response import file
 from wan_monitor.api.routes import build_api_blueprint
 from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.config.store import ConfigStore
-from wan_monitor.device.openwrt import parse_interface_dump
+from wan_monitor.device.openwrt import (
+    normalize_interface_discovery_snapshot,
+    parse_interface_dump,
+    read_interface_discovery_snapshot,
+)
 from wan_monitor.events.bus import EventBus
 from wan_monitor.monitor.supervisor import MonitorSupervisor
 from wan_monitor.recovery.actions import run_command_sequence
@@ -72,8 +76,9 @@ def create_app(
     resolved_config_path = Path(config_path) if config_path is not None else _default_config_path()
     static_root = Path(static_dir) if static_dir is not None else _default_static_dir()
     _bootstrap_config_path(resolved_config_path)
-    provider = interface_dump_provider if interface_dump_provider is not None else (lambda: None)
-    discovered_interfaces = parse_interface_dump(provider())
+    provider = interface_dump_provider if interface_dump_provider is not None else read_interface_discovery_snapshot
+    discovery_snapshot = normalize_interface_discovery_snapshot(provider())
+    discovered_interfaces = parse_interface_dump(discovery_snapshot["dump"])
     loaded_config = ConfigStore.load(resolved_config_path)
     reconciled_config, config_changed = reconcile_config_with_interfaces(loaded_config, discovered_interfaces)
     if config_changed:
@@ -87,7 +92,9 @@ def create_app(
     app.ctx.event_bus = EventBus(app.ctx.config.global_settings.event_buffer_size)
     app.ctx.monitor_supervisor = MonitorSupervisor()
     app.ctx.interface_dump_provider = provider
+    app.ctx.interface_discovery_snapshot = discovery_snapshot
     app.ctx.recovery_runner = run_command_sequence
+    app.ctx.system_maintenance_running = set()
     app.ctx.stream_idle_timeout_seconds = None
     app.blueprint(build_api_blueprint())
 

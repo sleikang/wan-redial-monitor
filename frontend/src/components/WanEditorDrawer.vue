@@ -247,7 +247,7 @@ const DrawerContent = defineComponent({
 .drawer-panel {
   width: min(100%, 760px);
   height: 100%;
-  padding: 24px;
+  padding: 18px;
   overflow: auto;
   border-left: 1px solid var(--surface-border);
   background: linear-gradient(180deg, var(--surface-strong), var(--surface));
@@ -259,7 +259,7 @@ const DrawerContent = defineComponent({
 .drawer-panel--inline {
   width: 100%;
   height: auto;
-  padding: 22px;
+  padding: 16px;
   border: 1px solid var(--surface-border);
   border-radius: 28px;
   background: rgba(255, 255, 255, 0.18);
@@ -289,7 +289,7 @@ const DrawerContent = defineComponent({
 
 :deep(.drawer-panel h2) {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.22rem;
 }
 
 :deep(.primary-button),
@@ -302,13 +302,13 @@ const DrawerContent = defineComponent({
 }
 
 :deep(.secondary-button) {
-  padding: 10px 14px;
+  padding: 8px 12px;
   color: var(--text);
   background: rgba(255, 255, 255, 0.24);
 }
 
 :deep(.primary-button) {
-  padding: 12px 18px;
+  padding: 10px 16px;
   color: white;
   background: var(--accent);
 }
@@ -333,7 +333,7 @@ const DrawerContent = defineComponent({
 
 :deep(.drawer-panel__body) {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 :deep(.drawer-panel__grid) {

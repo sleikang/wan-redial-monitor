@@ -12,13 +12,17 @@ from wan_monitor.monitor.checks import evaluate_ip_regex
 def test_ip_regex_deny_fails_on_private_prefix():
     result = evaluate_ip_regex(current_ip="10.12.0.8", mode="deny", patterns=[r"^10\."])
     assert result.ok is False
-    assert "10.12.0.8" in result.reason
+    assert result.reason_code == "monitor.check.ip_regex.deny_matched"
+    assert result.reason_params == {"current_ip": "10.12.0.8"}
+    assert result.translated_reason("zh-CN") == "IP 10.12.0.8 命中了拒绝规则。"
 
 
 def test_ip_regex_allow_passes_on_matching_prefix():
     result = evaluate_ip_regex(current_ip="100.64.1.2", mode="allow", patterns=[r"^100\.64\."])
     assert result.ok is True
-    assert result.reason == "matched allow rule"
+    assert result.reason == "Matched an allow rule."
+    assert result.reason_code == "monitor.check.ip_regex.allow_matched"
+    assert result.reason_params == {}
 
 
 @pytest.mark.asyncio
@@ -48,6 +52,8 @@ async def test_run_ping_chooses_platform_specific_flags(monkeypatch, platform, e
 
     assert result.ok is True
     assert result.reason == "ping ok: 1.1.1.1"
+    assert result.reason_code == "monitor.check.ping.ok"
+    assert result.reason_params == {"target": "1.1.1.1"}
     assert list(fake_create_subprocess_exec.called_with) == expected_command
 
 
@@ -69,6 +75,9 @@ async def test_run_ping_reports_failure_with_mocked_subprocess(monkeypatch):
 
     assert result.ok is False
     assert result.reason == "ping failed: 1.1.1.1: request timed out"
+    assert result.reason_code == "monitor.check.ping.failed_with_details"
+    assert result.reason_params == {"target": "1.1.1.1", "details": "request timed out"}
+    assert result.translated_reason("zh-CN") == "ping 失败：1.1.1.1，详情：request timed out"
 
 
 @pytest.mark.asyncio
@@ -102,6 +111,8 @@ async def test_run_http_reports_success_with_mocked_client(monkeypatch):
 
     assert result.ok is True
     assert result.reason == "http ok: https://example.com/generate_204 -> 204"
+    assert result.reason_code == "monitor.check.http.ok"
+    assert result.reason_params == {"url": "https://example.com/generate_204", "status_code": 204}
 
 
 @pytest.mark.asyncio
@@ -130,3 +141,8 @@ async def test_run_http_returns_failed_result_on_timeout(monkeypatch):
 
     assert result.ok is False
     assert result.reason == "http failed: https://example.com/generate_204: timed out"
+    assert result.reason_code == "monitor.check.http.failed_exception"
+    assert result.reason_params == {
+        "url": "https://example.com/generate_204",
+        "details": "timed out",
+    }

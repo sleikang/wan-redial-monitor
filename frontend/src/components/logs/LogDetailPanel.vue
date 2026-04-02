@@ -60,6 +60,7 @@ const payload = computed(() => JSON.stringify(selectedEvent.value, null, 2));
 .log-detail-panel {
   display: grid;
   gap: 16px;
+  align-content: start;
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
@@ -93,6 +94,7 @@ const payload = computed(() => JSON.stringify(selectedEvent.value, null, 2));
 .log-detail-panel__meta > div {
   display: grid;
   gap: 4px;
+  align-content: start;
 }
 
 .log-detail-panel__meta dd {
@@ -102,6 +104,7 @@ const payload = computed(() => JSON.stringify(selectedEvent.value, null, 2));
 .log-detail-panel__payload {
   display: grid;
   gap: 10px;
+  align-content: start;
 }
 
 .log-detail-panel pre {

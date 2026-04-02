@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+import subprocess
+from collections.abc import Callable
 from typing import Any
 
 
@@ -35,3 +39,174 @@ def parse_interface_dump(dump: Any) -> list[dict[str, Any]]:
         )
 
     return sorted(results, key=lambda item: item["interface_name"])
+
+
+def empty_interface_discovery_snapshot() -> dict[str, Any]:
+    return {
+        "dump": {"interface": []},
+        "source": "none",
+        "errors": [],
+    }
+
+
+def normalize_interface_discovery_snapshot(value: Any) -> dict[str, Any]:
+    if isinstance(value, dict) and "dump" in value:
+        dump = value.get("dump")
+        source = value.get("source")
+        errors = value.get("errors")
+        return {
+            "dump": dump if isinstance(dump, dict) else {"interface": []},
+            "source": source if isinstance(source, str) and source.strip() else "none",
+            "errors": [str(item) for item in errors] if isinstance(errors, list) else [],
+        }
+
+    if isinstance(value, dict):
+        return {
+            "dump": value,
+            "source": "custom",
+            "errors": [],
+        }
+
+    return empty_interface_discovery_snapshot()
+
+
+def read_interface_dump(
+    command_runner: Callable[[list[str]], str] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    return read_interface_discovery_snapshot(command_runner=command_runner)["dump"]
+
+
+def read_interface_discovery_snapshot(
+    command_runner: Callable[[list[str]], str] | None = None,
+    sysfs_root: Path | None = None,
+) -> dict[str, Any]:
+    runner = command_runner or _run_command
+    root = sysfs_root or Path("/sys/class/net")
+    errors: list[str] = []
+
+    try:
+        ubus_dump = json.loads(runner(["ubus", "call", "network.interface", "dump"]))
+        if isinstance(ubus_dump, dict):
+            return {
+                "dump": ubus_dump,
+                "source": "ubus",
+                "errors": errors,
+            }
+        errors.append("ubus returned a non-object payload")
+    except (RuntimeError, json.JSONDecodeError) as exc:
+        errors.append(f"ubus unavailable: {exc}")
+
+    try:
+        links = json.loads(runner(["ip", "-json", "link", "show"]))
+        addresses = json.loads(runner(["ip", "-json", "addr", "show"]))
+        if isinstance(links, list) and isinstance(addresses, list):
+            return {
+                "dump": _build_dump_from_ip_json(links, addresses),
+                "source": "ip-json",
+                "errors": errors,
+            }
+        errors.append("ip-json returned a non-list payload")
+    except (RuntimeError, json.JSONDecodeError) as exc:
+        errors.append(f"ip-json unavailable: {exc}")
+
+    sysfs_dump = _build_dump_from_sysfs(root)
+    if sysfs_dump["interface"]:
+        return {
+            "dump": sysfs_dump,
+            "source": "sysfs",
+            "errors": errors,
+        }
+
+    errors.append("sysfs unavailable: no interfaces found")
+    return {
+        "dump": {"interface": []},
+        "source": "none",
+        "errors": errors,
+    }
+
+
+def _run_command(command: list[str]) -> str:
+    try:
+        completed = subprocess.run(
+            command,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError) as exc:
+        raise RuntimeError("command failed") from exc
+    return completed.stdout
+
+
+def _build_dump_from_ip_json(
+    links: list[dict[str, Any]],
+    addresses: list[dict[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    ipv4_by_name: dict[str, list[str]] = {}
+    for entry in addresses:
+        if not isinstance(entry, dict):
+            continue
+
+        interface_name = entry.get("ifname")
+        if not isinstance(interface_name, str) or not interface_name.strip():
+            continue
+
+        ipv4 = [
+            address_info["local"]
+            for address_info in entry.get("addr_info", [])
+            if isinstance(address_info, dict)
+            and address_info.get("family") == "inet"
+            and isinstance(address_info.get("local"), str)
+        ]
+        ipv4_by_name[interface_name] = ipv4
+
+    interface_items: list[dict[str, Any]] = []
+    for entry in links:
+        if not isinstance(entry, dict):
+            continue
+
+        interface_name = entry.get("ifname")
+        if not isinstance(interface_name, str) or not interface_name.strip():
+            continue
+
+        interface_items.append(
+            {
+                "interface": interface_name,
+                "device": interface_name,
+                "up": entry.get("operstate") == "UP",
+                "ipv4-address": [
+                    {"address": address}
+                    for address in ipv4_by_name.get(interface_name, [])
+                ],
+            }
+        )
+
+    return {"interface": sorted(interface_items, key=lambda item: item["interface"])}
+
+
+def _build_dump_from_sysfs(sysfs_root: Path) -> dict[str, list[dict[str, Any]]]:
+    if not sysfs_root.exists() or not sysfs_root.is_dir():
+        return {"interface": []}
+
+    interface_items: list[dict[str, Any]] = []
+    for entry in sorted(sysfs_root.iterdir(), key=lambda item: item.name):
+        if not entry.is_dir():
+            continue
+
+        interface_name = entry.name.strip()
+        if not interface_name or interface_name == "lo":
+            continue
+
+        operstate_path = entry / "operstate"
+        is_up = operstate_path.exists() and operstate_path.read_text(encoding="utf-8").strip() == "up"
+        interface_items.append(
+            {
+                "interface": interface_name,
+                "device": interface_name,
+                "up": is_up,
+                "ipv4-address": [],
+            }
+        )
+
+    return {"interface": interface_items}

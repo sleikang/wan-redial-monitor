@@ -251,10 +251,10 @@ onBeforeUnmount(() => {
 
 .glass-select__trigger {
   width: 100%;
-  min-height: 52px;
-  padding: 0 50px 0 16px;
+  min-height: var(--control-height);
+  padding: 0 42px 0 14px;
   border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
-  border-radius: 18px;
+  border-radius: 14px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14)),
     color-mix(in srgb, var(--surface) 88%, transparent);
@@ -286,7 +286,7 @@ onBeforeUnmount(() => {
 
 .glass-select__value {
   color: var(--text);
-  font-size: 0.98rem;
+  font-size: 0.9rem;
   font-weight: 600;
   line-height: 1.2;
   display: flex;
@@ -296,9 +296,9 @@ onBeforeUnmount(() => {
 .glass-select__chevron {
   position: absolute;
   top: 50%;
-  right: 18px;
-  width: 10px;
-  height: 10px;
+  right: 14px;
+  width: 8px;
+  height: 8px;
   border-right: 2px solid color-mix(in srgb, var(--text) 72%, transparent);
   border-bottom: 2px solid color-mix(in srgb, var(--text) 72%, transparent);
   transform: translateY(-65%) rotate(45deg);
@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
   padding: 8px;
   list-style: none;
   border: 1px solid color-mix(in srgb, var(--surface-border) 86%, rgba(255, 255, 255, 0.18));
-  border-radius: 20px;
+  border-radius: 16px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14)),
     color-mix(in srgb, var(--surface-strong) 94%, transparent);
@@ -333,13 +333,13 @@ onBeforeUnmount(() => {
 
 .glass-select__option {
   width: 100%;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  font-size: 0.96rem;
+  font-size: 0.88rem;
   font-weight: 600;
   text-align: left;
   transition:

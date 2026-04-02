@@ -65,15 +65,9 @@ import { computed } from "vue";
 import { t } from "../../i18n";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
-import type { SystemRuntimeMetadata } from "../../types";
-
-defineProps<{
-  runtimeMetadata?: SystemRuntimeMetadata | null;
-}>();
-
 const appStore = useAppStore();
 const localeStore = useLocaleStore();
-const { error, loading, systemRuntimeSummary } = storeToRefs(appStore);
+const { error, loading, runtimeMetadata, systemRuntimeSummary } = storeToRefs(appStore);
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const streamLabel = computed(() => {
@@ -101,6 +95,7 @@ const streamLabel = computed(() => {
 .system-panel {
   display: grid;
   gap: 18px;
+  align-content: start;
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
@@ -142,6 +137,7 @@ const streamLabel = computed(() => {
 .status-card {
   display: grid;
   gap: 8px;
+  align-content: start;
   padding: 16px;
   border-radius: 22px;
   border: 1px solid var(--surface-border);
@@ -180,6 +176,7 @@ const streamLabel = computed(() => {
 .system-status-meta div {
   display: grid;
   gap: 4px;
+  align-content: start;
 }
 
 .system-status-meta dt {

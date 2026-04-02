@@ -44,11 +44,23 @@
     <p v-else class="system-panel__empty">
       {{ t(resolvedLocale, "system.interfaces.empty") }}
     </p>
+
+    <dl class="system-panel__meta">
+      <div>
+        <dt>{{ t(resolvedLocale, "system.interfaces.discoverySource") }}</dt>
+        <dd>{{ interfaceDiscoverySourceLabel }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.interfaces.discoveryErrors") }}</dt>
+        <dd>{{ interfaceDiscoveryErrorLabel }}</dd>
+      </div>
+    </dl>
   </section>
 </template>
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import { computed } from "vue";
 
 import { t } from "../../i18n";
 import { useAppStore } from "../../stores/app";
@@ -56,14 +68,26 @@ import { useLocaleStore } from "../../stores/locale";
 
 const appStore = useAppStore();
 const localeStore = useLocaleStore();
-const { discoveredInterfaces } = storeToRefs(appStore);
+const { discoveredInterfaces, interfaceDiscoveryErrors, interfaceDiscoverySource } = storeToRefs(appStore);
 const { resolvedLocale } = storeToRefs(localeStore);
+
+const interfaceDiscoverySourceLabel = computed(() => {
+  const key = `system.interfaces.source.${interfaceDiscoverySource.value}` as const;
+  return t(resolvedLocale.value, key);
+});
+
+const interfaceDiscoveryErrorLabel = computed(() =>
+  interfaceDiscoveryErrors.value.length > 0
+    ? interfaceDiscoveryErrors.value.join(" | ")
+    : t(resolvedLocale.value, "system.interfaces.discoveryErrorsNone"),
+);
 </script>
 
 <style scoped>
 .system-panel {
   display: grid;
   gap: 18px;
+  align-content: start;
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
@@ -98,6 +122,30 @@ const { resolvedLocale } = storeToRefs(localeStore);
   color: var(--muted);
 }
 
+.system-panel__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+}
+
+.system-panel__meta div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.system-panel__meta dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.system-panel__meta dd {
+  margin: 0;
+  font-weight: 700;
+  word-break: break-word;
+}
+
 .interface-grid {
   display: grid;
   gap: 12px;
@@ -106,6 +154,7 @@ const { resolvedLocale } = storeToRefs(localeStore);
 .interface-card {
   display: grid;
   gap: 14px;
+  align-content: start;
   padding: 18px;
   border-radius: 22px;
   border: 1px solid var(--surface-border);
@@ -138,6 +187,7 @@ const { resolvedLocale } = storeToRefs(localeStore);
 .interface-card__details div {
   display: grid;
   gap: 4px;
+  align-content: start;
 }
 
 .interface-card__details dt {
@@ -152,7 +202,8 @@ const { resolvedLocale } = storeToRefs(localeStore);
 }
 
 @media (max-width: 720px) {
-  .interface-card__details {
+  .interface-card__details,
+  .system-panel__meta {
     grid-template-columns: 1fr;
   }
 }

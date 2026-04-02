@@ -16,8 +16,20 @@
         <dd>{{ t(resolvedLocale, "system.config.sourceValue") }}</dd>
       </div>
       <div>
-        <dt>{{ t(resolvedLocale, "system.config.metadata") }}</dt>
-        <dd>{{ t(resolvedLocale, "system.config.metadataUnavailable") }}</dd>
+        <dt>{{ t(resolvedLocale, "system.config.path") }}</dt>
+        <dd>{{ configFileMetadata?.path ?? t(resolvedLocale, "system.config.metadataUnavailable") }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.config.modifiedAt") }}</dt>
+        <dd>{{ modifiedAtLabel }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.config.sizeBytes") }}</dt>
+        <dd>{{ sizeLabel }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.config.sha256") }}</dt>
+        <dd>{{ checksumLabel }}</dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.eventBuffer") }}</dt>
@@ -57,19 +69,27 @@ import { useLocaleStore } from "../../stores/locale";
 
 const appStore = useAppStore();
 const localeStore = useLocaleStore();
-const { global, wans } = storeToRefs(appStore);
+const { configFileMetadata, global, wans } = storeToRefs(appStore);
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const checkCount = computed(() => wans.value.reduce((total, wan) => total + wan.checks.length, 0));
 const customCommandRecoveryCount = computed(
   () => wans.value.filter((wan) => wan.recovery.type === "custom_command").length,
 );
+const modifiedAtLabel = computed(() => configFileMetadata.value?.modified_at ?? t(resolvedLocale.value, "system.config.metadataUnavailable"));
+const sizeLabel = computed(() =>
+  configFileMetadata.value?.size_bytes !== null && configFileMetadata.value?.size_bytes !== undefined
+    ? String(configFileMetadata.value.size_bytes)
+    : t(resolvedLocale.value, "system.config.metadataUnavailable"),
+);
+const checksumLabel = computed(() => configFileMetadata.value?.sha256 ?? t(resolvedLocale.value, "system.config.metadataUnavailable"));
 </script>
 
 <style scoped>
 .system-panel {
   display: grid;
   gap: 18px;
+  align-content: start;
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
@@ -112,6 +132,7 @@ const customCommandRecoveryCount = computed(
 .config-list div {
   display: grid;
   gap: 4px;
+  align-content: start;
 }
 
 .config-list dt {

@@ -87,6 +87,7 @@ const onTypeFilterChange = (value: string) => {
 .log-filters {
   display: grid;
   gap: 16px;
+  align-content: start;
   padding: 16px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
@@ -126,7 +127,7 @@ const onTypeFilterChange = (value: string) => {
 
 .log-filters__input,
 .log-filters__clear {
-  min-height: 52px;
+  min-height: var(--control-height);
   border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--surface-border) 90%, rgba(255, 255, 255, 0.14));
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.12));
@@ -159,7 +160,17 @@ const onTypeFilterChange = (value: string) => {
   font-weight: 700;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
+  .log-filters__controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .log-filters__clear {
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
   .log-filters__controls {
     grid-template-columns: 1fr;
   }

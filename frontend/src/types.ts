@@ -81,6 +81,9 @@ export interface WanEvent {
   type: string;
   wan_id?: string | null;
   message?: string;
+  reason?: string;
+  reason_code?: string;
+  reason_params?: Record<string, unknown>;
   ok?: boolean;
   timestamp?: string;
   [key: string]: unknown;
@@ -100,8 +103,42 @@ export interface SystemInterface {
   configured_wan_id?: string | null;
 }
 
+export type InterfaceDiscoverySource = "ubus" | "ip-json" | "sysfs" | "custom" | "none";
+
+export interface SystemInterfacesResponse {
+  items: SystemInterface[];
+  source: InterfaceDiscoverySource;
+  errors: string[];
+}
+
 export interface SystemRuntimeMetadata {
   app_name: string;
   version: string;
   config_path: string;
+}
+
+export interface SystemConfigFileMetadata {
+  path: string;
+  exists: boolean;
+  size_bytes: number | null;
+  modified_at: string | null;
+  sha256: string | null;
+}
+
+export type SystemMaintenanceActionId =
+  | "reload-runtime"
+  | "restart-monitoring"
+  | "create-backup";
+
+export interface SystemMaintenanceAction {
+  id: SystemMaintenanceActionId;
+  supported: boolean;
+  running: boolean;
+}
+
+export interface SystemMaintenanceResult {
+  action: SystemMaintenanceActionId;
+  ok: boolean;
+  wan_count?: number;
+  backup_path?: string;
 }

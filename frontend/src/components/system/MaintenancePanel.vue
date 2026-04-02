@@ -11,9 +11,16 @@
     </header>
 
     <div class="maintenance-actions">
-      <button v-for="action in actions" :key="action.key" class="maintenance-button" disabled type="button">
-        <span>{{ t(resolvedLocale, action.key) }}</span>
-        <small>{{ t(resolvedLocale, "system.maintenance.disabled") }}</small>
+      <button
+        v-for="action in actions"
+        :key="action.id"
+        class="maintenance-button"
+        :disabled="!action.supported || action.running"
+        type="button"
+        @click="void runAction(action.id)"
+      >
+        <span>{{ t(resolvedLocale, action.labelKey) }}</span>
+        <small>{{ action.running ? t(resolvedLocale, "system.maintenance.running") : actionStatusLabel(action.supported) }}</small>
       </button>
     </div>
 
@@ -25,24 +32,46 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import { computed } from "vue";
 
 import { t } from "../../i18n";
+import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
+import type { SystemMaintenanceActionId } from "../../types";
 
+const appStore = useAppStore();
 const localeStore = useLocaleStore();
+const { maintenanceActions } = storeToRefs(appStore);
 const { resolvedLocale } = storeToRefs(localeStore);
 
-const actions = [
-  { key: "system.maintenance.reload" },
-  { key: "system.maintenance.restart" },
-  { key: "system.maintenance.backup" },
-] as const;
+const actions = computed(() =>
+  maintenanceActions.value.map((action) => ({
+    ...action,
+    labelKey:
+      action.id === "reload-runtime"
+        ? "system.maintenance.reload"
+        : action.id === "restart-monitoring"
+          ? "system.maintenance.restart"
+          : "system.maintenance.backup",
+  })),
+);
+
+function actionStatusLabel(supported: boolean): string {
+  return supported
+    ? t(resolvedLocale.value, "system.maintenance.available")
+    : t(resolvedLocale.value, "system.maintenance.disabled");
+}
+
+async function runAction(actionId: SystemMaintenanceActionId) {
+  await appStore.runMaintenanceAction(actionId);
+}
 </script>
 
 <style scoped>
 .system-panel {
   display: grid;
   gap: 18px;
+  align-content: start;
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);

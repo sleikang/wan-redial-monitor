@@ -1,6 +1,9 @@
 import type {
   AppConfigPayload,
-  SystemInterface,
+  SystemInterfacesResponse,
+  SystemConfigFileMetadata,
+  SystemMaintenanceAction,
+  SystemMaintenanceResult,
   SystemRuntimeMetadata,
   WanConfigPayload,
   WanEvent,
@@ -81,9 +84,23 @@ export function fetchStatus() {
 }
 
 export function fetchSystemInterfaces() {
-  return requestJson<{ items: SystemInterface[] }>("/system/interfaces");
+  return requestJson<SystemInterfacesResponse>("/system/interfaces");
 }
 
 export function fetchSystemRuntime() {
   return requestJson<SystemRuntimeMetadata>("/system/runtime");
+}
+
+export function fetchSystemConfigFile() {
+  return requestJson<SystemConfigFileMetadata>("/system/config-file");
+}
+
+export function fetchSystemMaintenance() {
+  return requestJson<{ actions: SystemMaintenanceAction[] }>("/system/maintenance");
+}
+
+export function runSystemMaintenance(actionId: SystemMaintenanceAction["id"]) {
+  return requestJson<SystemMaintenanceResult>(`/system/maintenance/${encodeURIComponent(actionId)}`, {
+    method: "POST",
+  });
 }

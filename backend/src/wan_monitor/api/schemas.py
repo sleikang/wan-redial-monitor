@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import datetime, timezone
+from hashlib import sha256
+from pathlib import Path
 from typing import Any
 
 from wan_monitor.config.models import AppConfig, WanConfig
@@ -17,7 +20,9 @@ def serialize_events(events: Iterable[Mapping[str, Any]]) -> dict[str, list[dict
 def serialize_interfaces(
     interfaces: Iterable[Mapping[str, Any]],
     configured_wans: Iterable[WanConfig],
-) -> dict[str, list[dict[str, Any]]]:
+    source: str = "none",
+    errors: Iterable[str] | None = None,
+) -> dict[str, Any]:
     configured_by_interface = {wan.interface_name: wan.id for wan in configured_wans}
     items: list[dict[str, Any]] = []
     for interface in interfaces:
@@ -26,7 +31,11 @@ def serialize_interfaces(
         payload["configured_wan_id"] = configured_by_interface.get(interface_name)
         payload["configured"] = interface_name in configured_by_interface
         items.append(payload)
-    return {"items": items}
+    return {
+        "items": items,
+        "source": source,
+        "errors": list(errors or []),
+    }
 
 
 def serialize_runtime(app_name: str, version: str, config_path: str) -> dict[str, str]:
@@ -49,6 +58,43 @@ def serialize_status(
             serialize_wan_status(wan, wan.id in running_wan_ids, resolved_present_interfaces)
             for wan in config.wans
         ],
+    }
+
+
+def serialize_config_file_metadata(config_path: Path) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "path": str(config_path),
+        "exists": config_path.exists(),
+        "size_bytes": None,
+        "modified_at": None,
+        "sha256": None,
+    }
+    if not config_path.exists():
+        return payload
+
+    stat_result = config_path.stat()
+    payload["size_bytes"] = stat_result.st_size
+    payload["modified_at"] = datetime.fromtimestamp(
+        stat_result.st_mtime,
+        tz=timezone.utc,
+    ).isoformat()
+    payload["sha256"] = sha256(config_path.read_bytes()).hexdigest()
+    return payload
+
+
+def serialize_maintenance_actions(
+    running_actions: set[str],
+) -> dict[str, list[dict[str, Any]]]:
+    action_ids = ["reload-runtime", "restart-monitoring", "create-backup"]
+    return {
+        "actions": [
+            {
+                "id": action_id,
+                "supported": True,
+                "running": action_id in running_actions,
+            }
+            for action_id in action_ids
+        ]
     }
 
 

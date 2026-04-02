@@ -13,6 +13,9 @@ const api = vi.hoisted(() => ({
   fetchEvents: vi.fn(),
   fetchStatus: vi.fn(),
   fetchSystemRuntime: vi.fn(),
+  fetchSystemConfigFile: vi.fn(),
+  fetchSystemMaintenance: vi.fn(),
+  runSystemMaintenance: vi.fn(),
 }));
 
 const stream = vi.hoisted(() => ({
@@ -41,6 +44,21 @@ describe("app routing", () => {
       version: "0.1.0",
       config_path: "/app/data/config.yaml",
     });
+    api.fetchSystemConfigFile.mockResolvedValue({
+      path: "/app/data/config.yaml",
+      exists: true,
+      size_bytes: 24,
+      modified_at: "2026-04-02T08:00:00+00:00",
+      sha256: "abc123",
+    });
+    api.fetchSystemMaintenance.mockResolvedValue({
+      actions: [
+        { id: "reload-runtime", supported: true, running: false },
+        { id: "restart-monitoring", supported: true, running: false },
+        { id: "create-backup", supported: true, running: false },
+      ],
+    });
+    api.runSystemMaintenance.mockResolvedValue({ action: "reload-runtime", ok: true });
     router.push("/");
     await router.isReady();
   });

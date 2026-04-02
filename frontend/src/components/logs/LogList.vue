@@ -28,9 +28,7 @@
               {{ t(resolvedLocale, "logs.detail.outcome.error") }}
             </span>
           </div>
-          <p class="log-list__message">
-            {{ item.event.message || item.event.reason || t(resolvedLocale, "logs.list.fallback", { wanId: item.event.wan_id ?? "event" }) }}
-          </p>
+          <p class="log-list__message">{{ eventMessage(item.event) }}</p>
           <p class="log-list__meta">
             <span v-if="item.event.wan_id">{{ item.event.wan_id }}</span>
             <span v-if="item.event.timestamp">{{ item.event.timestamp }}</span>
@@ -46,8 +44,10 @@ import { computed } from "vue";
 import { storeToRefs } from "pinia";
 
 import { t } from "../../i18n";
+import { resolveEventMessage } from "../../lib/eventMessage";
 import { useLocaleStore } from "../../stores/locale";
 import { getEventKey, useLogsStore } from "../../stores/logs";
+import type { WanEvent } from "../../types";
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
@@ -62,12 +62,14 @@ const annotatedFilteredEvents = computed(() =>
     key: getEventKey(event),
   })),
 );
+const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLocale.value, "logs.list.fallback");
 </script>
 
 <style scoped>
 .log-list {
   display: grid;
   gap: 16px;
+  align-content: start;
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
@@ -101,12 +103,18 @@ const annotatedFilteredEvents = computed(() =>
   margin: 0;
   padding: 0;
   list-style: none;
+  max-height: min(64vh, 880px);
+  overflow: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
 
 .log-list__item {
   width: 100%;
   display: grid;
   gap: 8px;
+  align-content: start;
   text-align: left;
   padding: 14px 16px;
   border-radius: 18px;
@@ -153,7 +161,23 @@ const annotatedFilteredEvents = computed(() =>
 
 .log-list__meta {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   font-size: 0.84rem;
+}
+
+.log-list__items::-webkit-scrollbar {
+  width: 10px;
+}
+
+.log-list__items::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.log-list__items::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
+  background-clip: padding-box;
 }
 </style>

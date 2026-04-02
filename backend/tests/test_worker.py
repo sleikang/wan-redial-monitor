@@ -168,6 +168,26 @@ async def test_event_bus_bounds_history_and_queue():
 
 
 @pytest.mark.asyncio
+async def test_event_bus_resize_keeps_most_recent_history_and_queue_entries():
+    bus = EventBus(buffer_size=4)
+
+    await bus.publish({"id": 1})
+    await bus.publish({"id": 2})
+    await bus.publish({"id": 3})
+    await bus.publish({"id": 4})
+
+    bus.resize_buffer(2)
+
+    assert bus.snapshot() == [{"id": 3}, {"id": 4}]
+    assert bus.queue.maxsize == 2
+    assert bus.queue.qsize() == 2
+    assert [await bus.queue.get(), await bus.queue.get()] == [{"id": 3}, {"id": 4}]
+    bus.queue.task_done()
+    bus.queue.task_done()
+    await asyncio.wait_for(bus.queue.join(), timeout=0.1)
+
+
+@pytest.mark.asyncio
 async def test_event_bus_broadcasts_to_all_subscribers():
     bus = EventBus(buffer_size=2)
     first = bus.subscribe()
@@ -223,7 +243,16 @@ async def test_run_iteration_publishes_event_and_triggers_recovery():
 
     assert worker.state.consecutive_failures == 0
     assert worker.state.cooldown_until == 160
-    assert worker.event_bus.events == [{"type": "check_result", "wan_id": "wan-main", "ok": False}]
+    assert worker.event_bus.events == [
+        {
+            "type": "check_result",
+            "wan_id": "wan-main",
+            "ok": False,
+            "reason": "ping failed",
+            "reason_code": None,
+            "reason_params": {},
+        }
+    ]
     assert recovery_calls == [("wan-main", "ping failed")]
 
 
@@ -268,7 +297,21 @@ async def test_run_loops_once_with_interval_and_can_stop_deterministically():
 
     assert run_iterations == ["iteration", "iteration"]
     assert worker.event_bus.events == [
-        {"type": "check_result", "wan_id": "wan-main", "ok": True},
-        {"type": "check_result", "wan_id": "wan-main", "ok": True},
+        {
+            "type": "check_result",
+            "wan_id": "wan-main",
+            "ok": True,
+            "reason": "ok",
+            "reason_code": None,
+            "reason_params": {},
+        },
+        {
+            "type": "check_result",
+            "wan_id": "wan-main",
+            "ok": True,
+            "reason": "ok",
+            "reason_code": None,
+            "reason_params": {},
+        },
     ]
     assert sleeps == [15]

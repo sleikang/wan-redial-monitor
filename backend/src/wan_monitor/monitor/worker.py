@@ -76,6 +76,9 @@ class WanMonitorWorker:
                 "type": "check_result",
                 "wan_id": getattr(self.wan_config, "id"),
                 "ok": bool(getattr(result, "ok")),
+                "reason": getattr(result, "reason", ""),
+                "reason_code": getattr(result, "reason_code", None),
+                "reason_params": getattr(result, "reason_params", {}),
             }
         )
 

@@ -9,20 +9,32 @@ import httpx
 from wan_monitor.monitor.models import CheckResult
 
 
+def _result(ok: bool, code: str, **params: object) -> CheckResult:
+    return CheckResult.from_code(ok=ok, code=code, **params)
+
+
 def evaluate_ip_regex(current_ip: str | None, mode: str, patterns: list[str]) -> CheckResult:
     if not current_ip:
-        return CheckResult(ok=False, reason="interface has no IP")
+        return _result(False, "monitor.check.ip_regex.no_ip")
 
     matched = any(re.search(pattern, current_ip) for pattern in patterns)
 
     if mode == "deny":
         if matched:
-            return CheckResult(ok=False, reason=f"ip {current_ip} matched deny rule")
-        return CheckResult(ok=True, reason="did not match deny rule")
+            return _result(
+                False,
+                "monitor.check.ip_regex.deny_matched",
+                current_ip=current_ip,
+            )
+        return _result(True, "monitor.check.ip_regex.deny_not_matched")
 
     if matched:
-        return CheckResult(ok=True, reason="matched allow rule")
-    return CheckResult(ok=False, reason=f"ip {current_ip} did not match allow rule")
+        return _result(True, "monitor.check.ip_regex.allow_matched")
+    return _result(
+        False,
+        "monitor.check.ip_regex.allow_not_matched",
+        current_ip=current_ip,
+    )
 
 
 def _build_ping_command(target: str, timeout_seconds: int) -> list[str]:
@@ -43,11 +55,16 @@ async def run_ping(target: str, timeout_seconds: int) -> CheckResult:
     )
     stdout, stderr = await process.communicate()
     if process.returncode == 0:
-        return CheckResult(ok=True, reason=f"ping ok: {target}")
+        return _result(True, "monitor.check.ping.ok", target=target)
     details = stderr.decode().strip() or stdout.decode().strip()
     if details:
-        return CheckResult(ok=False, reason=f"ping failed: {target}: {details}")
-    return CheckResult(ok=False, reason=f"ping failed: {target}")
+        return _result(
+            False,
+            "monitor.check.ping.failed_with_details",
+            target=target,
+            details=details,
+        )
+    return _result(False, "monitor.check.ping.failed", target=target)
 
 
 async def run_http(url: str, timeout_seconds: int, allowed_status_codes: list[int]) -> CheckResult:
@@ -55,8 +72,23 @@ async def run_http(url: str, timeout_seconds: int, allowed_status_codes: list[in
         async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
             response = await client.get(url)
     except httpx.HTTPError as exc:
-        return CheckResult(ok=False, reason=f"http failed: {url}: {exc}")
+        return _result(
+            False,
+            "monitor.check.http.failed_exception",
+            url=url,
+            details=str(exc),
+        )
 
     if response.status_code in allowed_status_codes:
-        return CheckResult(ok=True, reason=f"http ok: {url} -> {response.status_code}")
-    return CheckResult(ok=False, reason=f"http failed: {url} -> {response.status_code}")
+        return _result(
+            True,
+            "monitor.check.http.ok",
+            url=url,
+            status_code=response.status_code,
+        )
+    return _result(
+        False,
+        "monitor.check.http.failed_status",
+        url=url,
+        status_code=response.status_code,
+    )

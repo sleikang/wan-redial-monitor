@@ -17,6 +17,13 @@ class EventBus:
         for subscriber in list(self.subscribers):
             await self._push(subscriber, event)
 
+    def resize_buffer(self, buffer_size: int) -> None:
+        self.buffer_size = buffer_size
+        self.events = self.events[-self.buffer_size :]
+        self._resize_queue(self.queue)
+        for subscriber in list(self.subscribers):
+            self._resize_queue(subscriber)
+
     def snapshot(self) -> list[dict]:
         return list(self.events)
 
@@ -33,3 +40,9 @@ class EventBus:
             queue.get_nowait()
             queue.task_done()
         await queue.put(event)
+
+    def _resize_queue(self, queue: asyncio.Queue[dict]) -> None:
+        setattr(queue, "_maxsize", self.buffer_size)
+        while queue.qsize() > self.buffer_size:
+            queue.get_nowait()
+            queue.task_done()

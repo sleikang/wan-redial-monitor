@@ -1,5 +1,7 @@
+from hashlib import sha256
 from pathlib import Path
 import asyncio
+import json as json_module
 
 from sanic import Sanic
 from sanic_testing.testing import SanicTestClient
@@ -11,7 +13,7 @@ from wan_monitor.app import (
     default_listen_port,
     example_config_text,
 )
-from wan_monitor.device.openwrt import parse_interface_dump
+from wan_monitor.device.openwrt import parse_interface_dump, read_interface_discovery_snapshot, read_interface_dump
 from wan_monitor.i18n.messages.en_US import MESSAGES as EN_US_MESSAGES
 from wan_monitor.i18n.messages.zh_CN import MESSAGES as ZH_CN_MESSAGES
 from wan_monitor.recovery.actions import build_redial_commands
@@ -197,7 +199,9 @@ def test_get_system_interfaces_returns_items():
     request, response = SanicTestClient(app).get("/api/system/interfaces")
 
     assert response.status_code == 200
-    assert response.json == {"items": []}
+    assert response.json["items"] == []
+    assert "source" in response.json
+    assert "errors" in response.json
 
 
 def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
@@ -240,6 +244,8 @@ def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
             "configured": True,
         },
     ]
+    assert response.json["source"] == "custom"
+    assert response.json["errors"] == []
 
 
 def test_runtime_metadata_includes_expected_config_path(tmp_path: Path, monkeypatch):
@@ -511,3 +517,144 @@ def test_parse_interface_dump_ignores_malformed_input():
             "ipv4": [],
         }
     ]
+
+
+def test_read_interface_dump_prefers_ubus_and_falls_back_to_ip_json():
+    calls: list[list[str]] = []
+
+    def fake_runner(command: list[str]) -> str:
+        calls.append(command)
+        if command == ["ubus", "call", "network.interface", "dump"]:
+            raise RuntimeError("ubus unavailable")
+        if command == ["ip", "-json", "link", "show"]:
+            return json_module.dumps(
+                [
+                    {"ifname": "eth0", "operstate": "UP"},
+                    {"ifname": "eth0.2", "operstate": "UP"},
+                ]
+            )
+        if command == ["ip", "-json", "addr", "show"]:
+            return json_module.dumps(
+                [
+                    {
+                        "ifname": "eth0.2",
+                        "addr_info": [{"family": "inet", "local": "198.51.100.10"}],
+                    }
+                ]
+            )
+        raise AssertionError(f"unexpected command: {command}")
+
+    dump = read_interface_dump(command_runner=fake_runner)
+
+    assert calls == [
+        ["ubus", "call", "network.interface", "dump"],
+        ["ip", "-json", "link", "show"],
+        ["ip", "-json", "addr", "show"],
+    ]
+    assert dump == {
+        "interface": [
+            {"interface": "eth0", "device": "eth0", "up": True, "ipv4-address": []},
+            {
+                "interface": "eth0.2",
+                "device": "eth0.2",
+                "up": True,
+                "ipv4-address": [{"address": "198.51.100.10"}],
+            },
+        ]
+    }
+
+
+def test_read_interface_dump_returns_empty_dump_when_all_sources_fail():
+    def failing_runner(_command: list[str]) -> str:
+        raise RuntimeError("no command available")
+
+    assert read_interface_dump(command_runner=failing_runner) == {"interface": []}
+
+
+def test_read_interface_discovery_snapshot_falls_back_to_sysfs(tmp_path: Path):
+    sysfs_root = tmp_path / "sysfs"
+    wan_dir = sysfs_root / "wan"
+    wan_dir.mkdir(parents=True)
+    (wan_dir / "operstate").write_text("up\n", encoding="utf-8")
+    lan_dir = sysfs_root / "lan1"
+    lan_dir.mkdir(parents=True)
+    (lan_dir / "operstate").write_text("down\n", encoding="utf-8")
+
+    def failing_runner(_command: list[str]) -> str:
+        raise RuntimeError("missing command")
+
+    snapshot = read_interface_discovery_snapshot(command_runner=failing_runner, sysfs_root=sysfs_root)
+
+    assert snapshot["source"] == "sysfs"
+    assert snapshot["errors"] == [
+        "ubus unavailable: missing command",
+        "ip-json unavailable: missing command",
+    ]
+    assert snapshot["dump"] == {
+        "interface": [
+            {"interface": "lan1", "device": "lan1", "up": False, "ipv4-address": []},
+            {"interface": "wan", "device": "wan", "up": True, "ipv4-address": []},
+        ]
+    }
+
+
+def test_get_system_config_file_returns_metadata(tmp_path: Path):
+    config_path = tmp_path / "data" / "config.yaml"
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text("global: {}\nwans: []\n", encoding="utf-8")
+
+    app = create_app(config_path=config_path)
+    request, response = SanicTestClient(app).get("/api/system/config-file")
+
+    assert response.status_code == 200
+    assert response.json["path"] == str(config_path)
+    assert response.json["exists"] is True
+    assert response.json["size_bytes"] == config_path.stat().st_size
+    assert response.json["sha256"] == sha256(config_path.read_bytes()).hexdigest()
+    assert response.json["modified_at"]
+
+
+def test_get_system_maintenance_returns_supported_actions(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+
+    request, response = SanicTestClient(app).get("/api/system/maintenance")
+
+    assert response.status_code == 200
+    assert response.json == {
+        "actions": [
+            {"id": "reload-runtime", "supported": True, "running": False},
+            {"id": "restart-monitoring", "supported": True, "running": False},
+            {"id": "create-backup", "supported": True, "running": False},
+        ]
+    }
+
+
+def test_post_system_maintenance_reload_runtime_reloads_config_from_disk(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text("global: {}\nwans: []\n", encoding="utf-8")
+    app = create_app(config_path=config_path)
+
+    config_path.write_text(SAMPLE_CONFIG_YAML, encoding="utf-8")
+
+    request, response = SanicTestClient(app).post("/api/system/maintenance/reload-runtime")
+
+    assert response.status_code == 200
+    assert response.json["action"] == "reload-runtime"
+    assert response.json["ok"] is True
+    assert response.json["wan_count"] == 1
+    assert app.ctx.config.wans[0].id == "wan-main"
+
+
+def test_post_system_maintenance_create_backup_writes_backup_file(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(SAMPLE_CONFIG_YAML, encoding="utf-8")
+    app = create_app(config_path=config_path)
+
+    request, response = SanicTestClient(app).post("/api/system/maintenance/create-backup")
+
+    assert response.status_code == 200
+    assert response.json["action"] == "create-backup"
+    assert response.json["ok"] is True
+    backup_path = Path(response.json["backup_path"])
+    assert backup_path.exists()
+    assert backup_path.read_text(encoding="utf-8") == config_path.read_text(encoding="utf-8")

@@ -7,6 +7,10 @@ import type { AppConfigPayload, WanConfig, WanConfigPayload } from "../../types"
 const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
   fetchSystemInterfaces: vi.fn(),
+  fetchSystemRuntime: vi.fn(),
+  fetchSystemConfigFile: vi.fn(),
+  fetchSystemMaintenance: vi.fn(),
+  runSystemMaintenance: vi.fn(),
   fetchEvents: vi.fn(),
   fetchStatus: vi.fn(),
   patchWan: vi.fn(),
@@ -34,6 +38,10 @@ beforeEach(() => {
   setActivePinia(createPinia());
   api.fetchConfig.mockReset();
   api.fetchSystemInterfaces.mockReset();
+  api.fetchSystemRuntime.mockReset();
+  api.fetchSystemConfigFile.mockReset();
+  api.fetchSystemMaintenance.mockReset();
+  api.runSystemMaintenance.mockReset();
   api.fetchEvents.mockReset();
   api.fetchStatus.mockReset();
   api.patchWan.mockReset();
@@ -81,7 +89,26 @@ test("ensureDashboardLoaded avoids duplicate full loads and skips once data exis
         deferred.resolveConfig = resolve;
       }),
   );
-  api.fetchSystemInterfaces.mockResolvedValue({ items: [] });
+  api.fetchSystemInterfaces.mockResolvedValue({ items: [], source: "none", errors: [] });
+  api.fetchSystemRuntime.mockResolvedValue({
+    app_name: "wan-redial-monitor",
+    version: "0.1.0",
+    config_path: "/app/data/config.yaml",
+  });
+  api.fetchSystemConfigFile.mockResolvedValue({
+    path: "/app/data/config.yaml",
+    exists: true,
+    size_bytes: 24,
+    modified_at: "2026-04-02T08:00:00+00:00",
+    sha256: "abc123",
+  });
+  api.fetchSystemMaintenance.mockResolvedValue({
+    actions: [
+      { id: "reload-runtime", supported: true, running: false },
+      { id: "restart-monitoring", supported: true, running: false },
+      { id: "create-backup", supported: true, running: false },
+    ],
+  });
   api.fetchEvents.mockResolvedValue({ items: [] });
   api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
 
@@ -90,6 +117,9 @@ test("ensureDashboardLoaded avoids duplicate full loads and skips once data exis
 
   expect(api.fetchConfig).toHaveBeenCalledTimes(1);
   expect(api.fetchSystemInterfaces).toHaveBeenCalledTimes(1);
+  expect(api.fetchSystemRuntime).toHaveBeenCalledTimes(0);
+  expect(api.fetchSystemConfigFile).toHaveBeenCalledTimes(0);
+  expect(api.fetchSystemMaintenance).toHaveBeenCalledTimes(0);
   expect(api.fetchEvents).toHaveBeenCalledTimes(0);
   expect(api.fetchStatus).toHaveBeenCalledTimes(0);
   expect(store.dashboardLoadPromise).not.toBeNull();
@@ -111,6 +141,9 @@ test("ensureDashboardLoaded avoids duplicate full loads and skips once data exis
 
   expect(api.fetchConfig).toHaveBeenCalledTimes(1);
   expect(api.fetchSystemInterfaces).toHaveBeenCalledTimes(1);
+  expect(api.fetchSystemRuntime).toHaveBeenCalledTimes(1);
+  expect(api.fetchSystemConfigFile).toHaveBeenCalledTimes(1);
+  expect(api.fetchSystemMaintenance).toHaveBeenCalledTimes(1);
   expect(api.fetchEvents).toHaveBeenCalledTimes(1);
   expect(api.fetchStatus).toHaveBeenCalledTimes(1);
 });
@@ -163,6 +196,27 @@ test("loads discovered interfaces into app state and runtime summary", async () 
         configured: true,
         configured_wan_id: "wan-backup",
       },
+    ],
+    source: "ip-json",
+    errors: ["ubus unavailable: missing command"],
+  });
+  api.fetchSystemRuntime.mockResolvedValue({
+    app_name: "wan-redial-monitor",
+    version: "0.1.0",
+    config_path: "/app/data/config.yaml",
+  });
+  api.fetchSystemConfigFile.mockResolvedValue({
+    path: "/app/data/config.yaml",
+    exists: true,
+    size_bytes: 512,
+    modified_at: "2026-04-02T09:00:00+00:00",
+    sha256: "deadbeef",
+  });
+  api.fetchSystemMaintenance.mockResolvedValue({
+    actions: [
+      { id: "reload-runtime", supported: true, running: false },
+      { id: "restart-monitoring", supported: true, running: false },
+      { id: "create-backup", supported: true, running: false },
     ],
   });
   api.fetchEvents.mockResolvedValue({ items: [{ type: "status", message: "ok" }, { type: "status", message: "warn" }] });
@@ -259,6 +313,78 @@ test("loads discovered interfaces into app state and runtime summary", async () 
     hasConfig: true,
     hasError: false,
   });
+  expect(store.runtimeMetadata).toEqual({
+    app_name: "wan-redial-monitor",
+    version: "0.1.0",
+    config_path: "/app/data/config.yaml",
+  });
+  expect(store.configFileMetadata?.sha256).toBe("deadbeef");
+  expect(store.maintenanceActions).toEqual([
+    { id: "reload-runtime", supported: true, running: false },
+    { id: "restart-monitoring", supported: true, running: false },
+    { id: "create-backup", supported: true, running: false },
+  ]);
+  expect(store.interfaceDiscoverySource).toBe("ip-json");
+  expect(store.interfaceDiscoveryErrors).toEqual(["ubus unavailable: missing command"]);
+});
+
+test("runMaintenanceAction marks the action busy and refreshes system metadata", async () => {
+  const store = useAppStore();
+  store.runtimeMetadata = {
+    app_name: "wan-redial-monitor",
+    version: "0.1.0",
+    config_path: "/app/data/config.yaml",
+  };
+  store.configFileMetadata = {
+    path: "/app/data/config.yaml",
+    exists: true,
+    size_bytes: 24,
+    modified_at: "2026-04-02T08:00:00+00:00",
+    sha256: "before",
+  };
+  store.maintenanceActions = [
+    { id: "reload-runtime", supported: true, running: false },
+    { id: "restart-monitoring", supported: true, running: false },
+  ];
+  store.wans = [createWan({ display_name: "Old WAN" })];
+
+  api.runSystemMaintenance.mockResolvedValue({ action: "reload-runtime", ok: true, wan_count: 1 });
+  api.fetchConfig.mockResolvedValue({
+    global: store.global,
+    wans: [createWan({ display_name: "Primary WAN" })],
+  });
+  api.fetchSystemInterfaces.mockResolvedValue({ items: [], source: "none", errors: [] });
+  api.fetchSystemRuntime.mockResolvedValue(store.runtimeMetadata);
+  api.fetchSystemConfigFile.mockResolvedValue({
+    path: "/app/data/config.yaml",
+    exists: true,
+    size_bytes: 24,
+    modified_at: "2026-04-02T08:05:00+00:00",
+    sha256: "after",
+  });
+  api.fetchSystemMaintenance.mockResolvedValue({
+    actions: [
+      { id: "reload-runtime", supported: true, running: false },
+      { id: "restart-monitoring", supported: true, running: false },
+    ],
+  });
+  api.fetchEvents.mockResolvedValue({ items: [] });
+  api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
+
+  const actionPromise = store.runMaintenanceAction("reload-runtime");
+
+  expect(store.maintenanceActions[0]).toEqual({
+    id: "reload-runtime",
+    supported: true,
+    running: true,
+  });
+
+  await actionPromise;
+
+  expect(api.runSystemMaintenance).toHaveBeenCalledWith("reload-runtime");
+  expect(store.wans[0].display_name).toBe("Primary WAN");
+  expect(store.configFileMetadata?.sha256).toBe("after");
+  expect(store.maintenanceActions[0].running).toBe(false);
 });
 
 test("saveWholeConfig tracks in-flight state, surfaces errors, and ignores duplicate submissions", async () => {

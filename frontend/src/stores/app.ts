@@ -1,19 +1,35 @@
 import { defineStore } from "pinia";
 
-import { fetchConfig, fetchEvents, fetchStatus, fetchSystemInterfaces, patchWan, saveConfig } from "../lib/api";
+import {
+  fetchConfig,
+  fetchEvents,
+  fetchStatus,
+  fetchSystemConfigFile,
+  fetchSystemInterfaces,
+  fetchSystemMaintenance,
+  fetchSystemRuntime,
+  patchWan,
+  runSystemMaintenance,
+  saveConfig,
+} from "../lib/api";
 import { WAN_EVENT_KEY } from "../types";
 import type {
   AppConfigPayload,
   HttpCheckConfig,
+  InterfaceDiscoverySource,
   IpRegexCheckConfig,
   PingCheckConfig,
   WanConfig,
   WanConfigPayload,
   WanCheckConfig,
   RecoveryConfig,
+  SystemConfigFileMetadata,
   SystemInterface,
+  SystemMaintenanceAction,
+  SystemMaintenanceActionId,
   WanEvent,
   WanStatus,
+  SystemRuntimeMetadata,
 } from "../types";
 
 const DEFAULT_GLOBAL = {
@@ -306,6 +322,11 @@ export const useAppStore = defineStore("app", {
     global: { ...DEFAULT_GLOBAL },
     wans: [] as WanConfig[],
     discoveredInterfaceItems: [] as SystemInterface[],
+    interfaceDiscoverySource: "none" as InterfaceDiscoverySource,
+    interfaceDiscoveryErrors: [] as string[],
+    runtimeMetadata: null as SystemRuntimeMetadata | null,
+    configFileMetadata: null as SystemConfigFileMetadata | null,
+    maintenanceActions: [] as SystemMaintenanceAction[],
     events: [] as WanEvent[],
     selectedWanId: null as string | null,
     selectedSettingsTab: "global" as "global" | "wan",
@@ -427,10 +448,21 @@ export const useAppStore = defineStore("app", {
       this.global = { ...config.global };
       this.wans = mergeWanRuntimeState(this.wans, config.wans);
     },
-    setDiscoveredInterfaces(items: SystemInterface[]) {
+    setDiscoveredInterfaces(items: SystemInterface[], source: InterfaceDiscoverySource = "none", errors: string[] = []) {
       this.discoveredInterfaceItems = [...items].sort((left, right) =>
         left.interface_name.localeCompare(right.interface_name),
       );
+      this.interfaceDiscoverySource = source;
+      this.interfaceDiscoveryErrors = [...errors];
+    },
+    setRuntimeMetadata(metadata: SystemRuntimeMetadata | null) {
+      this.runtimeMetadata = metadata;
+    },
+    setConfigFileMetadata(metadata: SystemConfigFileMetadata | null) {
+      this.configFileMetadata = metadata;
+    },
+    setMaintenanceActions(actions: SystemMaintenanceAction[]) {
+      this.maintenanceActions = [...actions];
     },
     setEvents(events: WanEvent[]) {
       this.events = assignEventKeys(this.events, events);
@@ -508,21 +540,9 @@ export const useAppStore = defineStore("app", {
       try {
         const [config, interfaces] = await Promise.all([fetchConfig(), fetchSystemInterfaces()]);
         this.setConfig(config);
-        this.setDiscoveredInterfaces(interfaces.items);
+        this.setDiscoveredInterfaces(interfaces.items, interfaces.source, interfaces.errors);
 
-        try {
-          const events = await fetchEvents();
-          this.setEvents(events.items);
-        } catch {
-          this.setEvents([]);
-        }
-
-        try {
-          const status = await fetchStatus();
-          this.applyStatus(status);
-        } catch {
-          // Leave the config in place if status is not available yet.
-        }
+        await this.refreshSystemDetails();
 
         this.hasLoadedDashboard = true;
       } catch (error) {
@@ -580,11 +600,59 @@ export const useAppStore = defineStore("app", {
           if (this.globalSavePromise === promise) {
             this.globalSavePromise = null;
           }
-          this.savingGlobalConfig = false;
+        this.savingGlobalConfig = false;
         });
 
       this.globalSavePromise = promise;
       return promise;
+    },
+    async refreshSystemDetails() {
+      const [eventsResult, statusResult, runtimeResult, configFileResult, maintenanceResult] = await Promise.allSettled([
+        fetchEvents(),
+        fetchStatus(),
+        fetchSystemRuntime(),
+        fetchSystemConfigFile(),
+        fetchSystemMaintenance(),
+      ]);
+
+      if (eventsResult.status === "fulfilled") {
+        this.setEvents(eventsResult.value.items);
+      } else {
+        this.setEvents([]);
+      }
+
+      if (statusResult.status === "fulfilled") {
+        this.applyStatus(statusResult.value);
+      }
+
+      this.setRuntimeMetadata(runtimeResult.status === "fulfilled" ? runtimeResult.value : null);
+      this.setConfigFileMetadata(configFileResult.status === "fulfilled" ? configFileResult.value : null);
+      this.setMaintenanceActions(maintenanceResult.status === "fulfilled" ? maintenanceResult.value.actions : []);
+    },
+    async runMaintenanceAction(actionId: SystemMaintenanceActionId) {
+      const actionIndex = this.maintenanceActions.findIndex((action) => action.id === actionId);
+      if (actionIndex === -1) {
+        return;
+      }
+
+      this.error = null;
+      this.maintenanceActions = this.maintenanceActions.map((action) =>
+        action.id === actionId ? { ...action, running: true } : action,
+      );
+
+      try {
+        await runSystemMaintenance(actionId);
+        const [config, interfaces] = await Promise.all([fetchConfig(), fetchSystemInterfaces()]);
+        this.setConfig(config);
+        this.setDiscoveredInterfaces(interfaces.items, interfaces.source, interfaces.errors);
+        await this.refreshSystemDetails();
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : "Failed to run maintenance action";
+        this.maintenanceActions = this.maintenanceActions.map((action) =>
+          action.id === actionId ? { ...action, running: false } : action,
+        );
+        throw error;
+      }
     },
     setStreamStatus(status: "idle" | "connecting" | "connected" | "error") {
       this.streamStatus = status;

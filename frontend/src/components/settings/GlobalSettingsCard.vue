@@ -112,6 +112,7 @@ function submit() {
 .global-settings-card {
   display: grid;
   gap: 20px;
+  align-content: start;
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
@@ -136,7 +137,7 @@ function submit() {
 
 .global-settings-card h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.1rem;
 }
 
 .global-settings-card__summary {
@@ -155,7 +156,7 @@ function submit() {
 
 .global-settings-card__form {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .global-settings-card__footer {
@@ -173,13 +174,13 @@ function submit() {
 }
 
 .secondary-button {
-  padding: 10px 14px;
+  padding: 8px 12px;
   color: var(--text);
   background: rgba(255, 255, 255, 0.24);
 }
 
 .primary-button {
-  padding: 12px 18px;
+  padding: 10px 16px;
   color: white;
   background: var(--accent);
 }

@@ -10,7 +10,7 @@
       />
     </div>
 
-    <EventStream :items="events" compact />
+    <EventStream :items="events" compact :max-items="1" show-all-link />
   </section>
 </template>
 
