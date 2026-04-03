@@ -242,6 +242,7 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "logs.detail.command": "执行命令",
   "logs.detail.commands": "执行命令序列",
   "logs.detail.reasonParams": "检查参数",
+  "logs.detail.recoveryDetails": "恢复参数",
   "logs.detail.raw": "原始事件",
   "monitor.check.ip_regex.no_ip": "接口没有 IP 地址。",
   "monitor.check.ip_regex.deny_matched": "IP {current_ip} 命中了拒绝规则。",

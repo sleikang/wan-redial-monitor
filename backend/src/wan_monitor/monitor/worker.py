@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from typing import Awaitable, Callable, Protocol
 
-from wan_monitor.recovery.actions import build_redial_commands
+from wan_monitor.recovery.actions import build_recovery_plan
 
 
 @dataclass(slots=True)
@@ -55,11 +55,13 @@ class WanMonitorWorker:
         event_bus: EventBus,
         clock: Clock,
         recovery_command_builder: Callable[[object], list[list[str]]] | None = None,
+        recovery_details_builder: Callable[[object], dict[str, object]] | None = None,
     ) -> None:
         self.wan_config = wan_config
         self.checker = checker
         self.recovery_runner = recovery_runner
         self.recovery_command_builder = recovery_command_builder or _build_recovery_commands_for_event
+        self.recovery_details_builder = recovery_details_builder or _build_recovery_details_for_event
         self.event_bus = event_bus
         self.clock = clock
         self.state = WorkerState(
@@ -106,6 +108,7 @@ class WanMonitorWorker:
             recovery_type = getattr(getattr(self.wan_config, "recovery", None), "type", None)
             recovery_type_value = getattr(recovery_type, "value", recovery_type)
             pending_commands = self.recovery_command_builder(self.wan_config)
+            recovery_details = self.recovery_details_builder(self.wan_config)
             await self.event_bus.publish(
                 {
                     "type": "recovery_started",
@@ -113,6 +116,7 @@ class WanMonitorWorker:
                     "wan_display_name": getattr(self.wan_config, "display_name", None),
                     "recovery_type": recovery_type_value,
                     "commands": pending_commands,
+                    "recovery_details": recovery_details,
                 }
             )
             ok, results = await self.recovery_runner(self.wan_config, getattr(result, "reason", ""))
@@ -124,6 +128,7 @@ class WanMonitorWorker:
                     "ok": ok,
                     "recovery_type": recovery_type_value,
                     "commands": pending_commands,
+                    "recovery_details": recovery_details,
                     "results": results,
                 }
             )
@@ -150,20 +155,44 @@ def _build_recovery_commands_for_event(
     wan_config: object,
     *,
     tool: str = "ubus",
+    connection_mode: str = "host",
 ) -> list[list[str]]:
+    return _build_recovery_plan_for_event(
+        wan_config,
+        tool=tool,
+        connection_mode=connection_mode,
+    )[0]
+
+
+def _build_recovery_details_for_event(
+    wan_config: object,
+    *,
+    tool: str = "ubus",
+    connection_mode: str = "host",
+) -> dict[str, object]:
+    return _build_recovery_plan_for_event(
+        wan_config,
+        tool=tool,
+        connection_mode=connection_mode,
+    )[1]
+
+
+def _build_recovery_plan_for_event(
+    wan_config: object,
+    *,
+    tool: str = "ubus",
+    connection_mode: str = "host",
+) -> tuple[list[list[str]], dict[str, object]]:
     recovery = getattr(wan_config, "recovery", None)
     recovery_type = getattr(recovery, "type", None)
     recovery_type_value = getattr(recovery_type, "value", recovery_type)
-
-    if recovery_type_value in {"redial", "restart_interface"}:
-        return build_redial_commands(
-            getattr(wan_config, "interface_name"),
-            getattr(recovery, "delay_seconds", 0),
-            tool=tool,
-        )
-    if recovery_type_value == "custom_command":
-        command = getattr(recovery, "command", None)
-        return [["sh", "-c", command]] if isinstance(command, str) and command.strip() else []
-    if recovery_type_value == "reboot_device":
-        return [["reboot"]]
-    return []
+    if recovery_type_value is None:
+        return [], {"connection_mode": connection_mode}
+    return build_recovery_plan(
+        recovery_type=recovery_type_value,
+        interface_name=getattr(wan_config, "interface_name"),
+        delay_seconds=getattr(recovery, "delay_seconds", 0),
+        connection_mode=connection_mode,
+        tool=tool,
+        command=getattr(recovery, "command", None),
+    )

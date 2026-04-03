@@ -23,7 +23,7 @@ from wan_monitor.events.bus import EventBus
 from wan_monitor.events.store import EventStore
 from wan_monitor.monitor.runtime import build_monitor_task_factory
 from wan_monitor.monitor.supervisor import MonitorSupervisor
-from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
+from wan_monitor.recovery.actions import build_recovery_plan, run_command_sequence
 from wan_monitor.system.host_executor import HostExecutor
 from wan_monitor.system.ssh_executor import SshExecutor
 from wan_monitor.version import APP_VERSION
@@ -146,20 +146,24 @@ def _resolve_recovery_tool(config: AppConfig, recovery_type: RecoveryType) -> st
 
 
 def build_recovery_commands_for_wan(config: AppConfig, wan_config: Any) -> list[list[str]]:
+    return build_recovery_plan_for_wan(config, wan_config)["commands"]
+
+
+def build_recovery_plan_for_wan(config: AppConfig, wan_config: Any) -> dict[str, Any]:
     recovery = getattr(wan_config, "recovery", None)
     recovery_type = getattr(recovery, "type", None)
-    if recovery_type in {RecoveryType.REDIAL, RecoveryType.RESTART_INTERFACE}:
-        return build_redial_commands(
-            getattr(wan_config, "interface_name"),
-            getattr(recovery, "delay_seconds", 0),
-            tool=_resolve_recovery_tool(config, recovery_type),
-        )
-    if recovery_type is RecoveryType.CUSTOM_COMMAND:
-        command = getattr(recovery, "command", None)
-        return [["sh", "-c", command]] if isinstance(command, str) and command.strip() else []
-    if recovery_type is RecoveryType.REBOOT_DEVICE:
-        return [["reboot"]]
-    return []
+    commands, details = build_recovery_plan(
+        recovery_type=recovery_type or RecoveryType.RESTART_INTERFACE,
+        interface_name=getattr(wan_config, "interface_name"),
+        delay_seconds=getattr(recovery, "delay_seconds", 0),
+        connection_mode=config.global_settings.system_connection.mode,
+        tool=_resolve_recovery_tool(config, recovery_type),
+        command=getattr(recovery, "command", None),
+    )
+    return {
+        "commands": commands,
+        "recovery_details": details,
+    }
 
 
 def build_runtime_context(
@@ -226,6 +230,7 @@ async def rebuild_runtime_context(app: Sanic, config: AppConfig) -> AppConfig:
         interface_dump_provider=app.ctx.interface_dump_provider,
         fingerprint_value=lambda value: tuple(sorted(vars(value).items())) if hasattr(value, "__dict__") else value,
         system_executor=app.ctx.system_executor,
+        connection_mode=reconciled_config.global_settings.system_connection.mode.value,
         ping_tool=reconciled_config.global_settings.tooling.ping.value,
         http_tool=reconciled_config.global_settings.tooling.http.value,
         redial_tool=reconciled_config.global_settings.tooling.redial.value,
@@ -281,6 +286,7 @@ def create_app(
                 interface_dump_provider=app.ctx.interface_dump_provider,
                 fingerprint_value=lambda value: tuple(sorted(vars(value).items())) if hasattr(value, "__dict__") else value,
                 system_executor=app.ctx.system_executor,
+                connection_mode=reconciled_config.global_settings.system_connection.mode.value,
                 ping_tool=reconciled_config.global_settings.tooling.ping.value,
                 http_tool=reconciled_config.global_settings.tooling.http.value,
                 redial_tool=reconciled_config.global_settings.tooling.redial.value,

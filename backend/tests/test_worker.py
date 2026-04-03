@@ -344,6 +344,9 @@ async def test_run_iteration_publishes_event_and_triggers_recovery():
             "wan_display_name": "Main WAN",
             "recovery_type": None,
             "commands": [],
+            "recovery_details": {
+                "connection_mode": "host",
+            },
         },
         {
             "type": "recovery_finished",
@@ -352,6 +355,9 @@ async def test_run_iteration_publishes_event_and_triggers_recovery():
             "ok": True,
             "recovery_type": None,
             "commands": [],
+            "recovery_details": {
+                "connection_mode": "host",
+            },
             "results": [],
         },
     ]
@@ -760,5 +766,74 @@ async def test_worker_publishes_automatic_recovery_lifecycle_events():
     ]
     assert worker.event_bus.events[1]["wan_id"] == "wan-main"
     assert worker.event_bus.events[1]["commands"] == build_redial_commands("wan1", 0, tool="ubus")
+    assert worker.event_bus.events[1]["recovery_details"] == {
+        "connection_mode": "host",
+        "recovery_scope": "logical_wan",
+        "logical_interface_name": "wan1",
+        "recovery_tool": "ubus",
+    }
     assert worker.event_bus.events[2]["ok"] is True
     assert worker.event_bus.events[2]["commands"] == build_redial_commands("wan1", 0, tool="ubus")
+    assert worker.event_bus.events[2]["recovery_details"] == worker.event_bus.events[1]["recovery_details"]
+
+
+@pytest.mark.asyncio
+async def test_worker_publishes_mode_aware_reboot_recovery_details():
+    class RecoveryConfig:
+        type = type("RecoveryType", (), {"value": "reboot_device"})()
+        delay_seconds = 0
+
+    class WanConfig:
+        id = "wan-main"
+        display_name = "Main WAN"
+        interface_name = "wan1"
+        failure_threshold = 1
+        cooldown_seconds = 60
+        recovery = RecoveryConfig()
+
+    checker_result = type(
+        "CheckerResult",
+        (),
+        {
+            "ok": False,
+            "reason": "aggregate failed",
+            "reason_code": "monitor.check.aggregate.all_failed",
+            "reason_params": {},
+        },
+    )()
+
+    async def fake_checker(_wan_config):
+        return checker_result
+
+    class FakeEventBus:
+        def __init__(self):
+            self.events = []
+
+        async def publish(self, event):
+            self.events.append(event)
+
+    async def fake_recovery_runner(_wan_config, _reason):
+        return True, [{"command": ["reboot"], "returncode": 0, "stdout": "", "stderr": ""}]
+
+    worker = WanMonitorWorker(
+        wan_config=WanConfig(),
+        checker=fake_checker,
+        recovery_runner=fake_recovery_runner,
+        recovery_command_builder=lambda _wan: [["reboot"]],
+        recovery_details_builder=lambda _wan: {
+            "connection_mode": "ssh",
+            "recovery_scope": "device",
+            "reboot_strategy": "ssh_reboot",
+        },
+        event_bus=FakeEventBus(),
+        clock=lambda: 100,
+    )
+
+    await worker.run_iteration()
+
+    assert worker.event_bus.events[1]["commands"] == [["reboot"]]
+    assert worker.event_bus.events[1]["recovery_details"] == {
+        "connection_mode": "ssh",
+        "recovery_scope": "device",
+        "reboot_strategy": "ssh_reboot",
+    }

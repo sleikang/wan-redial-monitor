@@ -230,9 +230,11 @@ def build_api_blueprint() -> Blueprint:
             return error_response(request, status=404, code="wan.not_found")
 
         try:
-            commands = _build_recovery_commands_for_request(request, wan)
+            recovery_plan = _build_recovery_plan_for_request(request, wan)
         except ValueError:
             return error_response(request, status=400, code="wan.recovery_invalid")
+        commands = recovery_plan["commands"]
+        recovery_details = recovery_plan["recovery_details"]
         event_bus = request.app.ctx.event_bus
         await event_bus.publish(
             {
@@ -241,6 +243,7 @@ def build_api_blueprint() -> Blueprint:
                 "wan_display_name": wan.display_name,
                 "recovery_type": wan.recovery.type.value,
                 "commands": commands,
+                "recovery_details": recovery_details,
             }
         )
         runner = getattr(request.app.ctx, "recovery_runner", run_command_sequence)
@@ -253,12 +256,14 @@ def build_api_blueprint() -> Blueprint:
                 "ok": ok,
                 "recovery_type": wan.recovery.type.value,
                 "commands": commands,
+                "recovery_details": recovery_details,
                 "results": results,
             }
         )
         return json(
             {
                 "commands": commands,
+                "recovery_details": recovery_details,
                 "ok": ok,
                 "results": results,
                 "wan_id": wan.id,
@@ -376,10 +381,11 @@ async def _create_backup(request: Request) -> dict[str, Any]:
     }
 
 
-def _build_recovery_commands_for_request(request: Request, wan: WanConfig) -> list[list[str]]:
-    from wan_monitor.app import build_recovery_commands_for_wan
+def _build_recovery_plan_for_request(request: Request, wan: WanConfig) -> dict[str, Any]:
+    from wan_monitor.app import build_recovery_plan_for_wan
 
-    commands = build_recovery_commands_for_wan(_get_config(request), wan)
+    recovery_plan = build_recovery_plan_for_wan(_get_config(request), wan)
+    commands = recovery_plan["commands"]
     if commands:
-        return commands
+        return recovery_plan
     raise ValueError(f"unsupported recovery type: {wan.recovery.type}")

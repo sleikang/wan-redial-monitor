@@ -9,8 +9,12 @@ from typing import Any, Callable
 from wan_monitor.device.openwrt import normalize_interface_discovery_snapshot, parse_interface_dump
 from wan_monitor.monitor.checks import evaluate_ip_regex, run_http, run_ping
 from wan_monitor.monitor.models import CheckResult
-from wan_monitor.monitor.worker import WanMonitorWorker, _build_recovery_commands_for_event
-from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
+from wan_monitor.monitor.worker import (
+    WanMonitorWorker,
+    _build_recovery_commands_for_event,
+    _build_recovery_details_for_event,
+)
+from wan_monitor.recovery.actions import build_recovery_plan, run_command_sequence
 
 
 @dataclass(slots=True)
@@ -169,6 +173,7 @@ def build_monitor_task_factory(
     interface_dump_provider: Callable[[], object],
     fingerprint_value: Callable[[object], object],
     system_executor: Any | None = None,
+    connection_mode: str = "host",
     ping_tool: str = "ping",
     http_tool: str = "curl",
     redial_tool: str = "ubus",
@@ -196,11 +201,18 @@ def build_monitor_task_factory(
                 wan_config,
                 reason,
                 executor=system_executor,
+                connection_mode=connection_mode,
                 recovery_tool=resolve_recovery_tool(wan_config),
             ),
             recovery_command_builder=lambda wan_config: _build_recovery_commands_for_event(
                 wan_config,
                 tool=resolve_recovery_tool(wan_config),
+                connection_mode=connection_mode,
+            ),
+            recovery_details_builder=lambda wan_config: _build_recovery_details_for_event(
+                wan_config,
+                tool=resolve_recovery_tool(wan_config),
+                connection_mode=connection_mode,
             ),
             event_bus=event_bus,
             clock=lambda: int(time.time()),
@@ -239,12 +251,16 @@ async def run_wan_recovery(
     _reason: str,
     *,
     executor: Any | None = None,
+    connection_mode: str = "host",
     recovery_tool: str = "ubus",
 ) -> tuple[bool, list[dict[str, Any]]]:
-    commands = build_redial_commands(
-        getattr(wan_config, "interface_name"),
-        getattr(getattr(wan_config, "recovery"), "delay_seconds", 0),
+    commands, _details = build_recovery_plan(
+        recovery_type=getattr(getattr(wan_config, "recovery"), "type", "restart_interface"),
+        interface_name=getattr(wan_config, "interface_name"),
+        delay_seconds=getattr(getattr(wan_config, "recovery"), "delay_seconds", 0),
+        connection_mode=connection_mode,
         tool=recovery_tool,
+        command=getattr(getattr(wan_config, "recovery"), "command", None),
     )
     return await run_command_sequence(commands, executor=executor)
 

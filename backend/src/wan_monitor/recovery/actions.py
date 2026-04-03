@@ -4,7 +4,12 @@ import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
-from wan_monitor.system.tooling import build_redial_command_sequence
+from wan_monitor.config.models import RecoveryType, SystemConnectionMode
+from wan_monitor.system.tooling import (
+    DEFAULT_HOST_ROOT_MOUNT_PATH,
+    build_redial_command_sequence,
+    build_reboot_device_command_sequence,
+)
 
 
 def _decode_output(output: bytes) -> str:
@@ -22,6 +27,81 @@ def build_redial_commands(
         tool=tool,
         delay_seconds=delay_seconds,
     )
+
+
+def build_recovery_plan(
+    *,
+    recovery_type: str | RecoveryType,
+    interface_name: str,
+    delay_seconds: int,
+    connection_mode: str | SystemConnectionMode = SystemConnectionMode.HOST,
+    tool: str = "ubus",
+    command: str | None = None,
+    host_root_mount_path: str = DEFAULT_HOST_ROOT_MOUNT_PATH,
+) -> tuple[list[list[str]], dict[str, Any]]:
+    normalized_recovery_type = (
+        recovery_type if isinstance(recovery_type, RecoveryType) else RecoveryType(recovery_type)
+    )
+    normalized_connection_mode = (
+        connection_mode
+        if isinstance(connection_mode, SystemConnectionMode)
+        else SystemConnectionMode(connection_mode)
+    )
+    details: dict[str, Any] = {
+        "connection_mode": normalized_connection_mode.value,
+    }
+
+    if normalized_recovery_type in {RecoveryType.REDIAL, RecoveryType.RESTART_INTERFACE}:
+        details.update(
+            {
+                "recovery_scope": "logical_wan",
+                "logical_interface_name": interface_name,
+                "recovery_tool": tool,
+            }
+        )
+        return (
+            build_redial_commands(interface_name, delay_seconds, tool=tool),
+            details,
+        )
+
+    if normalized_recovery_type is RecoveryType.CUSTOM_COMMAND:
+        details.update(
+            {
+                "recovery_scope": "shell",
+                "shell_command": command,
+                "execution_context": (
+                    "remote_ssh_shell"
+                    if normalized_connection_mode is SystemConnectionMode.SSH
+                    else "local_container_shell"
+                ),
+            }
+        )
+        if isinstance(command, str) and command.strip():
+            return [["sh", "-c", command]], details
+        return [], details
+
+    if normalized_recovery_type is RecoveryType.REBOOT_DEVICE:
+        details.update({"recovery_scope": "device"})
+        if normalized_connection_mode is SystemConnectionMode.SSH:
+            details["reboot_strategy"] = "ssh_reboot"
+            return [["reboot"]], details
+        details.update(
+            {
+                "reboot_strategy": "host_chroot_reboot",
+                "host_root_mount_required": True,
+                "host_root_mount_path": host_root_mount_path,
+                "privileged_required": True,
+            }
+        )
+        return (
+            build_reboot_device_command_sequence(
+                connection_mode=normalized_connection_mode,
+                host_root_mount_path=host_root_mount_path,
+            ),
+            details,
+        )
+
+    return [], details
 
 
 async def run_command_sequence(

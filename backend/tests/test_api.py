@@ -734,10 +734,67 @@ def test_manual_recovery_happy_path_invokes_runner_and_records_events(tmp_path: 
     events = app.ctx.event_bus.snapshot()
     assert [event["type"] for event in events] == ["recovery_started", "recovery_finished"]
     assert events[0]["commands"] == expected_commands
+    assert events[0]["recovery_details"] == {
+        "connection_mode": "host",
+        "recovery_scope": "logical_wan",
+        "logical_interface_name": "wan",
+        "recovery_tool": "ubus",
+    }
     assert events[0]["wan_display_name"] == "Main WAN"
     assert events[1]["ok"] is True
     assert events[1]["commands"] == expected_commands
+    assert events[1]["recovery_details"] == events[0]["recovery_details"]
     assert events[1]["wan_display_name"] == "Main WAN"
+
+
+def test_manual_recovery_reboot_device_uses_mode_aware_commands_and_details(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+global:
+  system_connection:
+    mode: host
+wans:
+  - id: wan-main
+    enabled: true
+    display_name: Main WAN
+    interface_name: wan
+    check_interval_seconds: 10
+    failure_threshold: 3
+    cooldown_seconds: 60
+    checks:
+      - type: ping
+        enabled: true
+        targets: [223.5.5.5]
+        timeout_seconds: 3
+    recovery:
+      type: reboot_device
+      delay_seconds: 3
+""".strip(),
+        encoding="utf-8",
+    )
+    app = create_app(config_path=config_path, enable_monitoring=False)
+
+    async def fake_runner(commands):
+        return True, [{"command": list(commands[0]), "returncode": 0, "stdout": "", "stderr": ""}]
+
+    app.ctx.recovery_runner = fake_runner
+    request, response = SanicTestClient(app).post("/api/wans/wan-main/actions/run-recovery")
+
+    assert response.status_code == 200
+    assert response.json["commands"] == [[
+        "sh",
+        "-c",
+        "test -x /host/bin/sh || { echo 'host root not mounted at /host; mount /:/host and run privileged' >&2; exit 1; }; exec chroot /host /bin/sh -c reboot",
+    ]]
+    assert response.json["recovery_details"] == {
+        "connection_mode": "host",
+        "recovery_scope": "device",
+        "reboot_strategy": "host_chroot_reboot",
+        "host_root_mount_required": True,
+        "host_root_mount_path": "/host",
+        "privileged_required": True,
+    }
 
 
 def test_parse_interface_dump_returns_all_interfaces_without_wan_name_filter():

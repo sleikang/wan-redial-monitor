@@ -50,6 +50,11 @@
         <pre>{{ selectedEventReasonParamsText }}</pre>
       </section>
 
+      <section v-if="selectedEventRecoveryDetailsText" class="log-detail-panel__payload">
+        <h3>{{ t(resolvedLocale, "logs.detail.recoveryDetails") }}</h3>
+        <pre>{{ selectedEventRecoveryDetailsText }}</pre>
+      </section>
+
       <section class="log-detail-panel__payload">
         <h3>{{ t(resolvedLocale, "logs.detail.raw") }}</h3>
         <pre>{{ payload }}</pre>
@@ -140,6 +145,13 @@ const selectedEventReasonParamsText = computed(() => {
     return null;
   }
   return JSON.stringify(formatPayloadValue(params), null, 2);
+});
+const selectedEventRecoveryDetailsText = computed(() => {
+  const details = selectedEvent.value?.recovery_details;
+  if (!details || typeof details !== "object" || Object.keys(details).length === 0) {
+    return null;
+  }
+  return JSON.stringify(formatPayloadValue(details), null, 2);
 });
 </script>
 

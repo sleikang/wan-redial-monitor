@@ -53,6 +53,7 @@ SSH 认证支持：
 - `ssh` 模式下，`ubus`、`ip`、`ping`、`curl` 都在远端 OpenWrt 上执行
 - `host` 模式下，当前支持的本地工具是 `ip`、`ping`、`curl`、`ubus`
 - `host` 模式如果要使用 `ubus`，镜像里虽然已经带了 `ubus` 客户端，但必须额外挂载宿主机的 ubus socket
+- `reboot_device` 在 `host` 模式下会通过 `chroot /host /bin/sh -c reboot` 执行，因此必须额外挂载宿主根目录到 `/host`
 
 Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及命令发现诊断，可用来确认部署是否和预期一致。
 
@@ -88,6 +89,7 @@ Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及
 - 支持的重启工具：`ubus`
 - `host` 模式不支持重拨
 - 说明：检查会绑定逻辑 WAN 反推得到的真实设备名，重启仍然使用 `ubus call network.interface.<wan> down/up`
+- 如果 WAN 恢复动作选择 `reboot_device`，还需要额外挂载 `-v /:/host`
 
 ### 方案 B：通过 SSH 远程管理 OpenWrt
 
@@ -99,6 +101,7 @@ Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及
 - 推荐 HTTP 工具：`curl`
 - 支持的重拨工具：`ifup`
 - 支持的重启工具：`ubus`、`ifdown_ifup`
+- 如果 WAN 恢复动作选择 `reboot_device`，会直接在远端 OpenWrt 上执行 `reboot`
 
 SSH 模式下的全局配置片段示例：
 
@@ -129,6 +132,7 @@ global:
 - 容器模式：`host`
 - `privileged: true`
 - 把宿主机 ubus socket 目录挂进容器：`/var/run/ubus:/var/run/ubus`
+- 如果要支持 `reboot_device`，还需要挂载宿主根目录：`/:/host`
 - 推荐发现工具：`ubus`
 - 推荐 HTTP 工具：`curl`
 - 支持的重启工具：`ubus`
@@ -187,6 +191,7 @@ docker run -d \
   -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.0 \
   -v /opt/wan-redial-monitor/data:/app/data \
+  -v /:/host \
   -v /var/run/ubus:/var/run/ubus \
   wan-redial-monitor:v0.1.0
 ```
@@ -257,6 +262,7 @@ curl http://127.0.0.1:8080/api/health
 - `SSH` 模式仍然是生产环境首选，因为整条命令链都在 OpenWrt 本机执行。
 - 如果你明确选择 `host` 模式使用 `ubus`，请把宿主机的 `/var/run/ubus` 挂载进容器，并确认容器内可见 `/var/run/ubus/ubus.sock`。
 - 在 `host` 模式下，逻辑 WAN 发现和恢复依赖 `ubus`，`ping` 与 `curl` 会绑定到解析出的真实接口名。
+- 如果你在 `host` 模式下启用了 `reboot_device`，请同时确认容器内可见 `/host/bin/sh`，否则事件日志会明确提示缺少 `/:/host` 挂载或权限不足。
 
 ## 部署后检查清单
 
@@ -267,7 +273,8 @@ curl http://127.0.0.1:8080/api/health
 3. `系统` 页面中的连接模式符合当前部署方案
 4. 发现 / HTTP / 恢复工具与实际运行环境一致
 5. 如果使用 host 模式的 `ubus`，确认 `/var/run/ubus/ubus.sock` 已经映射并可在容器内访问
-6. 页面中没有异常的 command capability 或 discovery 错误
+6. 如果使用 host 模式的 `reboot_device`，确认宿主根目录已映射到 `/host`
+7. 页面中没有异常的 command capability 或 discovery 错误
 
 ## 发布标签规范
 

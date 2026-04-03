@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
+from wan_monitor.recovery.actions import build_recovery_plan, build_redial_commands, run_command_sequence
 
 
 def test_redial_builds_ifdown_then_ifup_sequence():
@@ -15,6 +15,45 @@ def test_redial_builds_ifdown_then_ifup_sequence():
         ["sleep", "3"],
         ["ubus", "call", "network.interface.wan", "up"],
     ]
+
+
+def test_build_recovery_plan_includes_reboot_details_for_host_mode():
+    commands, details = build_recovery_plan(
+        recovery_type="reboot_device",
+        interface_name="wan",
+        delay_seconds=3,
+        connection_mode="host",
+    )
+
+    assert commands == [[
+        "sh",
+        "-c",
+        "test -x /host/bin/sh || { echo 'host root not mounted at /host; mount /:/host and run privileged' >&2; exit 1; }; exec chroot /host /bin/sh -c reboot",
+    ]]
+    assert details == {
+        "connection_mode": "host",
+        "recovery_scope": "device",
+        "reboot_strategy": "host_chroot_reboot",
+        "host_root_mount_required": True,
+        "host_root_mount_path": "/host",
+        "privileged_required": True,
+    }
+
+
+def test_build_recovery_plan_includes_reboot_details_for_ssh_mode():
+    commands, details = build_recovery_plan(
+        recovery_type="reboot_device",
+        interface_name="wan",
+        delay_seconds=3,
+        connection_mode="ssh",
+    )
+
+    assert commands == [["reboot"]]
+    assert details == {
+        "connection_mode": "ssh",
+        "recovery_scope": "device",
+        "reboot_strategy": "ssh_reboot",
+    }
 
 
 @pytest.mark.asyncio

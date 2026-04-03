@@ -85,6 +85,44 @@ test("shows ip regex reason parameters in a dedicated section", () => {
   expect(wrapper.text()).toContain("matched_pattern");
 });
 
+test("shows recovery details in a dedicated section", () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const appStore = useAppStore();
+  const logsStore = useLogsStore();
+  const event = {
+    type: "recovery_finished",
+    wan_id: "wan-main",
+    wan_display_name: "Main WAN",
+    ok: false,
+    timestamp: "2026-04-03 09:18:32.924",
+    commands: [["sh", "-c", "exec chroot /host /bin/sh -c reboot"]],
+    recovery_details: {
+      connection_mode: "host",
+      reboot_strategy: "host_chroot_reboot",
+      host_root_mount_required: true,
+      host_root_mount_path: "/host",
+    },
+  } as const;
+
+  appStore.setEvents([event]);
+  logsStore.selectEvent(appStore.events[0]);
+
+  const wrapper = mount(LogDetailPanel, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  expect(wrapper.text()).toContain("Recovery parameters");
+  expect(wrapper.text()).toContain("host_chroot_reboot");
+  expect(wrapper.text()).toContain("/host");
+});
+
 test("uses a fixed-height scroll body for long event details", () => {
   const pinia = createPinia();
   setActivePinia(pinia);

@@ -3,7 +3,12 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from wan_monitor.system.tooling import build_http_command, build_ping_command, build_redial_command_sequence
+from wan_monitor.system.tooling import (
+    build_http_command,
+    build_ping_command,
+    build_redial_command_sequence,
+    build_reboot_device_command_sequence,
+)
 
 
 def test_build_redial_command_sequence_for_ubus():
@@ -52,3 +57,19 @@ def test_build_http_command_uses_curl_interface_binding():
         timeout_seconds=5,
     )
     assert command[:3] == ["curl", "--interface", "eth0"]
+
+
+def test_build_reboot_device_command_sequence_uses_plain_reboot_for_ssh():
+    commands = build_reboot_device_command_sequence(connection_mode="ssh")
+
+    assert commands == [["reboot"]]
+
+
+def test_build_reboot_device_command_sequence_uses_host_chroot_reboot_for_host_mode():
+    commands = build_reboot_device_command_sequence(connection_mode="host")
+
+    assert commands == [[
+        "sh",
+        "-c",
+        "test -x /host/bin/sh || { echo 'host root not mounted at /host; mount /:/host and run privileged' >&2; exit 1; }; exec chroot /host /bin/sh -c reboot",
+    ]]

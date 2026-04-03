@@ -44,6 +44,7 @@ const enUS = {
   "logs.detail.command": "Executed command",
   "logs.detail.commands": "Executed commands",
   "logs.detail.reasonParams": "Check parameters",
+  "logs.detail.recoveryDetails": "Recovery parameters",
   "logs.detail.raw": "Raw event",
   "page.systemTitle": "System",
   "page.systemSubtitle": "Inspect runtime state, interface discovery, and maintenance tools.",
