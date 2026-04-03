@@ -136,6 +136,10 @@ function createDraftWan(interfaceName: string): WanConfig {
     enabled: false,
     display_name: interfaceName,
     interface_name: interfaceName,
+    device_name:
+      availableInterfaces.value.find((item) => item.interface_name === interfaceName)?.physical_device_name ??
+      availableInterfaces.value.find((item) => item.interface_name === interfaceName)?.device_name ??
+      null,
     check_mode: "all",
     check_interval_seconds: 10,
     failure_threshold: 3,

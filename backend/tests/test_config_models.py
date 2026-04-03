@@ -139,8 +139,46 @@ def test_build_default_wan_config_creates_disabled_valid_entry():
     assert wan.enabled is False
     assert wan.display_name == "fiber_primary"
     assert wan.interface_name == "fiber_primary"
+    assert wan.device_name is None
     assert wan.recovery.type is RecoveryType.REDIAL
     assert wan.checks[0].type == "ping"
+
+
+def test_config_store_round_trips_device_name(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+global:
+  event_buffer_size: 200
+  command_timeout_seconds: 20
+  default_cooldown_seconds: 60
+wans:
+  - id: wan-main
+    enabled: true
+    display_name: Main WAN
+    interface_name: wan
+    device_name: eth0
+    check_interval_seconds: 10
+    failure_threshold: 3
+    cooldown_seconds: 60
+    checks:
+      - type: ping
+        enabled: true
+        targets: [1.1.1.1]
+        timeout_seconds: 3
+    recovery:
+      type: redial
+      delay_seconds: 3
+""".strip()
+    )
+
+    loaded = ConfigStore.load(config_path)
+    assert loaded.wans[0].device_name == "eth0"
+
+    output_path = tmp_path / "saved.yaml"
+    ConfigStore.save(loaded, output_path)
+    saved = ConfigStore.load(output_path)
+    assert saved.wans[0].device_name == "eth0"
 
 
 

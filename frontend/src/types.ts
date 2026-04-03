@@ -92,6 +92,7 @@ export interface WanConfigPayload {
   enabled: boolean;
   display_name: string;
   interface_name: string;
+  device_name?: string | null;
   check_mode?: CheckMode;
   check_interval_seconds: number;
   failure_threshold: number;

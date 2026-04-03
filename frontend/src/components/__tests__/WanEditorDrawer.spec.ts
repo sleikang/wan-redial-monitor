@@ -101,6 +101,7 @@ test("emits a saved patch for the WAN name", async () => {
 
   expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
     display_name: "Primary WAN",
+    device_name: "eth0.2",
   });
   expect(wrapper.html()).toContain('aria-label="接口名称"');
   expect(wrapper.text()).toContain(t("zh-CN", "form.displayName"));
@@ -366,6 +367,38 @@ const appStore = useAppStore();
   expect(wrapper.findAll(".wan-settings-workspace__tab")[2]?.classes()).toContain(
     "wan-settings-workspace__tab--active",
   );
+});
+
+test("updates saved device_name when the selected interface changes", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const wrapper = mount(WanEditorDrawer, {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        teleport: true,
+      },
+    },
+    props: {
+      open: true,
+      wan: createWan(),
+      availableInterfaces,
+    },
+  });
+
+  const interfaceSelect = wrapper.findAllComponents({ name: "GlassSelect" })[0];
+  await interfaceSelect.vm.$emit("update:modelValue", "fiber_primary");
+  await nextTick();
+  await wrapper.get("form").trigger("submit");
+
+  expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
+    interface_name: "fiber_primary",
+    device_name: "eth1.20",
+  });
 });
 
 test("creates a unique id for each new wan draft", async () => {

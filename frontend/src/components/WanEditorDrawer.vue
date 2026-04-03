@@ -84,6 +84,12 @@ function submit() {
     return;
   }
 
+  draft.value.device_name =
+    resolveSelectedInterface()?.physical_device_name ??
+    resolveSelectedInterface()?.device_name ??
+    draft.value.device_name ??
+    null;
+
   emit("save", JSON.parse(JSON.stringify(draft.value)) as WanConfig);
 }
 
@@ -110,6 +116,15 @@ function resolveSelectedInterface(): SystemInterface | null {
     return null;
   }
   return (props.availableInterfaces ?? []).find((item) => item.interface_name === interfaceName) ?? null;
+}
+
+function resolveSelectedDeviceName(): string {
+  return (
+    resolveSelectedInterface()?.physical_device_name ??
+    resolveSelectedInterface()?.device_name ??
+    draft.value?.device_name ??
+    "-"
+  );
 }
 
 const DrawerContent = defineComponent({
@@ -172,6 +187,10 @@ const DrawerContent = defineComponent({
                     "onUpdate:modelValue": (value: string) => {
                       if (draft.value) {
                         draft.value.interface_name = value;
+                        const selectedInterface =
+                          (props.availableInterfaces ?? []).find((item) => item.interface_name === value) ?? null;
+                        draft.value.device_name =
+                          selectedInterface?.physical_device_name ?? selectedInterface?.device_name ?? null;
                       }
                     },
                   }),
@@ -181,10 +200,7 @@ const DrawerContent = defineComponent({
                   h("input", {
                     class: "field-control",
                     type: "text",
-                    value:
-                      resolveSelectedInterface()?.physical_device_name ??
-                      resolveSelectedInterface()?.device_name ??
-                      "-",
+                    value: resolveSelectedDeviceName(),
                     disabled: true,
                     readonly: true,
                   }),

@@ -566,6 +566,7 @@ class WanConfig:
     enabled: bool
     display_name: str
     interface_name: str
+    device_name: str | None
     check_mode: CheckMode
     check_interval_seconds: int
     failure_threshold: int
@@ -582,6 +583,11 @@ class WanConfig:
             enabled=_require_bool(mapping.get("enabled"), "wan.enabled"),
             display_name=_require_str(mapping.get("display_name"), "wan.display_name"),
             interface_name=_require_str(mapping.get("interface_name"), "wan.interface_name"),
+            device_name=(
+                _require_str(mapping.get("device_name"), "wan.device_name")
+                if mapping.get("device_name") is not None
+                else None
+            ),
             check_mode=_require_enum(mapping.get("check_mode", "all"), "wan.check_mode", CheckMode),
             check_interval_seconds=_require_positive_int(
                 mapping.get("check_interval_seconds"), "wan.check_interval_seconds"
@@ -602,6 +608,7 @@ class WanConfig:
             "enabled": self.enabled,
             "display_name": self.display_name,
             "interface_name": self.interface_name,
+            "device_name": self.device_name,
             "check_mode": self.check_mode.value,
             "check_interval_seconds": self.check_interval_seconds,
             "failure_threshold": self.failure_threshold,
@@ -625,6 +632,7 @@ def build_default_wan_config(interface_name: str) -> WanConfig:
             "enabled": False,
             "display_name": interface_name,
             "interface_name": interface_name,
+            "device_name": None,
             "check_mode": "all",
             "check_interval_seconds": 10,
             "failure_threshold": 3,
@@ -663,6 +671,7 @@ def normalize_app_config_for_runtime(config: "AppConfig") -> "AppConfig":
                 enabled=wan.enabled,
                 display_name=wan.display_name,
                 interface_name=wan.interface_name,
+                device_name=wan.device_name,
                 check_mode=wan.check_mode,
                 check_interval_seconds=wan.check_interval_seconds,
                 failure_threshold=wan.failure_threshold,
