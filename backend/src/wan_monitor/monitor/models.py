@@ -9,6 +9,8 @@ class CheckResult:
     reason: str
     reason_code: str | None = None
     reason_params: dict[str, object] = field(default_factory=dict)
+    interface_name: str | None = None
+    command: list[str] | None = None
 
     @classmethod
     def from_code(cls, ok: bool, code: str, **params: object) -> "CheckResult":

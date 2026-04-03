@@ -29,7 +29,21 @@
             <span v-else>{{ t(resolvedLocale, "logs.detail.outcome.neutral") }}</span>
           </dd>
         </div>
+        <div v-if="selectedEventInterfaceName">
+          <dt>{{ t(resolvedLocale, "logs.detail.meta.interface") }}</dt>
+          <dd>{{ selectedEventInterfaceName }}</dd>
+        </div>
       </dl>
+
+      <section v-if="selectedEventCommandText" class="log-detail-panel__payload">
+        <h3>{{ t(resolvedLocale, "logs.detail.command") }}</h3>
+        <pre>{{ selectedEventCommandText }}</pre>
+      </section>
+
+      <section v-if="selectedEventCommandsText" class="log-detail-panel__payload">
+        <h3>{{ t(resolvedLocale, "logs.detail.commands") }}</h3>
+        <pre>{{ selectedEventCommandsText }}</pre>
+      </section>
 
       <section class="log-detail-panel__payload">
         <h3>{{ t(resolvedLocale, "logs.detail.raw") }}</h3>
@@ -54,6 +68,16 @@ const { resolvedLocale } = storeToRefs(localeStore);
 const logsStore = useLogsStore();
 const { selectedEvent } = storeToRefs(logsStore);
 
+function formatCommandValue(value: unknown): string | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  if (!value.every((item) => typeof item === "string")) {
+    return null;
+  }
+  return value.join(" ");
+}
+
 function formatPayloadValue(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => formatPayloadValue(item));
@@ -77,6 +101,32 @@ const payload = computed(() => JSON.stringify(formatPayloadValue(selectedEvent.v
 const selectedEventTimestamp = computed(() =>
   formatLocalTimestamp(selectedEvent.value?.timestamp) ?? selectedEvent.value?.timestamp ?? null,
 );
+const selectedEventInterfaceName = computed(() => {
+  const direct = selectedEvent.value?.interface_name;
+  if (typeof direct === "string" && direct.trim()) {
+    return direct;
+  }
+  const fromReasonParams = selectedEvent.value?.reason_params;
+  if (
+    fromReasonParams &&
+    typeof fromReasonParams === "object" &&
+    typeof (fromReasonParams as Record<string, unknown>).interface_name === "string"
+  ) {
+    return (fromReasonParams as Record<string, string>).interface_name;
+  }
+  return null;
+});
+const selectedEventCommandText = computed(() => formatCommandValue(selectedEvent.value?.command));
+const selectedEventCommandsText = computed(() => {
+  const commands = selectedEvent.value?.commands;
+  if (!Array.isArray(commands)) {
+    return null;
+  }
+  const lines = commands
+    .map((command) => formatCommandValue(command))
+    .filter((line): line is string => Boolean(line));
+  return lines.length > 0 ? lines.join("\n") : null;
+});
 </script>
 
 <style scoped>

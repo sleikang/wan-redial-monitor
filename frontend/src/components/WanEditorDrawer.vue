@@ -51,6 +51,7 @@ const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const draft = ref<WanConfig | null>(null);
+const draftSourceWanId = ref<string | null>(null);
 
 function cloneWan(value: WanConfig): WanConfig {
   return {
@@ -63,7 +64,16 @@ function cloneWan(value: WanConfig): WanConfig {
 watch(
   () => props.wan,
   (wan) => {
-    draft.value = wan ? cloneWan(wan) : null;
+    if (!wan) {
+      draft.value = null;
+      draftSourceWanId.value = null;
+      return;
+    }
+
+    if (!draft.value || draftSourceWanId.value !== wan.id) {
+      draft.value = cloneWan(wan);
+      draftSourceWanId.value = wan.id;
+    }
   },
   { immediate: true },
 );

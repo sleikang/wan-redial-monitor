@@ -3,9 +3,6 @@
     <div class="log-filters__header">
       <p class="eyebrow">{{ t(resolvedLocale, "logs.filters.eyebrow") }}</p>
       <h2>{{ t(resolvedLocale, "logs.filters.title") }}</h2>
-      <p class="log-filters__summary">
-        {{ t(resolvedLocale, "logs.filters.summary", { count: filteredEvents.length, total: totalCount }) }}
-      </p>
     </div>
 
     <div class="log-filters__controls">
@@ -62,18 +59,15 @@ import { storeToRefs } from "pinia";
 
 import { t } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale";
-import { useAppStore } from "../../stores/app";
 import { useLogsStore } from "../../stores/logs";
 import GlassSelect from "../ui/GlassSelect.vue";
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
-const appStore = useAppStore();
 const logsStore = useLogsStore();
 const { search, outcomeFilter, sortOrder, typeFilter } = storeToRefs(logsStore);
-const { eventTypes, filteredEvents } = storeToRefs(logsStore);
-const totalCount = computed(() => appStore.events.length);
+const { eventTypes } = storeToRefs(logsStore);
 const outcomeOptions = computed(() => [
   { value: "all", label: t(resolvedLocale.value, "logs.filters.outcome.all") },
   { value: "ok", label: t(resolvedLocale.value, "logs.filters.outcome.ok") },
@@ -120,11 +114,6 @@ const onSortOrderChange = (value: string) => {
 .log-filters h2 {
   margin: 0;
   font-size: 1.08rem;
-}
-
-.log-filters__summary {
-  margin: 0;
-  color: var(--muted);
 }
 
 .log-filters__controls {

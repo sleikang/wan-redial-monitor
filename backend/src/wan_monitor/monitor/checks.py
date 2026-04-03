@@ -11,8 +11,18 @@ from wan_monitor.monitor.models import CheckResult
 from wan_monitor.system.tooling import build_http_command, build_ping_command
 
 
-def _result(ok: bool, code: str, **params: object) -> CheckResult:
-    return CheckResult.from_code(ok=ok, code=code, **params)
+def _result(
+    ok: bool,
+    code: str,
+    *,
+    interface_name: str | None = None,
+    command: list[str] | None = None,
+    **params: object,
+) -> CheckResult:
+    result = CheckResult.from_code(ok=ok, code=code, **params)
+    result.interface_name = interface_name
+    result.command = command
+    return result
 
 
 def evaluate_ip_regex(current_ip: str | None, mode: str, patterns: list[str]) -> CheckResult:
@@ -91,7 +101,13 @@ async def run_ping(
         )
         result = await executor.run(command)
         if result.ok:
-            return _result(True, "monitor.check.ping.ok", target=target)
+            return _result(
+                True,
+                "monitor.check.ping.ok",
+                target=target,
+                interface_name=interface_name,
+                command=command,
+            )
         details = result.stderr or result.stdout
         if details:
             return _result(
@@ -99,8 +115,16 @@ async def run_ping(
                 "monitor.check.ping.failed_with_details",
                 target=target,
                 details=details,
+                interface_name=interface_name,
+                command=command,
             )
-        return _result(False, "monitor.check.ping.failed", target=target)
+        return _result(
+            False,
+            "monitor.check.ping.failed",
+            target=target,
+            interface_name=interface_name,
+            command=command,
+        )
 
     command_missing_details: list[str] = []
     last_error: CheckResult | None = None
@@ -179,12 +203,16 @@ async def run_http(
                 "monitor.check.http.ok",
                 url=url,
                 status_code=status_code,
+                interface_name=interface_name,
+                command=command,
             )
         return _result(
             False,
             "monitor.check.http.failed_exception",
             url=url,
             details=result.stderr or result.stdout or "command failed",
+            interface_name=interface_name,
+            command=command,
         )
 
     try:

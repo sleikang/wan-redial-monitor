@@ -85,7 +85,24 @@ def build_wan_checker(
                         "ok": result.ok,
                         "reason": result.reason,
                         "reason_code": result.reason_code,
-                        "reason_params": result.reason_params,
+                        "reason_params": {
+                            **result.reason_params,
+                            **(
+                                {"interface_name": getattr(result, "interface_name", None)}
+                                if getattr(result, "interface_name", None)
+                                else {}
+                            ),
+                        },
+                        **(
+                            {"interface_name": getattr(result, "interface_name", None)}
+                            if getattr(result, "interface_name", None)
+                            else {}
+                        ),
+                        **(
+                            {"command": getattr(result, "command", None)}
+                            if getattr(result, "command", None)
+                            else {}
+                        ),
                     }
                     for check_type, result in check_results
                 ],

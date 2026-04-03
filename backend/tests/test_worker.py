@@ -540,6 +540,44 @@ async def test_build_wan_checker_passes_interface_binding_to_ping_and_http(monke
 
 
 @pytest.mark.asyncio
+async def test_build_wan_checker_includes_interface_binding_and_command_in_check_events(monkeypatch):
+    class PingCheck:
+        type = "ping"
+        enabled = True
+        targets = ["223.5.5.5"]
+        timeout_seconds = 3
+
+    class WanConfig:
+        interface_name = "wan"
+        checks = [PingCheck()]
+        check_mode = "all"
+
+    async def fake_run_ping(_target: str, _timeout_seconds: int, **kwargs):
+        return type(
+            "PingResult",
+            (),
+            {
+                "ok": True,
+                "reason": "ping ok",
+                "reason_code": "monitor.check.ping.ok",
+                "reason_params": {"target": "223.5.5.5"},
+                "command": ["ping", "-I", "wan", "-c", "1", "-W", "3", "223.5.5.5"],
+                "interface_name": kwargs.get("interface_name"),
+            },
+        )()
+
+    monkeypatch.setattr("wan_monitor.monitor.runtime.run_ping", fake_run_ping)
+
+    checker = build_wan_checker(lambda: {"interface": [{"interface": "wan"}]})
+    result = await checker(WanConfig())
+
+    assert result.ok is True
+    assert result.events[0]["interface_name"] == "wan"
+    assert result.events[0]["command"] == ["ping", "-I", "wan", "-c", "1", "-W", "3", "223.5.5.5"]
+    assert result.events[0]["reason_params"]["interface_name"] == "wan"
+
+
+@pytest.mark.asyncio
 async def test_worker_publishes_every_enabled_check_result_before_recovery():
     class WanConfig:
         id = "wan-main"

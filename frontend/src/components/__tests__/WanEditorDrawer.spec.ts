@@ -391,3 +391,35 @@ test("renders interface selector options instead of a free-text interface input"
   expect(options).toEqual(["wan", "fiber_primary"]);
   expect(wrapper.find('input[type="text"][name="interface_name"]').exists()).toBe(false);
 });
+
+test("keeps unsaved draft edits when the same wan receives runtime-only refreshes", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const wrapper = mount(WanEditorDrawer, {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        teleport: true,
+      },
+    },
+    props: {
+      open: true,
+      wan: createWan(),
+      availableInterfaces,
+    },
+  });
+
+  await wrapper.get('[name="display_name"]').setValue("Edited WAN");
+
+  await wrapper.setProps({
+    wan: createWan({
+      current_ip: "198.51.100.10",
+      running: true,
+      display_name: "Main WAN",
+    }),
+  });
+  await nextTick();
+
+  expect((wrapper.get('[name="display_name"]').element as HTMLInputElement).value).toBe("Edited WAN");
+});
