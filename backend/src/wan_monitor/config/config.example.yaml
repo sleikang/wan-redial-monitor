@@ -21,6 +21,7 @@ wans:
     enabled: true
     display_name: Main WAN
     interface_name: wan
+    device_name: eth0
     check_interval_seconds: 10
     failure_threshold: 3
     cooldown_seconds: 60
