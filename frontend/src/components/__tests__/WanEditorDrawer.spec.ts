@@ -399,6 +399,9 @@ test("creates a unique id for each new wan draft", async () => {
 
   const secondDraft = wrapper.findComponent(WanEditorDrawer).props("wan") as WanConfig;
   expect(secondDraft.id).not.toBe(firstId);
+  expect(firstId.startsWith("wan-")).toBe(true);
+  expect(firstId).not.toContain("fiber-primary");
+  expect(secondDraft.id).not.toContain("fiber-primary");
 });
 
 test("renders interface selector options instead of a free-text interface input", () => {

@@ -123,17 +123,16 @@ const availableNewInterfaces = computed(() =>
   ),
 );
 
-function generateWanDraftId(interfaceName: string): string {
-  const slug = interfaceName.replace(/[^a-z0-9]+/gi, "-").toLowerCase().replace(/^-+|-+$/g, "") || "wan";
+function generateWanDraftId(): string {
   const timestamp = Date.now().toString(36);
   const randomSuffix = Math.random().toString(36).slice(2, 8);
-  return `wan-${slug}-${timestamp}-${randomSuffix}`;
+  return `wan-${timestamp}-${randomSuffix}`;
 }
 
 function createDraftWan(interfaceName: string): WanConfig {
   const connectionMode = global.value.system_connection.mode;
   return {
-    id: generateWanDraftId(interfaceName),
+    id: generateWanDraftId(),
     enabled: false,
     display_name: interfaceName,
     interface_name: interfaceName,
