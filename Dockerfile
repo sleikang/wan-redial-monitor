@@ -10,7 +10,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM --platform=$TARGETPLATFORM python:3.12-alpine3.21 AS runtime
+FROM python:3.12-alpine3.21 AS runtime
 ARG WAN_MONITOR_VERSION=0.1.0
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
