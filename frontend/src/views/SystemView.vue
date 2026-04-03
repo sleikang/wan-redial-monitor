@@ -8,11 +8,11 @@
     />
     <div class="route-workspace route-workspace--fill system-view__scroll panel-scroll-y">
       <div class="system-view__stack">
-        <div class="route-grid route-grid--paired">
+        <div class="route-grid route-grid--paired system-view__row">
           <InterfaceDiscoveryPanel />
           <SystemStatusPanel />
         </div>
-        <div class="route-grid route-grid--paired">
+        <div class="route-grid route-grid--paired system-view__row">
           <ConfigFilePanel />
           <MaintenancePanel />
         </div>
@@ -78,5 +78,13 @@ const statusLabel = computed(() => {
   display: grid;
   gap: var(--compact-gap);
   align-content: start;
+}
+
+.system-view__row {
+  align-items: stretch;
+}
+
+.system-view__row > * {
+  height: 100%;
 }
 </style>
