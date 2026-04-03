@@ -6,7 +6,7 @@
       :subtitle="t(resolvedLocale, 'page.systemSubtitle')"
       :status="statusLabel"
     />
-    <div class="route-workspace">
+    <div class="route-workspace route-workspace--fill route-workspace--scroll panel-scroll-y">
       <div class="route-grid route-grid--paired">
         <InterfaceDiscoveryPanel />
         <SystemStatusPanel />
@@ -61,3 +61,9 @@ const statusLabel = computed(() => {
   return t(resolvedLocale.value, "page.systemStatus");
 });
 </script>
+
+<style scoped>
+.route-workspace--fill {
+  min-height: 0;
+}
+</style>

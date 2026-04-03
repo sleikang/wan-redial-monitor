@@ -170,8 +170,9 @@ const selectedEventRecoveryDetailsText = computed(() => {
 
 .log-detail-panel--fixed-height {
   grid-template-rows: auto minmax(0, 1fr) auto;
-  min-height: min(64vh, 880px);
-  max-height: min(64vh, 880px);
+  height: 100%;
+  min-height: 0;
+  max-height: none;
 }
 
 .log-detail-panel__header {

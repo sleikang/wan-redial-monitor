@@ -72,8 +72,10 @@ watch(
 
 <style scoped>
 .monitor-overview {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 18px;
+  min-height: 100%;
 }
 
 .monitor-overview__pager {
@@ -114,6 +116,10 @@ watch(
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+}
+
+.monitor-overview :deep(.event-stream) {
+  margin-top: auto;
 }
 
 @media (max-width: 1260px) {

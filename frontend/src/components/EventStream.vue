@@ -98,6 +98,7 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 .event-stream--compact {
   gap: 12px;
   padding: 14px 16px;
+  margin-top: 0;
 }
 
 .event-stream__header {

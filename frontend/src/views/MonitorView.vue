@@ -6,7 +6,7 @@
       :subtitle="t(resolvedLocale, 'app.subtitle')"
       :status="statusLabel"
     />
-    <div class="route-workspace">
+    <div class="route-workspace route-workspace--fill">
       <MonitorOverview />
     </div>
   </section>
@@ -51,3 +51,9 @@ const statusLabel = computed(() => {
   return t(resolvedLocale.value, "page.monitorStatus");
 });
 </script>
+
+<style scoped>
+.route-workspace--fill {
+  min-height: 0;
+}
+</style>

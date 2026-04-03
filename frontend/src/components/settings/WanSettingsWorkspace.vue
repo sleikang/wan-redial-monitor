@@ -243,17 +243,21 @@ async function handleWanRemove(wanToRemove: WanConfig) {
   display: grid;
   grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
+  min-height: 100%;
 }
 
 .wan-settings-workspace__sidebar,
 .wan-settings-workspace__main {
   min-width: 0;
+  min-height: 0;
 }
 
 .wan-settings-workspace__sidebar {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 16px;
+  height: 100%;
   padding: 20px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
@@ -284,6 +288,11 @@ async function handleWanRemove(wanToRemove: WanConfig) {
 .wan-settings-workspace__list {
   display: grid;
   gap: 10px;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
 
 .wan-settings-workspace__wan,
@@ -318,7 +327,9 @@ async function handleWanRemove(wanToRemove: WanConfig) {
 
 .wan-settings-workspace__main {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 18px;
+  height: 100%;
 }
 
 .wan-settings-workspace__tabs {
@@ -347,6 +358,21 @@ async function handleWanRemove(wanToRemove: WanConfig) {
 .wan-settings-workspace__tab:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.wan-settings-workspace__list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.wan-settings-workspace__list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.wan-settings-workspace__list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
+  background-clip: padding-box;
 }
 
 @media (max-width: 900px) {

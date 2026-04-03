@@ -312,7 +312,10 @@ function submit() {
   display: grid;
   gap: 20px;
   align-content: start;
-  padding: 22px;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: 22px 18px 22px 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
   background: rgba(255, 255, 255, 0.18);
@@ -356,6 +359,21 @@ function submit() {
 .global-settings-card__form {
   display: grid;
   gap: 12px;
+}
+
+.global-settings-card::-webkit-scrollbar {
+  width: 10px;
+}
+
+.global-settings-card::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.global-settings-card::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
+  background-clip: padding-box;
 }
 
 .global-settings-card__footer {

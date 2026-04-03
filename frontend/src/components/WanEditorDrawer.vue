@@ -369,7 +369,8 @@ const DrawerContent = defineComponent({
 
 .drawer-panel--inline {
   width: 100%;
-  height: auto;
+  height: 100%;
+  min-height: 0;
   padding: 16px;
   border: 1px solid var(--surface-border);
   border-radius: 28px;

@@ -7,7 +7,7 @@
       :status="statusLabel"
     />
 
-    <div class="route-workspace">
+    <div class="route-workspace route-workspace--fill">
       <LogFilters />
       <div class="route-grid route-grid--detail">
         <LogList />
@@ -62,3 +62,9 @@ const statusLabel = computed(() => {
   return t(resolvedLocale.value, "page.logsStatus");
 });
 </script>
+
+<style scoped>
+.route-workspace--fill {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+</style>

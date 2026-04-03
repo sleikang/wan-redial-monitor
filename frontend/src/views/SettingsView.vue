@@ -6,7 +6,9 @@
       :subtitle="t(resolvedLocale, 'page.settingsSubtitle')"
       :status="statusLabel"
     />
-    <WanSettingsWorkspace />
+    <div class="route-workspace route-workspace--fill">
+      <WanSettingsWorkspace />
+    </div>
   </section>
 </template>
 
@@ -49,3 +51,9 @@ const statusLabel = computed(() => {
   return t(resolvedLocale.value, "page.settingsStatus");
 });
 </script>
+
+<style scoped>
+.route-workspace--fill {
+  min-height: 0;
+}
+</style>

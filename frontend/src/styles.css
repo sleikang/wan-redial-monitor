@@ -77,10 +77,12 @@ a {
 }
 
 .app-shell {
+  --shell-padding: clamp(16px, 3.2vw, 28px);
   min-height: 100vh;
-  padding: clamp(16px, 3.2vw, 28px);
+  min-height: 100dvh;
+  padding: var(--shell-padding);
   display: grid;
-  place-items: start center;
+  place-items: center;
   position: relative;
   overflow: clip;
   isolation: isolate;
@@ -88,9 +90,10 @@ a {
 
 .app-shell__layout {
   width: min(100%, 1280px);
+  min-height: calc(100dvh - (var(--shell-padding) * 2));
   display: grid;
   grid-template-columns: minmax(188px, 214px) minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
   gap: 18px;
   position: relative;
   isolation: isolate;
@@ -99,15 +102,18 @@ a {
 .app-shell__content {
   width: min(100%, 1024px);
   display: grid;
+  height: 100%;
   gap: 18px;
   min-width: 0;
+  min-height: 0;
+  align-content: stretch;
   position: relative;
   z-index: 1;
 }
 
 .app-shell__nav {
   position: sticky;
-  top: 18px;
+  top: var(--shell-padding);
   display: grid;
   align-self: start;
   z-index: 3;
@@ -239,6 +245,7 @@ a {
   position: relative;
   isolation: isolate;
   z-index: 0;
+  min-height: 0;
 }
 
 .route-view::after {
@@ -261,19 +268,62 @@ a {
   gap: var(--compact-gap);
   position: relative;
   z-index: 1;
+  min-height: 0;
+}
+
+.route-workspace--fill {
+  height: 100%;
+}
+
+.route-workspace--scroll {
+  overflow: auto;
+  padding-right: 4px;
 }
 
 .route-grid {
   display: grid;
   gap: var(--compact-gap);
+  min-height: 0;
 }
 
 .route-grid--paired {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
 }
 
 .route-grid--detail {
   grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.92fr);
+  align-items: stretch;
+}
+
+.panel-scroll-y {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
+}
+
+.panel-scroll-y::-webkit-scrollbar {
+  width: 10px;
+}
+
+.panel-scroll-y::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.panel-scroll-y::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
+  background-clip: padding-box;
+}
+
+@media (min-width: 721px) {
+  .route-view {
+    min-height: calc(100dvh - (var(--shell-padding) * 2));
+    max-height: calc(100dvh - (var(--shell-padding) * 2));
+    grid-template-rows: auto minmax(0, 1fr);
+  }
 }
 
 .page-header {
@@ -401,11 +451,14 @@ h1 {
 
 @media (max-width: 720px) {
   .app-shell {
+    --shell-padding: 12px;
     padding: 12px 12px calc(92px + env(safe-area-inset-bottom));
+    place-items: start center;
   }
 
   .app-shell__layout {
     width: 100%;
+    min-height: auto;
     grid-template-columns: 1fr;
     gap: 12px;
   }
@@ -445,6 +498,7 @@ h1 {
   .route-view {
     padding: 14px;
     border-radius: 22px;
+    max-height: none;
   }
 
   .route-grid--paired,
