@@ -64,7 +64,9 @@
           </div>
           <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.currentIp") }}</dt>
-            <dd>{{ item.currentIp ?? t(resolvedLocale, "system.interfaces.unavailable") }}</dd>
+            <dd class="system-panel__value-scroll">
+              <span>{{ item.currentIp ?? t(resolvedLocale, "system.interfaces.unavailable") }}</span>
+            </dd>
           </div>
           <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.running") }}</dt>
@@ -381,11 +383,34 @@ watch(
 }
 
 @media (max-width: 720px) {
-  .system-panel__managed,
+  .system-panel {
+    gap: 12px;
+    padding: 14px;
+    border-radius: 22px;
+  }
+
+  .system-panel h2 {
+    font-size: 1rem;
+  }
+
+  .system-panel__summary,
+  .system-panel__empty,
+  .system-panel__capabilities dt,
+  .system-panel__capabilities dd,
+  .system-panel__meta dt,
+  .system-panel__meta dd,
+  .interface-card__details dd {
+    font-size: 0.76rem;
+  }
+
+  .interface-card__details dt,
+  .interface-card__eyebrow,
+  .system-panel__eyebrow {
+    font-size: 0.62rem;
+  }
+
   .interface-pager {
-    display: grid;
-    grid-template-columns: 1fr;
-    justify-content: stretch;
+    justify-content: flex-end;
   }
 
   .system-panel__capabilities,
@@ -397,6 +422,23 @@ watch(
 }
 
 @media (max-width: 560px) {
+  .system-panel__value-scroll {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+
+  .system-panel__value-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .system-panel__value-scroll > span {
+    display: inline-block;
+    min-width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
   .system-panel__capabilities,
   .interface-grid,
   .interface-card__details,

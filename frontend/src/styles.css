@@ -512,16 +512,30 @@ h1 {
   }
 
   .page-header {
+    position: relative;
     grid-template-columns: 1fr;
+    padding-right: 92px;
   }
 
   .page-header__status {
-    justify-content: flex-start;
+    position: absolute;
+    top: 0;
+    right: 0;
+    justify-content: flex-end;
+  }
+
+  .page-header__status-pill {
+    margin-top: 0;
+  }
+
+  .status-pill {
+    gap: 6px;
+    padding: 7px 10px;
+    font-size: 0.76rem;
   }
 }
 
 @media (max-width: 560px) {
-  .route-grid--paired,
   .route-grid--detail,
   .dashboard-grid {
     grid-template-columns: 1fr;

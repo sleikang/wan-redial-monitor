@@ -218,6 +218,43 @@ function toolLabel(tool: string): string {
 }
 
 @media (max-width: 720px) {
+  .system-panel {
+    gap: 14px;
+    padding: 14px;
+    border-radius: 22px;
+  }
+
+  .system-panel h2 {
+    font-size: 1rem;
+  }
+
+  .system-panel__eyebrow {
+    font-size: 0.62rem;
+  }
+
+  .system-panel__summary,
+  .system-status-meta dt,
+  .system-status-meta dd,
+  .status-card p {
+    font-size: 0.76rem;
+  }
+
+  .status-card {
+    padding: 12px;
+    border-radius: 18px;
+  }
+
+  .status-card strong {
+    font-size: 1.05rem;
+  }
+
+  .system-status-grid,
+  .system-status-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
   .system-status-grid,
   .system-status-meta {
     grid-template-columns: 1fr;

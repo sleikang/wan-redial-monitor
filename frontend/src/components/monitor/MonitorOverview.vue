@@ -129,6 +129,30 @@ watch(
 }
 
 @media (max-width: 920px) {
+  .monitor-overview {
+    gap: 14px;
+  }
+
+  .monitor-overview__pager {
+    gap: 8px;
+  }
+
+  .monitor-overview__pager-button {
+    width: 30px;
+    height: 30px;
+  }
+
+  .monitor-overview__pager-label {
+    font-size: 0.72rem;
+  }
+
+  .monitor-overview__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 420px) {
   .monitor-overview__grid {
     grid-template-columns: 1fr;
   }

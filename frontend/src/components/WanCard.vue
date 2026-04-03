@@ -4,7 +4,7 @@
     :class="[`wan-card--${tone}`, { 'wan-card--selected': selected, 'wan-card--compact': compact }]"
   >
     <header class="wan-card__header">
-      <div>
+      <div class="wan-card__header-main">
         <p class="wan-card__eyebrow">{{ t(resolvedLocale, "wan.card.eyebrow") }}</p>
         <h2>{{ wan.display_name }}</h2>
       </div>
@@ -25,7 +25,9 @@
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "wan.card.currentIp") }}</dt>
-        <dd>{{ wan.current_ip || t(resolvedLocale, "wan.card.unavailable") }}</dd>
+        <dd class="wan-card__value-scroll">
+          <span>{{ wan.current_ip || t(resolvedLocale, "wan.card.unavailable") }}</span>
+        </dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "wan.card.failures") }}</dt>
@@ -138,6 +140,10 @@ const recoveryLabel = computed(() =>
   gap: 12px;
 }
 
+.wan-card__header-main {
+  min-width: 0;
+}
+
 .wan-card__eyebrow {
   margin: 0 0 6px;
   font-size: 0.72rem;
@@ -237,6 +243,7 @@ const recoveryLabel = computed(() =>
   margin: 0;
   font-size: 0.96rem;
   font-weight: 600;
+  min-width: 0;
 }
 
 .wan-card--compact .wan-card__details dt {
@@ -249,6 +256,74 @@ const recoveryLabel = computed(() =>
 }
 
 @media (max-width: 720px) {
+  .wan-card {
+    gap: 12px;
+    padding: 14px;
+    border-radius: 20px;
+  }
+
+  .wan-card__eyebrow {
+    margin-bottom: 4px;
+    font-size: 0.64rem;
+  }
+
+  .wan-card h2 {
+    font-size: 1rem;
+  }
+
+  .wan-card__status {
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+
+  .wan-card__details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+
+  .wan-card__details dt {
+    margin-bottom: 2px;
+    font-size: 0.64rem;
+  }
+
+  .wan-card__details dd {
+    font-size: 0.8rem;
+  }
+
+  .wan-card__value-scroll {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+
+  .wan-card__value-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wan-card__value-scroll > span {
+    display: inline-block;
+    min-width: 100%;
+  }
+
+  .wan-card__dot {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--success) 16%, transparent);
+  }
+
+  .wan-card--watching .wan-card__dot {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  .wan-card--paused .wan-card__dot {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--muted) 10%, transparent);
+  }
+
+  .wan-card--missing .wan-card__dot,
+  .wan-card--unhealthy .wan-card__dot {
+    box-shadow: 0 0 0 5px rgba(197, 90, 17, 0.14);
+  }
+}
+
+@media (max-width: 420px) {
   .wan-card__details {
     grid-template-columns: 1fr;
   }
