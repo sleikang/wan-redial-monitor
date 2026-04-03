@@ -105,7 +105,13 @@ def test_get_events_returns_items(tmp_path: Path):
     request, response = SanicTestClient(app).get("/api/events")
 
     assert response.status_code == 200
-    assert response.json == {"items": [], "next_cursor": None, "has_more": False, "total": 0}
+    assert response.json == {
+        "items": [],
+        "next_cursor": None,
+        "has_more": False,
+        "total": 0,
+        "filtered_total": 0,
+    }
 
 
 def test_events_endpoint_returns_buffer(tmp_path: Path):
@@ -150,6 +156,78 @@ def test_events_endpoint_returns_next_page_with_cursor(tmp_path: Path):
     assert response.json["has_more"] is False
     assert response.json["next_cursor"] is None
     assert response.json["total"] == 3
+
+
+def test_events_endpoint_filters_before_pagination_and_reports_filtered_total(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
+    app.ctx.event_bus.events = [
+        {
+            "type": "check_result",
+            "wan_id": "wan-main",
+            "ok": True,
+            "reason": "ping ok: 223.5.5.5",
+            "timestamp": "2026-04-03T09:00:00Z",
+        },
+        {
+            "type": "recovery_started",
+            "wan_id": "wan-main",
+            "ok": False,
+            "reason": "redial started",
+            "timestamp": "2026-04-03T09:01:00Z",
+        },
+        {
+            "type": "check_result",
+            "wan_id": "wan-backup",
+            "ok": False,
+            "reason": "ping failed: 223.5.5.5",
+            "timestamp": "2026-04-03T09:02:00Z",
+        },
+        {
+            "type": "check_result",
+            "wan_id": "wan-main",
+            "ok": False,
+            "reason": "ping failed: 1.1.1.1",
+            "timestamp": "2026-04-03T09:03:00Z",
+        },
+    ]
+
+    request, response = SanicTestClient(app).get(
+        "/api/events?limit=1&type=check_result&outcome=error&search=223.5.5.5"
+    )
+
+    assert response.status_code == 200
+    assert response.json["items"] == [
+        {
+            "type": "check_result",
+            "wan_id": "wan-backup",
+            "ok": False,
+            "reason": "ping failed: 223.5.5.5",
+            "timestamp": "2026-04-03T09:02:00Z",
+        }
+    ]
+    assert response.json["has_more"] is False
+    assert response.json["next_cursor"] is None
+    assert response.json["total"] == 4
+    assert response.json["filtered_total"] == 1
+
+
+def test_events_endpoint_supports_oldest_first_sort_for_filtered_results(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
+    app.ctx.event_bus.events = [
+        {"type": "check_result", "ok": True, "timestamp": "2026-04-03T09:00:00Z"},
+        {"type": "check_result", "ok": False, "timestamp": "2026-04-03T09:01:00Z"},
+        {"type": "check_result", "ok": False, "timestamp": "2026-04-03T09:02:00Z"},
+    ]
+
+    request, response = SanicTestClient(app).get("/api/events?outcome=error&sort=asc")
+
+    assert response.status_code == 200
+    assert [item["timestamp"] for item in response.json["items"]] == [
+        "2026-04-03T09:01:00Z",
+        "2026-04-03T09:02:00Z",
+    ]
+    assert response.json["total"] == 3
+    assert response.json["filtered_total"] == 2
 
 
 def test_events_endpoint_rejects_invalid_pagination_query(tmp_path: Path):

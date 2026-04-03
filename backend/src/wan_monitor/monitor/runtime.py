@@ -20,6 +20,7 @@ class AggregatedCheckResult(CheckResult):
 
 def build_wan_checker(
     interface_dump_provider: Callable[[], object],
+    executor: Any | None = None,
 ) -> Callable[[object], asyncio.Future[CheckResult]]:
     async def checker(wan_config: object) -> CheckResult:
         current_ip = _resolve_current_ip(interface_dump_provider, getattr(wan_config, "interface_name"))
@@ -33,11 +34,13 @@ def build_wan_checker(
                 result = await _run_ping_check(
                     check,
                     interface_name=getattr(wan_config, "interface_name"),
+                    executor=executor,
                 )
             elif getattr(check, "type", "") == "http":
                 result = await _run_http_check(
                     check,
                     interface_name=getattr(wan_config, "interface_name"),
+                    executor=executor,
                 )
             elif getattr(check, "type", "") == "ip_regex":
                 result = evaluate_ip_regex(
@@ -144,8 +147,9 @@ def build_monitor_task_factory(
     event_bus: Any,
     interface_dump_provider: Callable[[], object],
     fingerprint_value: Callable[[object], object],
+    system_executor: Any | None = None,
 ) -> Callable[[object], RunningMonitorTask]:
-    checker = build_wan_checker(interface_dump_provider)
+    checker = build_wan_checker(interface_dump_provider, executor=system_executor)
 
     def task_factory(config: object) -> RunningMonitorTask:
         worker = WanMonitorWorker(
@@ -206,12 +210,13 @@ def _resolve_current_ip(
     return None
 
 
-async def _run_ping_check(check: object, *, interface_name: str) -> CheckResult:
+async def _run_ping_check(check: object, *, interface_name: str, executor: Any | None = None) -> CheckResult:
     last_result: CheckResult | None = None
     for target in getattr(check, "targets", []):
         result = await run_ping(
             target,
             getattr(check, "timeout_seconds", 3),
+            executor=executor,
             tool="ping",
             interface_name=interface_name,
         )
@@ -221,7 +226,7 @@ async def _run_ping_check(check: object, *, interface_name: str) -> CheckResult:
     return last_result or CheckResult.from_code(False, "monitor.check.ping.failed", target="unknown")
 
 
-async def _run_http_check(check: object, *, interface_name: str) -> CheckResult:
+async def _run_http_check(check: object, *, interface_name: str, executor: Any | None = None) -> CheckResult:
     last_result: CheckResult | None = None
     allowed_status_codes = list(getattr(check, "allowed_status_codes", [200, 204]))
     for url in getattr(check, "urls", []):
@@ -229,6 +234,7 @@ async def _run_http_check(check: object, *, interface_name: str) -> CheckResult:
             url,
             getattr(check, "timeout_seconds", 5),
             allowed_status_codes,
+            executor=executor,
             tool="uclient-fetch",
             interface_name=interface_name,
         )

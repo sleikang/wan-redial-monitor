@@ -11,6 +11,14 @@ export type HttpTool = "uclient-fetch" | "wget" | "curl";
 export type RecoveryTool = "ifupdown" | "ubus";
 
 export const WAN_EVENT_KEY = Symbol("wan-event-key");
+export type EventOutcomeFilter = "all" | "ok" | "error";
+export type EventSortOrder = "desc" | "asc";
+export interface EventFilters {
+  search: string;
+  outcome: EventOutcomeFilter;
+  type: string;
+  sort: EventSortOrder;
+}
 
 export type CheckType = "ping" | "http" | "ip_regex";
 export type CheckMode = "all" | "any";
@@ -130,6 +138,7 @@ export interface PaginatedEventsResponse {
   next_cursor: string | null;
   has_more: boolean;
   total: number;
+  filtered_total: number;
 }
 
 export interface WanStatus extends WanConfig {

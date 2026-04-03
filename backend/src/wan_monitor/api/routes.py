@@ -57,6 +57,10 @@ def build_api_blueprint() -> Blueprint:
         event_bus = request.app.ctx.event_bus
         raw_limit = request.args.get("limit")
         raw_cursor = request.args.get("cursor")
+        search = request.args.get("search", "")
+        outcome = request.args.get("outcome", "all")
+        event_type = request.args.get("type", "all")
+        sort = request.args.get("sort", "desc")
         try:
             limit = int(raw_limit) if raw_limit is not None else 50
             cursor = int(raw_cursor) if raw_cursor is not None else 0
@@ -64,7 +68,19 @@ def build_api_blueprint() -> Blueprint:
             return error_response(request, status=400, code="request.invalid_query")
         if limit <= 0 or cursor < 0:
             return error_response(request, status=400, code="request.invalid_query")
-        return json(serialize_paginated_events(event_bus.snapshot(), cursor=cursor, limit=limit))
+        if outcome not in {"all", "ok", "error"} or sort not in {"asc", "desc"}:
+            return error_response(request, status=400, code="request.invalid_query")
+        return json(
+            serialize_paginated_events(
+                event_bus.snapshot(),
+                cursor=cursor,
+                limit=limit,
+                search=search,
+                outcome=outcome,
+                event_type=event_type,
+                sort=sort,
+            )
+        )
 
     @blueprint.get("/stream")
     async def stream_events(request: Request):

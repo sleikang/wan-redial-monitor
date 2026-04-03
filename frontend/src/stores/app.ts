@@ -18,6 +18,7 @@ import type {
   AppFeedback,
   AppConfigPayload,
   CheckMode,
+  EventFilters,
   GlobalConfig,
   HttpCheckConfig,
   InterfaceDiscoverySource,
@@ -215,12 +216,35 @@ function normalizeEventsPage(payload: Partial<PaginatedEventsResponse> | { items
   const nextCursor = payload && "next_cursor" in payload ? payload.next_cursor ?? null : null;
   const hasMore = payload && "has_more" in payload ? payload.has_more ?? false : false;
   const total = payload && "total" in payload ? payload.total ?? (payload.items?.length ?? 0) : (payload?.items?.length ?? 0);
+  const filteredTotal =
+    payload && "filtered_total" in payload
+      ? payload.filtered_total ?? total
+      : total;
   return {
     items: payload?.items ?? [],
     next_cursor: nextCursor,
     has_more: hasMore,
     total,
+    filtered_total: filteredTotal,
   };
+}
+
+function defaultEventFilters(): EventFilters {
+  return {
+    search: "",
+    outcome: "all",
+    type: "all",
+    sort: "desc",
+  };
+}
+
+function isDefaultEventFilters(filters: EventFilters): boolean {
+  return (
+    filters.search === "" &&
+    filters.outcome === "all" &&
+    filters.type === "all" &&
+    filters.sort === "desc"
+  );
 }
 
 function dedupeEvents(events: WanEvent[]): WanEvent[] {
@@ -488,6 +512,8 @@ export const useAppStore = defineStore("app", {
     eventsNextCursor: null as string | null,
     eventsHasMore: false,
     eventsTotal: 0,
+    eventsFilteredTotal: 0,
+    eventFilters: defaultEventFilters() as EventFilters,
     eventsLoadingInitial: false,
     eventsLoadingMore: false,
     selectedWanId: null as string | null,
@@ -667,10 +693,16 @@ export const useAppStore = defineStore("app", {
       this.eventsNextCursor = normalized.next_cursor;
       this.eventsHasMore = normalized.has_more;
       this.eventsTotal = normalized.total;
+      this.eventsFilteredTotal = normalized.filtered_total;
     },
     appendEvent(event: WanEvent) {
-      this.events = prependLiveEvent(this.events, event, this.global.event_buffer_size);
       this.eventsTotal = Math.min(this.eventsTotal + 1, this.global.event_buffer_size);
+      if (!isDefaultEventFilters(this.eventFilters)) {
+        void this.loadEventsPage(null, this.eventFilters);
+        return;
+      }
+      this.events = prependLiveEvent(this.events, event, this.global.event_buffer_size);
+      this.eventsFilteredTotal = Math.min(this.eventsFilteredTotal + 1, this.global.event_buffer_size);
     },
     applyRuntimeEvent(event: WanEvent) {
       if (!event.wan_id) {
@@ -853,7 +885,7 @@ export const useAppStore = defineStore("app", {
     },
     async refreshSystemDetails() {
       const [eventsResult, statusResult, runtimeResult, configFileResult, maintenanceResult] = await Promise.allSettled([
-        fetchEvents({ limit: 50, cursor: null }),
+        fetchEvents({ limit: 50, cursor: null, ...this.eventFilters }),
         fetchStatus(),
         fetchSystemRuntime(),
         fetchSystemConfigFile(),
@@ -892,15 +924,16 @@ export const useAppStore = defineStore("app", {
       this.runtimeStatusRefreshPromise = promise;
       return promise;
     },
-    async loadEventsPage(cursor: string | null = null) {
+    async loadEventsPage(cursor: string | null = null, filters: EventFilters | null = null) {
       if (cursor === null) {
         this.eventsLoadingInitial = true;
+        this.eventFilters = { ...(filters ?? this.eventFilters) };
       } else {
         this.eventsLoadingMore = true;
       }
 
       try {
-        const page = await fetchEvents({ limit: 50, cursor });
+        const page = await fetchEvents({ limit: 50, cursor, ...this.eventFilters });
         this.setEventsPage(page, cursor);
       } finally {
         this.eventsLoadingInitial = false;

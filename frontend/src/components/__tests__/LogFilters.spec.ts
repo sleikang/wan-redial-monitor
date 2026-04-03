@@ -1,17 +1,35 @@
 import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import LogFilters from "../logs/LogFilters.vue";
+import * as api from "../../lib/api";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
 import { useLogsStore } from "../../stores/logs";
 
-beforeEach(() => {
-  setActivePinia(createPinia());
+vi.mock("../../lib/api", async () => {
+  const actual = await vi.importActual<typeof import("../../lib/api")>("../../lib/api");
+  return {
+    ...actual,
+    fetchEvents: vi.fn(),
+  };
 });
 
-test("keeps the selected event stable when filters change and new events arrive in chronological order", () => {
+beforeEach(() => {
+  setActivePinia(createPinia());
+  vi.mocked(api.fetchEvents).mockReset();
+  vi.mocked(api.fetchEvents).mockResolvedValue({
+    items: [],
+    next_cursor: null,
+    has_more: false,
+    total: 0,
+    filtered_total: 0,
+  });
+});
+
+test("keeps the selected event stable when new events arrive in chronological order", () => {
   const appStore = useAppStore();
   appStore.setEvents([
     {
@@ -76,24 +94,10 @@ test("keeps the selected event stable when filters change and new events arrive 
   expect(logsStore.selectedEvent?.timestamp).toBe("2026-04-01T08:00:00Z");
   expect(new Set(logsStore.annotatedEvents.map((item) => item.key)).size).toBe(4);
 
-  logsStore.search = "2026-04-01T08:00:00Z";
-  expect(logsStore.filteredEvents).toHaveLength(2);
-  expect(logsStore.selectedEvent?.timestamp).toBe("2026-04-01T08:00:00Z");
-
-  logsStore.search = "healthy";
-  expect(logsStore.filteredEvents).toHaveLength(3);
-  expect(logsStore.selectedEvent?.timestamp).toBe("2026-04-01T08:00:00Z");
-
-  logsStore.typeFilter = "recovery_failed";
-  expect(logsStore.filteredEvents).toHaveLength(0);
-  expect(logsStore.selectedEvent?.timestamp).toBe("2026-04-01T08:00:00Z");
-
-  logsStore.typeFilter = "all";
-  logsStore.search = "";
   expect(logsStore.selectedEvent?.timestamp).toBe("2026-04-01T08:00:00Z");
 });
 
-test("supports toggling between newest-first and oldest-first order", () => {
+test("mirrors the loaded event order from the backend", () => {
   const appStore = useAppStore();
   appStore.setEvents([
     {
@@ -110,14 +114,10 @@ test("supports toggling between newest-first and oldest-first order", () => {
 
   const logsStore = useLogsStore();
 
-  expect(logsStore.filteredEvents.map((event) => event.type)).toEqual(["second", "first"]);
-
-  logsStore.setSortOrder("asc");
-
   expect(logsStore.filteredEvents.map((event) => event.type)).toEqual(["first", "second"]);
 });
 
-test("updates outcome and type filters through the glass select controls", async () => {
+test("updates filters through the controls and reloads the filtered event page from the backend", async () => {
   const pinia = createPinia();
   setActivePinia(pinia);
 
@@ -143,6 +143,7 @@ test("updates outcome and type filters through the glass select controls", async
   ]);
 
   const logsStore = useLogsStore();
+  const appStoreLoadEventsPage = vi.spyOn(appStore, "loadEventsPage").mockResolvedValue(undefined);
 
   const wrapper = mount(LogFilters, {
     attachTo: document.body,
@@ -164,6 +165,13 @@ test("updates outcome and type filters through the glass select controls", async
 
   await triggers[2].trigger("click");
   (document.body.querySelector('[data-glass-select-option="asc"]') as HTMLButtonElement)?.click();
+  await nextTick();
   expect(logsStore.sortOrder).toBe("asc");
+  expect(appStoreLoadEventsPage).toHaveBeenLastCalledWith(null, {
+    search: "",
+    outcome: "error",
+    type: "recovery_failed",
+    sort: "asc",
+  });
   wrapper.unmount();
 });

@@ -841,22 +841,39 @@ test("loadEventsPage stores cursor metadata and appends older events", async () 
       next_cursor: "2",
       has_more: true,
       total: 3,
+      filtered_total: 3,
     })
     .mockResolvedValueOnce({
       items: [{ type: "event-old" }],
       next_cursor: null,
       has_more: false,
       total: 3,
+      filtered_total: 3,
     });
 
   await store.loadEventsPage();
   await store.loadMoreEvents();
 
-  expect(api.fetchEvents).toHaveBeenNthCalledWith(1, { limit: 50, cursor: null });
-  expect(api.fetchEvents).toHaveBeenNthCalledWith(2, { limit: 50, cursor: "2" });
+  expect(api.fetchEvents).toHaveBeenNthCalledWith(1, {
+    limit: 50,
+    cursor: null,
+    search: "",
+    outcome: "all",
+    type: "all",
+    sort: "desc",
+  });
+  expect(api.fetchEvents).toHaveBeenNthCalledWith(2, {
+    limit: 50,
+    cursor: "2",
+    search: "",
+    outcome: "all",
+    type: "all",
+    sort: "desc",
+  });
   expect(store.events.map((event) => event.type)).toEqual(["event-new", "event-middle", "event-old"]);
   expect(store.eventsHasMore).toBe(false);
   expect(store.eventsNextCursor).toBeNull();
+  expect(store.eventsFilteredTotal).toBe(3);
 });
 
 test("receiveStreamEvent prepends live events without losing paged history state", async () => {
@@ -866,6 +883,7 @@ test("receiveStreamEvent prepends live events without losing paged history state
     next_cursor: "1",
     has_more: true,
     total: 2,
+    filtered_total: 2,
   });
 
   await store.loadEventsPage();
@@ -884,6 +902,7 @@ test("receiveStreamEvent keeps buffered total in sync instead of creating a synt
     next_cursor: "1",
     has_more: true,
     total: 3,
+    filtered_total: 3,
   });
 
   await store.loadEventsPage();
@@ -891,4 +910,33 @@ test("receiveStreamEvent keeps buffered total in sync instead of creating a synt
 
   expect(store.events.length).toBe(2);
   expect(store.eventsTotal).toBe(3);
+});
+
+test("loadEventsPage forwards server-side log filters and stores filtered totals", async () => {
+  const store = useAppStore();
+  api.fetchEvents.mockResolvedValueOnce({
+    items: [{ type: "check_result", ok: false }],
+    next_cursor: null,
+    has_more: false,
+    total: 1000,
+    filtered_total: 400,
+  });
+
+  await store.loadEventsPage(null, {
+    search: "223.5.5.5",
+    outcome: "error",
+    type: "check_result",
+    sort: "asc",
+  });
+
+  expect(api.fetchEvents).toHaveBeenCalledWith({
+    limit: 50,
+    cursor: null,
+    search: "223.5.5.5",
+    outcome: "error",
+    type: "check_result",
+    sort: "asc",
+  });
+  expect(store.eventsTotal).toBe(1000);
+  expect(store.eventsFilteredTotal).toBe(400);
 });

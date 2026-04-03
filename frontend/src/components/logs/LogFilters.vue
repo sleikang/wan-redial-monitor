@@ -54,17 +54,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { storeToRefs } from "pinia";
 
 import { t } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale";
+import { useAppStore } from "../../stores/app";
 import { useLogsStore } from "../../stores/logs";
 import GlassSelect from "../ui/GlassSelect.vue";
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
+const appStore = useAppStore();
 const logsStore = useLogsStore();
 const { search, outcomeFilter, sortOrder, typeFilter } = storeToRefs(logsStore);
 const { eventTypes } = storeToRefs(logsStore);
@@ -92,6 +94,15 @@ const onTypeFilterChange = (value: string) => {
 const onSortOrderChange = (value: string) => {
   sortOrder.value = value as typeof sortOrder.value;
 };
+
+watch([search, outcomeFilter, typeFilter, sortOrder], () => {
+  void appStore.loadEventsPage(null, {
+    search: search.value.trim(),
+    outcome: outcomeFilter.value,
+    type: typeFilter.value,
+    sort: sortOrder.value,
+  });
+});
 </script>
 
 <style scoped>

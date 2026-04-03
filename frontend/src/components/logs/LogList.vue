@@ -3,7 +3,7 @@
     <div class="log-list__header">
       <h2>{{ t(resolvedLocale, "logs.list.title") }}</h2>
       <p class="log-list__summary">
-        {{ t(resolvedLocale, "logs.list.summary", { loaded: events.length, total: filteredEvents.length }) }}
+        {{ t(resolvedLocale, "logs.list.summary", { loaded: events.length, total: eventsFilteredTotal }) }}
       </p>
     </div>
 
@@ -66,7 +66,7 @@ const { filteredEvents } = storeToRefs(logsStore);
 const { selectedEventKey } = storeToRefs(logsStore);
 const { selectEvent } = logsStore;
 const appStore = useAppStore();
-const { events, eventsHasMore, eventsLoadingMore } = storeToRefs(appStore);
+const { events, eventsFilteredTotal, eventsHasMore, eventsLoadingMore } = storeToRefs(appStore);
 const annotatedFilteredEvents = computed(() =>
   filteredEvents.value.map((event) => ({
     event,

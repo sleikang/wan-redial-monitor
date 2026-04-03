@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -32,17 +33,56 @@ def serialize_paginated_events(
     *,
     cursor: int,
     limit: int,
+    search: str = "",
+    outcome: str = "all",
+    event_type: str = "all",
+    sort: str = "desc",
 ) -> dict[str, Any]:
-    ordered = [dict(event) for event in events][::-1]
-    page = ordered[cursor : cursor + limit]
+    items = [dict(event) for event in events]
+    total = len(items)
+    ordered = sort_events(items, sort=sort)
+    filtered = filter_events(ordered, search=search, outcome=outcome, event_type=event_type)
+    page = filtered[cursor : cursor + limit]
     next_cursor = cursor + limit
-    has_more = next_cursor < len(ordered)
+    has_more = next_cursor < len(filtered)
     return {
         "items": page,
         "next_cursor": str(next_cursor) if has_more else None,
         "has_more": has_more,
-        "total": len(ordered),
+        "total": total,
+        "filtered_total": len(filtered),
     }
+
+
+def sort_events(events: list[dict[str, Any]], *, sort: str = "desc") -> list[dict[str, Any]]:
+    if sort == "asc":
+        return list(events)
+    return list(reversed(events))
+
+
+def filter_events(
+    events: Iterable[Mapping[str, Any]],
+    *,
+    search: str = "",
+    outcome: str = "all",
+    event_type: str = "all",
+) -> list[dict[str, Any]]:
+    normalized_search = search.strip().lower()
+    filtered: list[dict[str, Any]] = []
+    for event in events:
+        payload = dict(event)
+        if event_type != "all" and payload.get("type") != event_type:
+            continue
+        if outcome == "ok" and payload.get("ok") is not True:
+            continue
+        if outcome == "error" and payload.get("ok") is not False:
+            continue
+        if normalized_search:
+            haystack = json.dumps(payload, ensure_ascii=False, sort_keys=True).lower()
+            if normalized_search not in haystack:
+                continue
+        filtered.append(payload)
+    return filtered
 
 
 def serialize_interfaces(

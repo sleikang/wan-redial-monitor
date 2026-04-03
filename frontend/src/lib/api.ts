@@ -1,5 +1,6 @@
 import type {
   AppConfigPayload,
+  EventFilters,
   PaginatedEventsResponse,
   SystemInterfacesResponse,
   SystemConfigFileMetadata,
@@ -75,13 +76,25 @@ export function patchWan(wanId: string, patch: Partial<WanConfigPayload>) {
   });
 }
 
-export function fetchEvents(params: { limit?: number; cursor?: string | null } = {}) {
+export function fetchEvents(params: { limit?: number; cursor?: string | null } & Partial<EventFilters> = {}) {
   const search = new URLSearchParams();
   if (params.limit !== undefined) {
     search.set("limit", String(params.limit));
   }
-  if (params.cursor) {
+  if (params.cursor !== undefined && params.cursor !== null) {
     search.set("cursor", params.cursor);
+  }
+  if (params.search) {
+    search.set("search", params.search);
+  }
+  if (params.outcome && params.outcome !== "all") {
+    search.set("outcome", params.outcome);
+  }
+  if (params.type && params.type !== "all") {
+    search.set("type", params.type);
+  }
+  if (params.sort && params.sort !== "desc") {
+    search.set("sort", params.sort);
   }
   const suffix = search.size > 0 ? `?${search.toString()}` : "";
   return requestJson<PaginatedEventsResponse>(`/events${suffix}`);

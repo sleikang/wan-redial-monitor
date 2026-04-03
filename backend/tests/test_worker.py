@@ -529,14 +529,17 @@ async def test_build_wan_checker_passes_interface_binding_to_ping_and_http(monke
     monkeypatch.setattr("wan_monitor.monitor.runtime.run_ping", fake_run_ping)
     monkeypatch.setattr("wan_monitor.monitor.runtime.run_http", fake_run_http)
 
-    checker = build_wan_checker(lambda: {"interface": [{"interface": "wan"}]})
+    executor = object()
+    checker = build_wan_checker(lambda: {"interface": [{"interface": "wan"}]}, executor=executor)
     result = await checker(WanConfig())
 
     assert result.ok is True
     assert captured["ping"]["interface_name"] == "wan"
     assert captured["ping"]["tool"] == "ping"
+    assert captured["ping"]["executor"] is executor
     assert captured["http"]["interface_name"] == "wan"
     assert captured["http"]["tool"] == "uclient-fetch"
+    assert captured["http"]["executor"] is executor
 
 
 @pytest.mark.asyncio

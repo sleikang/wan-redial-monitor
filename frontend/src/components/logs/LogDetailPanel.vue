@@ -1,5 +1,5 @@
 <template>
-  <section class="log-detail-panel" aria-label="Event details">
+  <section class="log-detail-panel log-detail-panel--fixed-height" aria-label="Event details">
     <div class="log-detail-panel__header">
       <h2>{{ t(resolvedLocale, "logs.detail.title") }}</h2>
       <p v-if="selectedEvent" class="log-detail-panel__summary">
@@ -134,11 +134,18 @@ const selectedEventCommandsText = computed(() => {
   display: grid;
   gap: 16px;
   align-content: start;
+  align-self: start;
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
   background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(16px) saturate(150%);
+}
+
+.log-detail-panel--fixed-height {
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: min(64vh, 880px);
+  max-height: min(64vh, 880px);
 }
 
 .log-detail-panel__header {
@@ -162,6 +169,17 @@ const selectedEventCommandsText = computed(() => {
 .log-detail-panel__meta {
   display: grid;
   gap: 12px;
+}
+
+.log-detail-panel__body {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
 
 .log-detail-panel__meta > div {
@@ -191,5 +209,20 @@ const selectedEventCommandsText = computed(() => {
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.log-detail-panel__body::-webkit-scrollbar {
+  width: 10px;
+}
+
+.log-detail-panel__body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.log-detail-panel__body::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
+  background-clip: padding-box;
 }
 </style>

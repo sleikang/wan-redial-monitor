@@ -43,7 +43,7 @@ test("requests the next event page when scrolled near the bottom", async () => {
   expect(loadMoreEvents).toHaveBeenCalledTimes(1);
 });
 
-test("shows loaded and filtered event totals in the summary", () => {
+test("shows loaded and filtered event totals from backend metadata in the summary", () => {
   const pinia = createPinia();
   setActivePinia(pinia);
 
@@ -55,10 +55,10 @@ test("shows loaded and filtered event totals in the summary", () => {
     { type: "event-1", timestamp: "2026-04-03T09:00:00Z", ok: true } as never,
     { type: "event-2", timestamp: "2026-04-03T09:01:00Z" } as never,
   ];
+  appStore.eventsFilteredTotal = 400;
 
   const logsStore = useLogsStore();
   logsStore.selectEvent(appStore.events[0]);
-  logsStore.setOutcomeFilter("ok");
 
   const wrapper = mount(LogList, {
     global: {
@@ -66,5 +66,5 @@ test("shows loaded and filtered event totals in the summary", () => {
     },
   });
 
-  expect(wrapper.text()).toContain("2 loaded / 1 filtered");
+  expect(wrapper.text()).toContain("2 loaded / 400 filtered");
 });

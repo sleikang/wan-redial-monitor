@@ -194,6 +194,7 @@ def create_app(
                 event_bus=app.ctx.event_bus,
                 interface_dump_provider=provider,
                 fingerprint_value=lambda value: tuple(sorted(vars(value).items())) if hasattr(value, "__dict__") else value,
+                system_executor=system_executor,
             )
             if enable_monitoring
             else None
