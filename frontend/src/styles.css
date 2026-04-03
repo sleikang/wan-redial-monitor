@@ -452,7 +452,11 @@ h1 {
 @media (max-width: 720px) {
   .app-shell {
     --shell-padding: 12px;
-    padding: 12px 12px calc(92px + env(safe-area-inset-bottom));
+    --mobile-nav-reserve: calc(108px + env(safe-area-inset-bottom));
+    padding:
+      var(--shell-padding)
+      var(--shell-padding)
+      calc(var(--mobile-nav-reserve) - var(--shell-padding));
     place-items: start center;
   }
 
@@ -498,7 +502,10 @@ h1 {
   .route-view {
     padding: 14px;
     border-radius: 22px;
-    max-height: none;
+    min-height: calc(100dvh - (var(--shell-padding) * 2) - var(--mobile-nav-reserve));
+    max-height: calc(100dvh - (var(--shell-padding) * 2) - var(--mobile-nav-reserve));
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
   }
 
   .route-grid--paired,
@@ -536,8 +543,7 @@ h1 {
 }
 
 @media (max-width: 560px) {
-  .route-grid--detail,
-  .dashboard-grid {
+  .route-grid--detail {
     grid-template-columns: 1fr;
   }
 }

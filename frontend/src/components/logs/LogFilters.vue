@@ -108,6 +108,7 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
 <style scoped>
 .log-filters {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 16px;
   align-content: start;
   padding: 16px;
@@ -132,6 +133,7 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
   grid-template-columns: minmax(220px, 1.35fr) repeat(3, minmax(148px, 0.82fr)) minmax(136px, auto);
   gap: 12px;
   align-items: end;
+  min-height: 0;
 }
 
 .log-filters__field {
@@ -211,12 +213,36 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
 
 @media (max-width: 720px) {
   .log-filters {
+    height: 100%;
     padding: 14px;
     border-radius: 22px;
   }
 
   .log-filters h2 {
     font-size: 1rem;
+  }
+
+  .log-filters__controls {
+    overflow: auto;
+    align-content: start;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
+  }
+
+  .log-filters__controls::-webkit-scrollbar {
+    width: 10px;
+  }
+
+  .log-filters__controls::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .log-filters__controls::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
+    background-clip: padding-box;
   }
 }
 </style>

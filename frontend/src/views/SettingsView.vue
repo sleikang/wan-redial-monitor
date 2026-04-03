@@ -56,4 +56,10 @@ const statusLabel = computed(() => {
 .route-workspace--fill {
   min-height: 0;
 }
+
+@media (max-width: 720px) {
+  .route-workspace--fill {
+    overflow: hidden;
+  }
+}
 </style>

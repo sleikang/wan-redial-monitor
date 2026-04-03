@@ -66,6 +66,18 @@
         </button>
       </div>
 
+      <div
+        v-if="selectedSettingsTab === 'wan' && !creatingWan && wanSelectorOptions.length > 0"
+        class="wan-settings-workspace__mobile-selector"
+      >
+        <GlassSelect
+          :label="t(resolvedLocale, 'settings.workspace.wanTab')"
+          :model-value="selectedWanId ?? wanSelectorOptions[0]?.value ?? ''"
+          :options="wanSelectorOptions"
+          @update:model-value="selectWan"
+        />
+      </div>
+
       <GlobalSettingsCard
         v-if="selectedSettingsTab === 'global' && !creatingWan"
         :global="global"
@@ -100,6 +112,7 @@ import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
 import type { GlobalConfig, WanConfig, WanConfigPayload } from "../../types";
 import WanEditorDrawer from "../WanEditorDrawer.vue";
+import GlassSelect from "../ui/GlassSelect.vue";
 import GlobalSettingsCard from "./GlobalSettingsCard.vue";
 
 const appStore = useAppStore();
@@ -124,6 +137,12 @@ const availableNewInterfaces = computed(() =>
   discoveredInterfaceItems.value.filter(
     (item) => !wans.value.some((wan) => wan.interface_name === item.interface_name),
   ),
+);
+const wanSelectorOptions = computed(() =>
+  wans.value.map((wan) => ({
+    value: wan.id,
+    label: wan.display_name,
+  })),
 );
 
 function generateWanDraftId(): string {
@@ -337,16 +356,22 @@ async function handleWanRemove(wanToRemove: WanConfig) {
   grid-template-rows: auto minmax(0, 1fr);
   gap: 18px;
   height: 100%;
+  min-height: 0;
 }
 
 .wan-settings-workspace__tabs {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   padding: 8px;
-  border-radius: 999px;
+  border-radius: 24px;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid var(--surface-border);
   backdrop-filter: blur(18px) saturate(160%);
+}
+
+.wan-settings-workspace__mobile-selector {
+  display: none;
 }
 
 .wan-settings-workspace__tab {
@@ -385,6 +410,14 @@ async function handleWanRemove(wanToRemove: WanConfig) {
 @media (max-width: 900px) {
   .wan-settings-workspace {
     grid-template-columns: 1fr;
+  }
+
+  .wan-settings-workspace__sidebar {
+    display: none;
+  }
+
+  .wan-settings-workspace__mobile-selector {
+    display: block;
   }
 }
 </style>

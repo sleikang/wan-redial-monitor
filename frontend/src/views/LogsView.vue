@@ -18,7 +18,6 @@
           :aria-pressed="mobilePanel === panel.id"
           @click="mobilePanel = panel.id"
         >
-          <span class="logs-mobile-switcher__dot"></span>
           <span class="logs-mobile-switcher__label">{{ panel.label }}</span>
         </button>
       </div>
@@ -158,6 +157,11 @@ watch(selectedEventKey, (value) => {
 </script>
 
 <style scoped>
+.route-view--logs,
+.route-workspace--fill {
+  overflow: hidden;
+}
+
 .route-workspace--fill {
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -175,28 +179,24 @@ watch(selectedEventKey, (value) => {
 
 @media (max-width: 720px) {
   .logs-mobile-switcher {
-    display: inline-flex;
-    align-self: center;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
     padding: 8px;
-    border-radius: 999px;
-    border: 1px solid color-mix(in srgb, var(--surface-border) 90%, rgba(255, 255, 255, 0.14));
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08)),
-      rgba(255, 255, 255, 0.08);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.18),
-      0 16px 40px rgba(16, 33, 63, 0.12);
-    backdrop-filter: blur(22px) saturate(165%);
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--surface-border);
+    backdrop-filter: blur(18px) saturate(160%);
   }
 
   .logs-mobile-switcher__tab {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 10px 16px;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: 18px;
     background: transparent;
     color: var(--muted);
     cursor: pointer;
@@ -209,37 +209,28 @@ watch(selectedEventKey, (value) => {
 
   .logs-mobile-switcher__tab--active {
     color: var(--text);
-    border-color: color-mix(in srgb, var(--accent) 34%, var(--surface-border));
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.12)),
-      color-mix(in srgb, var(--accent-soft) 40%, rgba(255, 255, 255, 0.1));
-  }
-
-  .logs-mobile-switcher__dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--muted) 68%, transparent);
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent);
-  }
-
-  .logs-mobile-switcher__tab--active .logs-mobile-switcher__dot {
-    background: var(--accent);
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent);
+    background: rgba(255, 255, 255, 0.22);
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
   }
 
   .logs-mobile-switcher__label {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 700;
   }
 
   .logs-mobile-panel {
     display: none;
+    height: 100%;
     min-height: 0;
   }
 
   .logs-mobile-panel--active {
-    display: block;
+    display: grid;
+  }
+
+  .logs-mobile-panel--active > * {
+    height: 100%;
+    min-height: 0;
   }
 
   .logs-desktop-grid {

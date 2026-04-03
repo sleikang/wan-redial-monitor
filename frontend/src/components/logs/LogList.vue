@@ -109,7 +109,13 @@ function syncLoadMoreObserver() {
 
   loadMoreObserver = new IntersectionObserver(
     (entries) => {
-      if (entries.some((entry) => entry.isIntersecting) && eventsHasMore.value && !eventsLoadingMore.value) {
+      if (
+        entries.some((entry) => entry.isIntersecting)
+        && eventsHasMore.value
+        && !eventsLoadingMore.value
+        && listRef.value
+        && listRef.value.scrollHeight > listRef.value.clientHeight + 48
+      ) {
         void appStore.loadMoreEvents();
       }
     },
