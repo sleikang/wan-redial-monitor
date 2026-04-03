@@ -15,6 +15,10 @@
         v-for="action in actions"
         :key="action.id"
         class="maintenance-button"
+        :class="{
+          'maintenance-button--supported': action.supported && !action.running,
+          'maintenance-button--running': action.running,
+        }"
         :disabled="!action.supported || action.running"
         type="button"
         @click="void runAction(action.id)"
@@ -122,8 +126,13 @@ async function runAction(actionId: SystemMaintenanceActionId) {
   background: rgba(255, 255, 255, 0.16);
   color: var(--muted);
   text-align: left;
-  cursor: not-allowed;
-  opacity: 0.76;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
 }
 
 .maintenance-button span,
@@ -134,5 +143,18 @@ async function runAction(actionId: SystemMaintenanceActionId) {
 .maintenance-button span {
   font-weight: 700;
   color: var(--text);
+}
+
+.maintenance-button--supported:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--surface-border));
+  background: color-mix(in srgb, var(--accent-soft) 24%, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 12px 24px rgba(16, 33, 63, 0.08);
+}
+
+.maintenance-button--running,
+.maintenance-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.76;
 }
 </style>

@@ -253,6 +253,6 @@ const selectedEventRecoveryDetailsText = computed(() => {
 }
 
 .log-detail-panel__footer-spacer {
-  min-height: 2.5rem;
+  min-height: 1.5rem;
 }
 </style>

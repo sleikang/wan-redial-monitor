@@ -51,7 +51,7 @@ That means:
 - for `host` mode, `ip`, `ping`, `curl`, and `ubus` are the supported local tools
 - for `host` mode with `ubus`, the image already contains the `ubus` client, but you must share the host's ubus socket into the container
 
-The System page in the web console shows the active connection mode, selected tools, and command discovery diagnostics so you can verify the deployment matches your expectations.
+The System page in the web console shows the active connection mode, selected tools, and command discovery diagnostics so you can verify the deployment matches your expectations. The same page also exposes the maintenance actions directly; there is no extra feature flag you need to enable first.
 
 ## Runtime Model
 
@@ -225,6 +225,22 @@ The compose file assumes:
 If you want to manage a different router over SSH, you usually do **not** need to change the compose file. Start the container first, then configure the SSH target from the web UI in `Settings -> Global`.
 
 If you want local `host` mode to use `ubus`, uncomment the optional `/var/run/ubus` volume in the compose example before starting the service.
+
+## System Maintenance Actions
+
+The `System -> Maintenance` panel is available by default and exposes three actions:
+
+- `Reload runtime state`: reloads the current config file and rebuilds the runtime context
+- `Restart monitor loop`: reapplies the current WAN configuration to the monitoring supervisor
+- `Create config backup`: writes a timestamped `.bak` file next to the active config file
+
+These buttons call the backend APIs directly:
+
+- `POST /api/system/maintenance/reload-runtime`
+- `POST /api/system/maintenance/restart-monitoring`
+- `POST /api/system/maintenance/create-backup`
+
+Buttons are only disabled while an action is running, and the page refreshes system metadata after completion.
 
 ## Health Verification
 

@@ -198,10 +198,10 @@ function onScroll(event: Event) {
 }
 
 .log-list__footer-slot {
-  min-height: 2.5rem;
+  min-height: 1.5rem;
   display: flex;
   align-items: flex-end;
-  padding-bottom: 0.25rem;
+  padding: 0 16px 0.25rem;
 }
 
 .log-list__items::-webkit-scrollbar {
