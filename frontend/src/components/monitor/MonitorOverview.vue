@@ -34,7 +34,7 @@
       />
     </div>
 
-    <EventStream :items="streamEvents" compact :max-items="1" show-all-link />
+    <EventStream :items="streamEvents" :total-count="eventsTotal" compact :max-items="1" show-all-link />
   </section>
 </template>
 
@@ -51,7 +51,7 @@ import WanCard from "../WanCard.vue";
 const PAGE_SIZE = 8;
 
 const appStore = useAppStore();
-const { events, wans } = storeToRefs(appStore);
+const { events, eventsTotal, wans } = storeToRefs(appStore);
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 

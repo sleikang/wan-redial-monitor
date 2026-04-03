@@ -46,6 +46,7 @@ const DEFAULT_GLOBAL: GlobalConfig = {
   event_buffer_size: 200,
   command_timeout_seconds: 20,
   default_cooldown_seconds: 60,
+  locale_mode: "auto",
   system_connection: {
     mode: "host",
     ssh: {
@@ -72,6 +73,7 @@ function cloneDefaultGlobal(): GlobalConfig {
     event_buffer_size: DEFAULT_GLOBAL.event_buffer_size,
     command_timeout_seconds: DEFAULT_GLOBAL.command_timeout_seconds,
     default_cooldown_seconds: DEFAULT_GLOBAL.default_cooldown_seconds,
+    locale_mode: DEFAULT_GLOBAL.locale_mode,
     system_connection: {
       mode: DEFAULT_GLOBAL.system_connection.mode,
       ssh: {
@@ -100,6 +102,7 @@ function normalizeGlobalConfig(config: Partial<GlobalConfig> | undefined): Globa
     event_buffer_size: config?.event_buffer_size ?? defaults.event_buffer_size,
     command_timeout_seconds: config?.command_timeout_seconds ?? defaults.command_timeout_seconds,
     default_cooldown_seconds: config?.default_cooldown_seconds ?? defaults.default_cooldown_seconds,
+    locale_mode: config?.locale_mode ?? defaults.locale_mode,
     system_connection: {
       mode: config?.system_connection?.mode ?? defaults.system_connection.mode,
       ssh: {
@@ -326,6 +329,7 @@ function toGlobalConfigPayload(config: AppConfigPayload["global"]): AppConfigPay
     event_buffer_size: config.event_buffer_size,
     command_timeout_seconds: config.command_timeout_seconds,
     default_cooldown_seconds: config.default_cooldown_seconds,
+    locale_mode: config.locale_mode,
     system_connection: {
       mode: config.system_connection.mode,
       ssh: {
@@ -692,6 +696,7 @@ export const useAppStore = defineStore("app", {
   actions: {
     setConfig(config: AppConfigPayload) {
       this.global = normalizeGlobalForMode(config.global);
+      useLocaleStore().setLocaleMode(this.global.locale_mode ?? "auto");
       this.wans = mergeWanRuntimeState(
         this.wans,
         config.wans.map((wan) => normalizeWanForMode(wan, this.global.system_connection.mode)),

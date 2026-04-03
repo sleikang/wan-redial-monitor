@@ -33,6 +33,7 @@ function createGlobalConfig() {
     event_buffer_size: 200,
     command_timeout_seconds: 20,
     default_cooldown_seconds: 60,
+    locale_mode: "auto" as const,
     system_connection: {
       mode: "host" as const,
       ssh: {

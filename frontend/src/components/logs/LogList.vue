@@ -1,5 +1,5 @@
 <template>
-  <section class="log-list" aria-label="Event list">
+  <section class="log-list log-list--fixed-height" aria-label="Event list">
     <div class="log-list__header">
       <h2>{{ t(resolvedLocale, "logs.list.title") }}</h2>
       <p class="log-list__summary">
@@ -37,12 +37,14 @@
       </li>
     </ul>
 
-    <p v-if="eventsLoadingMore" class="log-list__footer">
-      {{ t(resolvedLocale, "logs.list.loadingMore") }}
-    </p>
-    <p v-else-if="!eventsHasMore && filteredEvents.length > 0" class="log-list__footer">
-      {{ t(resolvedLocale, "logs.list.end") }}
-    </p>
+    <div class="log-list__footer-slot">
+      <p v-if="eventsLoadingMore" class="log-list__footer">
+        {{ t(resolvedLocale, "logs.list.loadingMore") }}
+      </p>
+      <p v-else-if="!eventsHasMore && filteredEvents.length > 0" class="log-list__footer">
+        {{ t(resolvedLocale, "logs.list.end") }}
+      </p>
+    </div>
   </section>
 </template>
 
@@ -98,6 +100,12 @@ function onScroll(event: Event) {
   backdrop-filter: blur(16px) saturate(150%);
 }
 
+.log-list--fixed-height {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-height: min(64vh, 880px);
+  max-height: min(64vh, 880px);
+}
+
 .log-list__header {
   display: flex;
   align-items: baseline;
@@ -125,7 +133,7 @@ function onScroll(event: Event) {
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: min(64vh, 880px);
+  min-height: 0;
   overflow: auto;
   padding-right: 4px;
   scrollbar-width: thin;
@@ -186,6 +194,12 @@ function onScroll(event: Event) {
   flex-wrap: wrap;
   gap: 12px;
   font-size: 0.84rem;
+}
+
+.log-list__footer-slot {
+  min-height: 2.5rem;
+  display: flex;
+  align-items: flex-end;
 }
 
 .log-list__items::-webkit-scrollbar {

@@ -45,11 +45,18 @@
         <pre>{{ selectedEventCommandsText }}</pre>
       </section>
 
+      <section v-if="selectedEventReasonParamsText" class="log-detail-panel__payload">
+        <h3>{{ t(resolvedLocale, "logs.detail.reasonParams") }}</h3>
+        <pre>{{ selectedEventReasonParamsText }}</pre>
+      </section>
+
       <section class="log-detail-panel__payload">
         <h3>{{ t(resolvedLocale, "logs.detail.raw") }}</h3>
         <pre>{{ payload }}</pre>
       </section>
     </div>
+
+    <div class="log-detail-panel__footer-spacer" aria-hidden="true"></div>
   </section>
 </template>
 
@@ -127,6 +134,13 @@ const selectedEventCommandsText = computed(() => {
     .filter((line): line is string => Boolean(line));
   return lines.length > 0 ? lines.join("\n") : null;
 });
+const selectedEventReasonParamsText = computed(() => {
+  const params = selectedEvent.value?.reason_params;
+  if (!params || typeof params !== "object" || Object.keys(params).length === 0) {
+    return null;
+  }
+  return JSON.stringify(formatPayloadValue(params), null, 2);
+});
 </script>
 
 <style scoped>
@@ -143,7 +157,7 @@ const selectedEventCommandsText = computed(() => {
 }
 
 .log-detail-panel--fixed-height {
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: min(64vh, 880px);
   max-height: min(64vh, 880px);
 }
@@ -224,5 +238,9 @@ const selectedEventCommandsText = computed(() => {
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
   background-clip: padding-box;
+}
+
+.log-detail-panel__footer-spacer {
+  min-height: 2.5rem;
 }
 </style>

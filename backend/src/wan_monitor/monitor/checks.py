@@ -27,27 +27,41 @@ def _result(
     return result
 
 
-def evaluate_ip_regex(current_ip: str | None, mode: str, patterns: list[str]) -> CheckResult:
+def evaluate_ip_regex(
+    current_ip: str | None,
+    mode: str,
+    patterns: list[str],
+    *,
+    ipv4_only: bool = False,
+) -> CheckResult:
     if not current_ip:
         return _result(False, "monitor.check.ip_regex.no_ip")
 
-    matched = any(re.search(pattern, current_ip) for pattern in patterns)
+    matched_pattern = next((pattern for pattern in patterns if re.search(pattern, current_ip)), None)
+    matched = matched_pattern is not None
+    shared_params = {
+        "current_ip": current_ip,
+        "mode": mode,
+        "patterns": patterns,
+        "matched_pattern": matched_pattern,
+        "ipv4_only": ipv4_only,
+    }
 
     if mode == "deny":
         if matched:
             return _result(
                 False,
                 "monitor.check.ip_regex.deny_matched",
-                current_ip=current_ip,
+                **shared_params,
             )
-        return _result(True, "monitor.check.ip_regex.deny_not_matched")
+        return _result(True, "monitor.check.ip_regex.deny_not_matched", **shared_params)
 
     if matched:
-        return _result(True, "monitor.check.ip_regex.allow_matched")
+        return _result(True, "monitor.check.ip_regex.allow_matched", **shared_params)
     return _result(
         False,
         "monitor.check.ip_regex.allow_not_matched",
-        current_ip=current_ip,
+        **shared_params,
     )
 
 

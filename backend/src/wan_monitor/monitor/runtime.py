@@ -57,6 +57,7 @@ def build_wan_checker(
                     current_ip=current_ip,
                     mode=getattr(check, "mode"),
                     patterns=list(getattr(check, "patterns", [])),
+                    ipv4_only=bool(getattr(check, "ipv4_only", False)),
                 )
             else:
                 continue

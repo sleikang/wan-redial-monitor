@@ -29,6 +29,7 @@ test("shows only the newest compact event and a +N logs link when maxItems is 1"
         { type: "config_backup_created", message: "backup ready" },
         { type: "monitoring_restarted", message: "older event" },
       ],
+      totalCount: 50,
       maxItems: 1,
       showAllLink: true,
     },
@@ -36,7 +37,7 @@ test("shows only the newest compact event and a +N logs link when maxItems is 1"
 
   expect(wrapper.text()).toContain("config_saved");
   expect(wrapper.text()).not.toContain("monitoring_restarted");
-  expect(wrapper.text()).toContain("+2 more in logs");
+  expect(wrapper.text()).toContain("+49 more in logs");
   expect(wrapper.find('a[href="/logs"]').exists()).toBe(true);
 });
 

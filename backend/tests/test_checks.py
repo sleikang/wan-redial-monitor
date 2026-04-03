@@ -14,7 +14,13 @@ def test_ip_regex_deny_fails_on_private_prefix():
     result = evaluate_ip_regex(current_ip="10.12.0.8", mode="deny", patterns=[r"^10\."])
     assert result.ok is False
     assert result.reason_code == "monitor.check.ip_regex.deny_matched"
-    assert result.reason_params == {"current_ip": "10.12.0.8"}
+    assert result.reason_params == {
+        "current_ip": "10.12.0.8",
+        "mode": "deny",
+        "patterns": [r"^10\."],
+        "matched_pattern": r"^10\.",
+        "ipv4_only": False,
+    }
     assert result.translated_reason("zh-CN") == "IP 10.12.0.8 命中了拒绝规则。"
 
 
@@ -23,7 +29,13 @@ def test_ip_regex_allow_passes_on_matching_prefix():
     assert result.ok is True
     assert result.reason == "Matched an allow rule."
     assert result.reason_code == "monitor.check.ip_regex.allow_matched"
-    assert result.reason_params == {}
+    assert result.reason_params == {
+        "current_ip": "100.64.1.2",
+        "mode": "allow",
+        "patterns": [r"^100\.64\."],
+        "matched_pattern": r"^100\.64\.",
+        "ipv4_only": False,
+    }
 
 
 @pytest.mark.asyncio

@@ -583,6 +583,44 @@ async def test_build_wan_checker_includes_interface_binding_and_command_in_check
 
 
 @pytest.mark.asyncio
+async def test_build_wan_checker_includes_ip_regex_reason_details():
+    class IpRegexCheck:
+        type = "ip_regex"
+        enabled = True
+        mode = "allow"
+        patterns = ["^10\\.10\\.11\\."]
+        ipv4_only = True
+
+    class WanConfig:
+        interface_name = "wan1"
+        checks = [IpRegexCheck()]
+        check_mode = "all"
+
+    checker = build_wan_checker(
+        lambda: {
+            "interface": [
+                {
+                    "interface": "wan1",
+                    "device": "eth0",
+                    "ipv4-address": [{"address": "10.10.11.10"}],
+                }
+            ]
+        }
+    )
+    result = await checker(WanConfig())
+
+    assert result.ok is True
+    assert result.events[0]["check_type"] == "ip_regex"
+    assert result.events[0]["reason_params"] == {
+        "current_ip": "10.10.11.10",
+        "mode": "allow",
+        "patterns": ["^10\\.10\\.11\\."],
+        "matched_pattern": "^10\\.10\\.11\\.",
+        "ipv4_only": True,
+    }
+
+
+@pytest.mark.asyncio
 async def test_worker_publishes_every_enabled_check_result_before_recovery():
     class WanConfig:
         id = "wan-main"

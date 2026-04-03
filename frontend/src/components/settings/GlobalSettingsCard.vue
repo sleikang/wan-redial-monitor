@@ -39,6 +39,15 @@
         />
       </BaseField>
 
+      <BaseField :label="t(resolvedLocale, 'settings.global.language')" required>
+        <GlassSelect
+          :label="t(resolvedLocale, 'settings.global.language')"
+          :model-value="draft.locale_mode ?? 'auto'"
+          :options="localeModeOptions"
+          @update:model-value="draft.locale_mode = $event as typeof draft.locale_mode"
+        />
+      </BaseField>
+
       <BaseField :label="t(resolvedLocale, 'settings.global.connectionMode')" required>
         <GlassSelect
           data-test="connection-mode"
@@ -150,7 +159,7 @@
 import { storeToRefs } from "pinia";
 import { computed, reactive, watch } from "vue";
 
-import { t } from "../../i18n";
+import { t, type LocaleMode } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale";
 import type { GlobalConfig } from "../../types";
 import BaseField from "../ui/BaseField.vue";
@@ -173,6 +182,14 @@ const connectionModeOptions = computed(() => [
   { value: "host", label: t(resolvedLocale.value, "settings.global.connectionMode.host") },
   { value: "ssh", label: t(resolvedLocale.value, "settings.global.connectionMode.ssh") },
 ]);
+
+const localeModeOptions = computed(() => {
+  const modes: LocaleMode[] = ["auto", "zh-CN", "en-US"];
+  return modes.map((mode) => ({
+    value: mode,
+    label: t(resolvedLocale.value, `locale.${mode}` as never),
+  }));
+});
 
 const sshAuthTypeOptions = computed(() => [
   { value: "password", label: t(resolvedLocale.value, "settings.global.sshAuthType.password") },
@@ -209,6 +226,7 @@ function applyGlobal(target: GlobalConfig, value: GlobalConfig) {
   target.event_buffer_size = value.event_buffer_size;
   target.command_timeout_seconds = value.command_timeout_seconds;
   target.default_cooldown_seconds = value.default_cooldown_seconds;
+  target.locale_mode = value.locale_mode;
   target.system_connection.mode = value.system_connection.mode;
   target.system_connection.ssh.host = value.system_connection.ssh.host;
   target.system_connection.ssh.port = value.system_connection.ssh.port;
@@ -229,6 +247,7 @@ function cloneGlobal(value: GlobalConfig): GlobalConfig {
     event_buffer_size: value.event_buffer_size,
     command_timeout_seconds: value.command_timeout_seconds,
     default_cooldown_seconds: value.default_cooldown_seconds,
+    locale_mode: value.locale_mode,
     system_connection: {
       mode: value.system_connection.mode,
       ssh: {

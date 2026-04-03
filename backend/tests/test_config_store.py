@@ -45,3 +45,21 @@ wans: []
     assert config.global_settings.system_connection.mode.value == "host"
     assert repaired["global"]["system_connection"]["ssh"]["port"] == 22
     assert repaired["global"]["tooling"]["http"] == "curl"
+
+
+def test_load_repairs_missing_locale_mode_with_auto(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+global:
+  event_buffer_size: 250
+wans: []
+""".strip(),
+        encoding="utf-8",
+    )
+
+    config = ConfigStore.load(config_path)
+    repaired = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+
+    assert config.global_settings.locale_mode == "auto"
+    assert repaired["global"]["locale_mode"] == "auto"

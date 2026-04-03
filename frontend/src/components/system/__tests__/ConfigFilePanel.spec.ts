@@ -13,6 +13,7 @@ function createGlobalConfig(): GlobalConfig {
     event_buffer_size: 200,
     command_timeout_seconds: 20,
     default_cooldown_seconds: 60,
+    locale_mode: "auto",
     system_connection: {
       mode: "host",
       ssh: {
@@ -30,7 +31,7 @@ function createGlobalConfig(): GlobalConfig {
       ping: "ping",
       http: "curl",
       restart_interface: "ubus",
-      redial: "ubus",
+      redial: "ifup",
     },
   };
 }

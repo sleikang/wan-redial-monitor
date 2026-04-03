@@ -68,3 +68,28 @@ test("shows loaded and filtered event totals from backend metadata in the summar
 
   expect(wrapper.text()).toContain("2 loaded / 400 filtered");
 });
+
+test("keeps a reserved footer slot so list height stays aligned with the detail panel", () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const appStore = useAppStore();
+  appStore.events = [{ type: "event-1", timestamp: "2026-04-03T09:00:00Z" } as never];
+  appStore.eventsFilteredTotal = 1;
+  appStore.eventsHasMore = false;
+
+  const logsStore = useLogsStore();
+  logsStore.selectEvent(appStore.events[0]);
+
+  const wrapper = mount(LogList, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  expect(wrapper.find(".log-list--fixed-height").exists()).toBe(true);
+  expect(wrapper.find(".log-list__footer-slot").exists()).toBe(true);
+});

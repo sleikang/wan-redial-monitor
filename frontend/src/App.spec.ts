@@ -31,6 +31,7 @@ function createGlobalConfig(overrides: Record<string, unknown> = {}) {
     event_buffer_size: 200,
     command_timeout_seconds: 20,
     default_cooldown_seconds: 60,
+    locale_mode: "en-US",
     system_connection: {
       mode: "host",
       ssh: {
@@ -48,7 +49,7 @@ function createGlobalConfig(overrides: Record<string, unknown> = {}) {
       ping: "ping",
       http: "curl",
       restart_interface: "ubus",
-      redial: "ubus",
+      redial: "ifup",
     },
     ...overrides,
   };
@@ -70,7 +71,7 @@ beforeEach(() => {
       ping: "ping",
       http: "curl",
       restart_interface: "ubus",
-      redial: "ubus",
+      redial: "ifup",
     },
   });
   api.fetchEvents.mockResolvedValue({ items: [] });
@@ -126,7 +127,7 @@ test("renders the monitor overview without monitor-page editing UI", async () =>
   localeStore.setLocaleMode("zh-CN");
 
   api.fetchConfig.mockResolvedValue({
-    global: createGlobalConfig(),
+    global: createGlobalConfig({ locale_mode: "zh-CN" }),
     wans: [
       {
         id: "wan-main",
@@ -174,7 +175,7 @@ test("renders the monitor overview without monitor-page editing UI", async () =>
       ping: "ping",
       http: "curl",
       restart_interface: "ubus",
-      redial: "ubus",
+      redial: "ifup",
     },
   });
   api.fetchStatus.mockResolvedValue({
@@ -249,8 +250,9 @@ test("preserves settings editing context when navigating through the monitor rou
         ping: "ping",
         http: "curl",
         restart_interface: "ubus",
-        redial: "ubus",
+        redial: "ifup",
       },
+      locale_mode: "zh-CN",
     }),
     wans: [
       {
@@ -289,7 +291,7 @@ test("preserves settings editing context when navigating through the monitor rou
       ping: "ping",
       http: "curl",
       restart_interface: "ubus",
-      redial: "ubus",
+      redial: "ifup",
     },
   });
   api.fetchStatus.mockResolvedValue({
@@ -347,6 +349,7 @@ test("loads data when the settings route is opened directly", async () => {
       event_buffer_size: 200,
       command_timeout_seconds: 20,
       default_cooldown_seconds: 60,
+      locale_mode: "zh-CN",
     },
     wans: [
       {
@@ -426,8 +429,9 @@ test("renders the system workspace instead of a placeholder when /system is open
         ping: "ping",
         http: "curl",
         restart_interface: "ubus",
-        redial: "ubus",
+        redial: "ifup",
       },
+      locale_mode: "zh-CN",
     }),
     wans: [
       {
@@ -483,7 +487,7 @@ test("renders the system workspace instead of a placeholder when /system is open
       ping: "ping",
       http: "curl",
       restart_interface: "ubus",
-      redial: "ubus",
+      redial: "ifup",
     },
   });
   api.fetchStatus.mockResolvedValue({
@@ -557,6 +561,7 @@ test("does not reload dashboard data when navigating from settings to system wit
       event_buffer_size: 200,
       command_timeout_seconds: 20,
       default_cooldown_seconds: 60,
+      locale_mode: "zh-CN",
     },
     wans: [
       {
@@ -667,6 +672,7 @@ test("does not reload dashboard data when navigating back to monitor with existi
       event_buffer_size: 200,
       command_timeout_seconds: 20,
       default_cooldown_seconds: 60,
+      locale_mode: "zh-CN",
     },
     wans: [
       {

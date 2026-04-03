@@ -45,6 +45,46 @@ test("shows interface binding and executed commands for a selected event", () =>
   expect(wrapper.text()).toContain("223.5.5.5");
 });
 
+test("shows ip regex reason parameters in a dedicated section", () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const appStore = useAppStore();
+  const logsStore = useLogsStore();
+  const event = {
+    type: "check_result",
+    wan_id: "wan-main",
+    wan_display_name: "Main WAN",
+    check_type: "ip_regex",
+    ok: true,
+    timestamp: "2026-04-03 09:18:32.924",
+    reason: "Matched an allow rule.",
+    reason_params: {
+      current_ip: "10.10.11.10",
+      mode: "allow",
+      patterns: ["^10\\.10\\.11\\."],
+      matched_pattern: "^10\\.10\\.11\\.",
+      ipv4_only: true,
+    },
+  } as const;
+
+  appStore.setEvents([event]);
+  logsStore.selectEvent(appStore.events[0]);
+
+  const wrapper = mount(LogDetailPanel, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  expect(wrapper.text()).toContain("Check parameters");
+  expect(wrapper.text()).toContain("10.10.11.10");
+  expect(wrapper.text()).toContain("matched_pattern");
+});
+
 test("uses a fixed-height scroll body for long event details", () => {
   const pinia = createPinia();
   setActivePinia(pinia);
@@ -78,4 +118,5 @@ test("uses a fixed-height scroll body for long event details", () => {
 
   expect(wrapper.find(".log-detail-panel--fixed-height").exists()).toBe(true);
   expect(wrapper.find(".log-detail-panel__body").exists()).toBe(true);
+  expect(wrapper.find(".log-detail-panel__footer-spacer").exists()).toBe(true);
 });

@@ -7,7 +7,7 @@
       </div>
       <div class="event-stream__header-meta">
         <p v-if="!props.compact" class="event-stream__summary">
-          {{ t(resolvedLocale, "events.summary", { count: props.items.length }) }}
+          {{ t(resolvedLocale, "events.summary", { count: effectiveTotalCount }) }}
         </p>
         <RouterLink v-if="props.showAllLink && overflowCount > 0" class="event-stream__more-link" to="/logs">
           {{ t(resolvedLocale, "events.more", { count: overflowCount }) }}
@@ -64,16 +64,19 @@ const props = withDefaults(
     compact?: boolean;
     maxItems?: number;
     showAllLink?: boolean;
+    totalCount?: number;
   }>(),
   {
     compact: false,
     maxItems: Number.POSITIVE_INFINITY,
     showAllLink: false,
+    totalCount: undefined,
   },
 );
 
 const visibleItems = computed(() => props.items.slice(0, props.maxItems));
-const overflowCount = computed(() => Math.max(props.items.length - visibleItems.value.length, 0));
+const effectiveTotalCount = computed(() => props.totalCount ?? props.items.length);
+const overflowCount = computed(() => Math.max(effectiveTotalCount.value - visibleItems.value.length, 0));
 const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLocale.value, "events.fallback");
 const eventWanLabel = (event: WanEvent) => event.wan_display_name ?? event.wan_id ?? null;
 const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.timestamp) ?? event.timestamp ?? null;

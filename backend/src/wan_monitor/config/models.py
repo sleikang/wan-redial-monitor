@@ -55,6 +55,12 @@ class RecoveryTool(StrEnum):
     IFDOWN_IFUP = "ifdown_ifup"
 
 
+class LocaleMode(StrEnum):
+    AUTO = "auto"
+    ZH_CN = "zh-CN"
+    EN_US = "en-US"
+
+
 def default_ssh_connection_payload() -> dict[str, Any]:
     return {
         "host": "",
@@ -89,6 +95,7 @@ def default_global_settings_payload() -> dict[str, Any]:
         "event_buffer_size": 200,
         "command_timeout_seconds": 20,
         "default_cooldown_seconds": 60,
+        "locale_mode": "auto",
         "system_connection": default_system_connection_payload(),
         "tooling": default_tooling_payload(),
     }
@@ -364,6 +371,7 @@ class GlobalSettings:
     event_buffer_size: int = 200
     command_timeout_seconds: int = 20
     default_cooldown_seconds: int = 60
+    locale_mode: str = "auto"
     system_connection: SystemConnectionConfig = field(default_factory=SystemConnectionConfig)
     tooling: ToolingConfig = field(default_factory=ToolingConfig)
 
@@ -386,6 +394,11 @@ class GlobalSettings:
                 mapping.get("default_cooldown_seconds", 60),
                 "global.default_cooldown_seconds",
             ),
+            locale_mode=_require_enum(
+                mapping.get("locale_mode", "auto"),
+                "global.locale_mode",
+                LocaleMode,
+            ).value,
             system_connection=system_connection,
             tooling=ToolingConfig.from_dict(
                 mapping.get("tooling", {}),
@@ -398,6 +411,7 @@ class GlobalSettings:
             "event_buffer_size": self.event_buffer_size,
             "command_timeout_seconds": self.command_timeout_seconds,
             "default_cooldown_seconds": self.default_cooldown_seconds,
+            "locale_mode": self.locale_mode,
             "system_connection": self.system_connection.to_dict(),
             "tooling": self.tooling.to_dict(),
         }
@@ -684,6 +698,7 @@ def normalize_app_config_for_runtime(config: "AppConfig") -> "AppConfig":
             event_buffer_size=config.global_settings.event_buffer_size,
             command_timeout_seconds=config.global_settings.command_timeout_seconds,
             default_cooldown_seconds=config.global_settings.default_cooldown_seconds,
+            locale_mode=config.global_settings.locale_mode,
             system_connection=config.global_settings.system_connection,
             tooling=normalized_tooling,
         ),
