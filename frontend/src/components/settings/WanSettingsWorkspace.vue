@@ -42,18 +42,29 @@
         >
           {{ t(resolvedLocale, "settings.workspace.globalTab") }}
         </button>
-        <button
-          data-settings-tab="wan"
-          class="wan-settings-workspace__tab"
-          :class="{ 'wan-settings-workspace__tab--active': selectedSettingsTab === 'wan' && !creatingWan }"
-          role="tab"
-          type="button"
-          :aria-pressed="selectedSettingsTab === 'wan' && !creatingWan"
-          :disabled="wans.length === 0 && !creatingWan"
-          @click="showWanSettings"
-        >
-          {{ t(resolvedLocale, "settings.workspace.wanTab") }}
-        </button>
+        <div class="wan-settings-workspace__tab-slot">
+          <button
+            v-if="!showWanSelectorInTab"
+            data-settings-tab="wan"
+            class="wan-settings-workspace__tab"
+            :class="{ 'wan-settings-workspace__tab--active': selectedSettingsTab === 'wan' && !creatingWan }"
+            role="tab"
+            type="button"
+            :aria-pressed="selectedSettingsTab === 'wan' && !creatingWan"
+            :disabled="!wanTabEnabled"
+            @click="showWanSettings"
+          >
+            {{ t(resolvedLocale, "settings.workspace.wanTab") }}
+          </button>
+          <div v-else class="wan-settings-workspace__tab-select">
+            <GlassSelect
+              :label="t(resolvedLocale, 'settings.workspace.wanTab')"
+              :model-value="selectedWanId ?? wanSelectorOptions[0]?.value ?? ''"
+              :options="wanSelectorOptions"
+              @update:model-value="selectWan"
+            />
+          </div>
+        </div>
         <button
           data-settings-tab="create"
           class="wan-settings-workspace__tab"
@@ -64,18 +75,6 @@
         >
           {{ t(resolvedLocale, "settings.workspace.addWan") }}
         </button>
-      </div>
-
-      <div
-        v-if="selectedSettingsTab === 'wan' && !creatingWan && wanSelectorOptions.length > 0"
-        class="wan-settings-workspace__mobile-selector"
-      >
-        <GlassSelect
-          :label="t(resolvedLocale, 'settings.workspace.wanTab')"
-          :model-value="selectedWanId ?? wanSelectorOptions[0]?.value ?? ''"
-          :options="wanSelectorOptions"
-          @update:model-value="selectWan"
-        />
       </div>
 
       <GlobalSettingsCard
@@ -143,6 +142,10 @@ const wanSelectorOptions = computed(() =>
     value: wan.id,
     label: wan.display_name,
   })),
+);
+const wanTabEnabled = computed(() => wans.value.length > 0 || Boolean(creatingWan.value));
+const showWanSelectorInTab = computed(
+  () => selectedSettingsTab.value === "wan" && !creatingWan.value && wanSelectorOptions.value.length > 0,
 );
 
 function generateWanDraftId(): string {
@@ -370,11 +373,12 @@ async function handleWanRemove(wanToRemove: WanConfig) {
   backdrop-filter: blur(18px) saturate(160%);
 }
 
-.wan-settings-workspace__mobile-selector {
-  display: none;
+.wan-settings-workspace__tab-slot {
+  min-width: 0;
 }
 
 .wan-settings-workspace__tab {
+  width: 100%;
   padding: 10px 16px;
   font-weight: 700;
   color: var(--muted);
@@ -390,6 +394,31 @@ async function handleWanRemove(wanToRemove: WanConfig) {
 .wan-settings-workspace__tab:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.wan-settings-workspace__tab-select {
+  width: 100%;
+}
+
+.wan-settings-workspace__tab-select :deep(.glass-select__trigger) {
+  min-height: 100%;
+  height: 100%;
+  justify-content: center;
+  padding: 10px 36px 10px 16px;
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+
+.wan-settings-workspace__tab-select :deep(.glass-select__value) {
+  width: 100%;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.wan-settings-workspace__tab-select :deep(.glass-select__chevron) {
+  right: 16px;
 }
 
 .wan-settings-workspace__list::-webkit-scrollbar {
@@ -414,10 +443,6 @@ async function handleWanRemove(wanToRemove: WanConfig) {
 
   .wan-settings-workspace__sidebar {
     display: none;
-  }
-
-  .wan-settings-workspace__mobile-selector {
-    display: block;
   }
 }
 </style>
