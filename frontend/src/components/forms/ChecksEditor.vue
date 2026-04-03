@@ -104,10 +104,11 @@
           :hint="t(resolvedLocale, 'checks.targetsHint')"
         >
           <textarea
-            :value="check.targets.join('\n')"
+            :value="getDraft(index, 'targets', check.targets.join('\n'))"
             class="field-control field-control--textarea"
             rows="3"
             @input="onTargetsInput(index, $event)"
+            @blur="commitDraft(index, 'targets')"
           ></textarea>
         </BaseField>
 
@@ -117,10 +118,11 @@
           :hint="t(resolvedLocale, 'checks.urlsHint')"
         >
           <textarea
-            :value="check.urls.join('\n')"
+            :value="getDraft(index, 'urls', check.urls.join('\n'))"
             class="field-control field-control--textarea"
             rows="3"
             @input="onUrlsInput(index, $event)"
+            @blur="commitDraft(index, 'urls')"
           ></textarea>
         </BaseField>
 
@@ -130,10 +132,11 @@
           :hint="t(resolvedLocale, 'checks.patternsHint')"
         >
           <textarea
-            :value="check.patterns.join('\n')"
+            :value="getDraft(index, 'patterns', check.patterns.join('\n'))"
             class="field-control field-control--textarea"
             rows="3"
             @input="onPatternsInput(index, $event)"
+            @blur="commitDraft(index, 'patterns')"
           ></textarea>
         </BaseField>
       </div>
@@ -143,7 +146,7 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { t } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale";
@@ -179,6 +182,7 @@ const checkModeOptions = computed(() => [
   { value: "allow", label: t(resolvedLocale.value, "checks.mode.allow") },
   { value: "deny", label: t(resolvedLocale.value, "checks.mode.deny") },
 ]);
+const textDrafts = ref<Record<string, string>>({});
 
 function createCheck(type: WanCheckConfig["type"]): WanCheckConfig {
   if (type === "http") {
@@ -214,6 +218,10 @@ function splitLines(value: string) {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
+}
+
+function joinLines(value: string[] | undefined) {
+  return Array.isArray(value) ? value.join("\n") : "";
 }
 
 function splitNumbers(value: string) {
@@ -272,12 +280,29 @@ function onTimeoutInput(index: number, event: Event) {
   updateField(index, "timeout_seconds", Number(eventTarget<HTMLInputElement>(event).value || 0));
 }
 
+function draftKey(index: number, field: "targets" | "urls" | "patterns") {
+  return `${index}:${field}`;
+}
+
+function getDraft(index: number, field: "targets" | "urls" | "patterns", fallback: string) {
+  return textDrafts.value[draftKey(index, field)] ?? fallback;
+}
+
+function updateDraft(index: number, field: "targets" | "urls" | "patterns", event: Event) {
+  textDrafts.value[draftKey(index, field)] = eventTarget<HTMLTextAreaElement>(event).value;
+}
+
+function commitDraft(index: number, field: "targets" | "urls" | "patterns") {
+  const rawValue = textDrafts.value[draftKey(index, field)] ?? "";
+  updateField(index, field, splitLines(rawValue));
+}
+
 function onTargetsInput(index: number, event: Event) {
-  updateField(index, "targets", splitLines(eventTarget<HTMLTextAreaElement>(event).value));
+  updateDraft(index, "targets", event);
 }
 
 function onUrlsInput(index: number, event: Event) {
-  updateField(index, "urls", splitLines(eventTarget<HTMLTextAreaElement>(event).value));
+  updateDraft(index, "urls", event);
 }
 
 function onAllowedStatusCodesInput(index: number, event: Event) {
@@ -293,12 +318,36 @@ function onModeSelect(index: number, value: string) {
 }
 
 function onPatternsInput(index: number, event: Event) {
-  updateField(index, "patterns", splitLines(eventTarget<HTMLTextAreaElement>(event).value));
+  updateDraft(index, "patterns", event);
 }
 
 function onIpv4OnlyChange(index: number, event: Event) {
   updateField(index, "ipv4_only", eventTarget<HTMLInputElement>(event).checked);
 }
+
+watch(
+  checks,
+  (nextChecks) => {
+    const nextDrafts: Record<string, string> = {};
+    nextChecks.forEach((check, index) => {
+      if (check.type === "ping") {
+        nextDrafts[draftKey(index, "targets")] = getDraft(index, "targets", joinLines(check.targets));
+        return;
+      }
+
+      if (check.type === "http") {
+        nextDrafts[draftKey(index, "urls")] = getDraft(index, "urls", joinLines(check.urls));
+        return;
+      }
+
+      if (check.type === "ip_regex") {
+        nextDrafts[draftKey(index, "patterns")] = getDraft(index, "patterns", joinLines(check.patterns));
+      }
+    });
+    textDrafts.value = nextDrafts;
+  },
+  { immediate: true, deep: true },
+);
 </script>
 
 <style scoped>
