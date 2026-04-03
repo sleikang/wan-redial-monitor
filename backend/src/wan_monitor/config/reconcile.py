@@ -4,6 +4,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from wan_monitor.config.models import AppConfig, WanConfig, build_default_wan_config
+from wan_monitor.device.openwrt import is_logical_wan_interface_name
 
 
 def reconcile_config_with_interfaces(
@@ -17,7 +18,7 @@ def reconcile_config_with_interfaces(
         interface_name = interface.get("interface_name")
         if not isinstance(interface_name, str):
             continue
-        if interface_name != "wan":
+        if not is_logical_wan_interface_name(interface_name):
             continue
         if interface_name in configured_interfaces:
             continue

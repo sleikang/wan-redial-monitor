@@ -57,6 +57,8 @@ def test_ssh_executor_builds_password_based_ssh_command():
     command = executor.build_ssh_command(["ubus", "call", "network.interface", "dump"])
 
     assert command[:4] == ["sshpass", "-p", "secret", "ssh"]
+    assert "StrictHostKeyChecking=no" in command
+    assert "UserKnownHostsFile=/dev/null" in command
     assert "root@192.168.1.1" in command
 
 

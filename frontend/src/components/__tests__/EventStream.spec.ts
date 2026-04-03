@@ -26,8 +26,8 @@ test("shows only the newest compact event and a +N logs link when maxItems is 1"
       compact: true,
       items: [
         { type: "config_saved", message: "saved latest" },
-        { type: "monitoring_restarted", message: "restarted" },
         { type: "config_backup_created", message: "backup ready" },
+        { type: "monitoring_restarted", message: "older event" },
       ],
       maxItems: 1,
       showAllLink: true,

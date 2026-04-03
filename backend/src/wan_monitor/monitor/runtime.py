@@ -9,7 +9,7 @@ from typing import Any, Callable
 from wan_monitor.device.openwrt import normalize_interface_discovery_snapshot, parse_interface_dump
 from wan_monitor.monitor.checks import evaluate_ip_regex, run_http, run_ping
 from wan_monitor.monitor.models import CheckResult
-from wan_monitor.monitor.worker import WanMonitorWorker
+from wan_monitor.monitor.worker import WanMonitorWorker, _build_recovery_commands_for_event
 from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
 
 
@@ -21,9 +21,15 @@ class AggregatedCheckResult(CheckResult):
 def build_wan_checker(
     interface_dump_provider: Callable[[], object],
     executor: Any | None = None,
+    ping_tool: str = "ping",
+    http_tool: str = "uclient-fetch",
 ) -> Callable[[object], asyncio.Future[CheckResult]]:
     async def checker(wan_config: object) -> CheckResult:
-        current_ip = _resolve_current_ip(interface_dump_provider, getattr(wan_config, "interface_name"))
+        interface_name = getattr(wan_config, "interface_name")
+        runtime_details = _resolve_interface_runtime(interface_dump_provider, interface_name)
+        current_ip = runtime_details["current_ip"]
+        bind_interface_name = runtime_details["bind_interface_name"]
+        device_name = runtime_details["device_name"]
         check_results: list[tuple[str, CheckResult]] = []
 
         for check in getattr(wan_config, "checks", []):
@@ -33,13 +39,17 @@ def build_wan_checker(
             if getattr(check, "type", "") == "ping":
                 result = await _run_ping_check(
                     check,
-                    interface_name=getattr(wan_config, "interface_name"),
+                    interface_name=interface_name,
+                    bind_interface_name=bind_interface_name,
+                    ping_tool=ping_tool,
                     executor=executor,
                 )
             elif getattr(check, "type", "") == "http":
                 result = await _run_http_check(
                     check,
-                    interface_name=getattr(wan_config, "interface_name"),
+                    interface_name=interface_name,
+                    bind_interface_name=bind_interface_name,
+                    http_tool=http_tool,
                     executor=executor,
                 )
             elif getattr(check, "type", "") == "ip_regex":
@@ -95,10 +105,20 @@ def build_wan_checker(
                                 if getattr(result, "interface_name", None)
                                 else {}
                             ),
+                            **(
+                                {"device_name": getattr(result, "device_name", None)}
+                                if getattr(result, "device_name", None)
+                                else {}
+                            ),
                         },
                         **(
                             {"interface_name": getattr(result, "interface_name", None)}
                             if getattr(result, "interface_name", None)
+                            else {}
+                        ),
+                        **(
+                            {"device_name": getattr(result, "device_name", None)}
+                            if getattr(result, "device_name", None)
                             else {}
                         ),
                         **(
@@ -148,14 +168,39 @@ def build_monitor_task_factory(
     interface_dump_provider: Callable[[], object],
     fingerprint_value: Callable[[object], object],
     system_executor: Any | None = None,
+    ping_tool: str = "ping",
+    http_tool: str = "uclient-fetch",
+    redial_tool: str = "ubus",
+    restart_interface_tool: str = "ubus",
 ) -> Callable[[object], RunningMonitorTask]:
-    checker = build_wan_checker(interface_dump_provider, executor=system_executor)
+    checker = build_wan_checker(
+        interface_dump_provider,
+        executor=system_executor,
+        ping_tool=ping_tool,
+        http_tool=http_tool,
+    )
+
+    def resolve_recovery_tool(wan_config: object) -> str:
+        recovery = getattr(wan_config, "recovery", None)
+        recovery_type = getattr(getattr(recovery, "type", None), "value", getattr(recovery, "type", None))
+        if recovery_type == "restart_interface":
+            return restart_interface_tool
+        return redial_tool
 
     def task_factory(config: object) -> RunningMonitorTask:
         worker = WanMonitorWorker(
             wan_config=config,
             checker=checker,
-            recovery_runner=run_wan_recovery,
+            recovery_runner=lambda wan_config, reason: run_wan_recovery(
+                wan_config,
+                reason,
+                executor=system_executor,
+                recovery_tool=resolve_recovery_tool(wan_config),
+            ),
+            recovery_command_builder=lambda wan_config: _build_recovery_commands_for_event(
+                wan_config,
+                tool=resolve_recovery_tool(wan_config),
+            ),
             event_bus=event_bus,
             clock=lambda: int(time.time()),
         )
@@ -188,37 +233,55 @@ def build_monitor_task_factory(
     return task_factory
 
 
-async def run_wan_recovery(wan_config: object, _reason: str) -> tuple[bool, list[dict[str, Any]]]:
+async def run_wan_recovery(
+    wan_config: object,
+    _reason: str,
+    *,
+    executor: Any | None = None,
+    recovery_tool: str = "ubus",
+) -> tuple[bool, list[dict[str, Any]]]:
     commands = build_redial_commands(
         getattr(wan_config, "interface_name"),
         getattr(getattr(wan_config, "recovery"), "delay_seconds", 0),
+        tool=recovery_tool,
     )
-    return await run_command_sequence(commands)
+    return await run_command_sequence(commands, executor=executor)
 
 
-def _resolve_current_ip(
+def _resolve_interface_runtime(
     interface_dump_provider: Callable[[], object],
     interface_name: str,
-) -> str | None:
+) -> dict[str, str | None]:
     snapshot = normalize_interface_discovery_snapshot(interface_dump_provider())
     interfaces = parse_interface_dump(snapshot["dump"])
     for interface in interfaces:
         if interface.get("interface_name") == interface_name:
             ipv4 = interface.get("ipv4")
-            if isinstance(ipv4, list) and ipv4:
-                return str(ipv4[0])
-    return None
+            return {
+                "current_ip": str(ipv4[0]) if isinstance(ipv4, list) and ipv4 else None,
+                "device_name": str(interface.get("device_name")) if interface.get("device_name") else None,
+                "bind_interface_name": str(interface.get("device_name") or interface_name),
+            }
+    return {"current_ip": None, "device_name": None, "bind_interface_name": interface_name}
 
 
-async def _run_ping_check(check: object, *, interface_name: str, executor: Any | None = None) -> CheckResult:
+async def _run_ping_check(
+    check: object,
+    *,
+    interface_name: str,
+    bind_interface_name: str | None,
+    ping_tool: str,
+    executor: Any | None = None,
+) -> CheckResult:
     last_result: CheckResult | None = None
     for target in getattr(check, "targets", []):
         result = await run_ping(
             target,
             getattr(check, "timeout_seconds", 3),
             executor=executor,
-            tool="ping",
+            tool=ping_tool,
             interface_name=interface_name,
+            bind_interface_name=bind_interface_name,
         )
         if result.ok:
             return result
@@ -226,7 +289,14 @@ async def _run_ping_check(check: object, *, interface_name: str, executor: Any |
     return last_result or CheckResult.from_code(False, "monitor.check.ping.failed", target="unknown")
 
 
-async def _run_http_check(check: object, *, interface_name: str, executor: Any | None = None) -> CheckResult:
+async def _run_http_check(
+    check: object,
+    *,
+    interface_name: str,
+    bind_interface_name: str | None,
+    http_tool: str,
+    executor: Any | None = None,
+) -> CheckResult:
     last_result: CheckResult | None = None
     allowed_status_codes = list(getattr(check, "allowed_status_codes", [200, 204]))
     for url in getattr(check, "urls", []):
@@ -235,8 +305,9 @@ async def _run_http_check(check: object, *, interface_name: str, executor: Any |
             getattr(check, "timeout_seconds", 5),
             allowed_status_codes,
             executor=executor,
-            tool="uclient-fetch",
+            tool=http_tool,
             interface_name=interface_name,
+            bind_interface_name=bind_interface_name,
         )
         if result.ok:
             return result

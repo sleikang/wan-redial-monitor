@@ -11,10 +11,15 @@ def _decode_output(output: bytes) -> str:
     return output.decode(errors="replace").strip()
 
 
-def build_redial_commands(interface_name: str, delay_seconds: int) -> list[list[str]]:
+def build_redial_commands(
+    interface_name: str,
+    delay_seconds: int,
+    *,
+    tool: str = "ubus",
+) -> list[list[str]]:
     return build_redial_command_sequence(
         interface_name=interface_name,
-        tool="ifupdown",
+        tool=tool,
         delay_seconds=delay_seconds,
     )
 
@@ -22,6 +27,7 @@ def build_redial_commands(interface_name: str, delay_seconds: int) -> list[list[
 async def run_command_sequence(
     commands: Sequence[Sequence[str]],
     *,
+    executor: Any | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     create_subprocess_exec: Callable[..., Awaitable[Any]] = asyncio.create_subprocess_exec,
 ) -> tuple[bool, list[dict[str, Any]]]:
@@ -34,6 +40,19 @@ async def run_command_sequence(
         if command[0] == "sleep":
             await sleep(float(command[1]))
             results.append({"command": list(command), "returncode": 0, "stdout": "", "stderr": ""})
+            continue
+
+        if executor is not None:
+            result = await executor.run(command)
+            record = {
+                "command": list(command),
+                "returncode": result.returncode,
+                "stdout": result.stdout,
+                "stderr": result.stderr,
+            }
+            results.append(record)
+            if not result.ok:
+                return False, results
             continue
 
         try:

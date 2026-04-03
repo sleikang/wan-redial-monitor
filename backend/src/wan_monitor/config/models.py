@@ -78,11 +78,11 @@ def default_system_connection_payload() -> dict[str, Any]:
 
 def default_tooling_payload() -> dict[str, Any]:
     return {
-        "interface_discovery": "ip",
+        "interface_discovery": "ubus",
         "ping": "ping",
-        "http": "uclient-fetch",
-        "restart_interface": "ifupdown",
-        "redial": "ifupdown",
+        "http": "curl",
+        "restart_interface": "ubus",
+        "redial": "ubus",
     }
 
 
@@ -307,18 +307,18 @@ class SystemConnectionConfig:
 
 @dataclass(frozen=True, slots=True)
 class ToolingConfig:
-    interface_discovery: InterfaceDiscoveryTool = InterfaceDiscoveryTool.IP
+    interface_discovery: InterfaceDiscoveryTool = InterfaceDiscoveryTool.UBUS
     ping: PingTool = PingTool.PING
-    http: HttpTool = HttpTool.UCLIENT_FETCH
-    restart_interface: RecoveryTool = RecoveryTool.IFUPDOWN
-    redial: RecoveryTool = RecoveryTool.IFUPDOWN
+    http: HttpTool = HttpTool.CURL
+    restart_interface: RecoveryTool = RecoveryTool.UBUS
+    redial: RecoveryTool = RecoveryTool.UBUS
 
     @classmethod
     def from_dict(cls, data: Any) -> "ToolingConfig":
         mapping = _require_mapping(data, "global.tooling")
         return cls(
             interface_discovery=_require_enum(
-                mapping.get("interface_discovery", "ip"),
+                mapping.get("interface_discovery", "ubus"),
                 "global.tooling.interface_discovery",
                 InterfaceDiscoveryTool,
             ),
@@ -328,17 +328,17 @@ class ToolingConfig:
                 PingTool,
             ),
             http=_require_enum(
-                mapping.get("http", "uclient-fetch"),
+                mapping.get("http", "curl"),
                 "global.tooling.http",
                 HttpTool,
             ),
             restart_interface=_require_enum(
-                mapping.get("restart_interface", "ifupdown"),
+                mapping.get("restart_interface", "ubus"),
                 "global.tooling.restart_interface",
                 RecoveryTool,
             ),
             redial=_require_enum(
-                mapping.get("redial", "ifupdown"),
+                mapping.get("redial", "ubus"),
                 "global.tooling.redial",
                 RecoveryTool,
             ),

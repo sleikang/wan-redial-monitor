@@ -225,14 +225,31 @@ async def test_run_ping_uses_executor_with_wan_interface_binding():
 
 
 @pytest.mark.asyncio
-async def test_run_http_returns_error_when_tool_cannot_bind_interface():
+async def test_run_http_uses_executor_with_bound_interface():
+    captured: dict[str, list[str]] = {}
+
+    class FakeExecutor:
+        async def run(self, command):
+            captured["command"] = list(command)
+            return CommandResult(
+                ok=True,
+                command=list(command),
+                stdout="",
+                stderr="",
+                returncode=0,
+            )
+
     result = await checks.run_http(
         url="https://example.com",
         timeout_seconds=5,
         allowed_status_codes=[204],
         tool="curl",
-        interface_name="wan",
+        interface_name="wan1",
+        bind_interface_name="eth0",
+        executor=FakeExecutor(),
     )
 
-    assert result.ok is False
-    assert result.reason_code == "monitor.check.tool.unsupported_binding"
+    assert result.ok is True
+    assert captured["command"][:3] == ["curl", "--interface", "eth0"]
+    assert result.interface_name == "wan1"
+    assert result.device_name == "eth0"

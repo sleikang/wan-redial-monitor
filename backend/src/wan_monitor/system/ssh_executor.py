@@ -58,6 +58,10 @@ class SshExecutor(HostExecutor):
             str(self.port),
             "-o",
             "BatchMode=yes",
+            "-o",
+            "StrictHostKeyChecking=no",
+            "-o",
+            "UserKnownHostsFile=/dev/null",
         ]
         if self.auth_type is SshAuthType.KEY:
             private_key_path = self._resolve_private_key_path()

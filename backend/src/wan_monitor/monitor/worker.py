@@ -54,10 +54,12 @@ class WanMonitorWorker:
         recovery_runner: RecoveryRunner,
         event_bus: EventBus,
         clock: Clock,
+        recovery_command_builder: Callable[[object], list[list[str]]] | None = None,
     ) -> None:
         self.wan_config = wan_config
         self.checker = checker
         self.recovery_runner = recovery_runner
+        self.recovery_command_builder = recovery_command_builder or _build_recovery_commands_for_event
         self.event_bus = event_bus
         self.clock = clock
         self.state = WorkerState(
@@ -103,7 +105,7 @@ class WanMonitorWorker:
         if triggered:
             recovery_type = getattr(getattr(self.wan_config, "recovery", None), "type", None)
             recovery_type_value = getattr(recovery_type, "value", recovery_type)
-            pending_commands = _build_recovery_commands_for_event(self.wan_config)
+            pending_commands = self.recovery_command_builder(self.wan_config)
             await self.event_bus.publish(
                 {
                     "type": "recovery_started",
@@ -144,7 +146,11 @@ class WanMonitorWorker:
                 await sleep(interval_seconds)
 
 
-def _build_recovery_commands_for_event(wan_config: object) -> list[list[str]]:
+def _build_recovery_commands_for_event(
+    wan_config: object,
+    *,
+    tool: str = "ubus",
+) -> list[list[str]]:
     recovery = getattr(wan_config, "recovery", None)
     recovery_type = getattr(recovery, "type", None)
     recovery_type_value = getattr(recovery_type, "value", recovery_type)
@@ -153,6 +159,7 @@ def _build_recovery_commands_for_event(wan_config: object) -> list[list[str]]:
         return build_redial_commands(
             getattr(wan_config, "interface_name"),
             getattr(recovery, "delay_seconds", 0),
+            tool=tool,
         )
     if recovery_type_value == "custom_command":
         command = getattr(recovery, "command", None)

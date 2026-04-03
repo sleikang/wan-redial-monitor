@@ -11,9 +11,9 @@ from wan_monitor.recovery.actions import build_redial_commands, run_command_sequ
 def test_redial_builds_ifdown_then_ifup_sequence():
     commands = build_redial_commands("wan", delay_seconds=3)
     assert commands == [
-        ["ifdown", "wan"],
+        ["ubus", "call", "network.interface.wan", "down"],
         ["sleep", "3"],
-        ["ifup", "wan"],
+        ["ubus", "call", "network.interface.wan", "up"],
     ]
 
 

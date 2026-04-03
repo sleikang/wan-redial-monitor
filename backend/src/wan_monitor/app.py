@@ -10,7 +10,7 @@ from sanic import Sanic, json
 from sanic.response import file
 
 from wan_monitor.api.routes import build_api_blueprint
-from wan_monitor.config.models import AppConfig, default_app_config_payload
+from wan_monitor.config.models import AppConfig, RecoveryType, default_app_config_payload
 from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.config.store import ConfigStore
 from wan_monitor.device.openwrt import (
@@ -24,7 +24,7 @@ from wan_monitor.events.bus import EventBus
 from wan_monitor.events.store import EventStore
 from wan_monitor.monitor.runtime import build_monitor_task_factory
 from wan_monitor.monitor.supervisor import MonitorSupervisor
-from wan_monitor.recovery.actions import run_command_sequence
+from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
 from wan_monitor.system.host_executor import HostExecutor
 from wan_monitor.system.ssh_executor import SshExecutor
 from wan_monitor.version import APP_VERSION
@@ -132,23 +132,48 @@ def _build_system_command_runner(config: AppConfig) -> Callable[[list[str]], str
     return _run_sync_command
 
 
-def create_app(
-    config_path: str | Path | None = None,
-    static_dir: str | Path | None = None,
-    interface_dump_provider: Callable[[], object] | None = None,
-    enable_monitoring: bool = True,
-) -> Sanic:
-    app = Sanic(APP_NAME)
-    resolved_config_path = Path(config_path) if config_path is not None else _default_config_path()
-    static_root = Path(static_dir) if static_dir is not None else _default_static_dir()
-    _bootstrap_config_path(resolved_config_path)
-    loaded_config = ConfigStore.load(resolved_config_path)
-    system_executor = _build_system_executor(loaded_config)
-    command_runner = _build_system_command_runner(loaded_config)
-    discovery_tool = loaded_config.global_settings.tooling.interface_discovery.value
+def _build_recovery_runner(config: AppConfig, system_executor: Any):
+    async def recovery_runner(commands):
+        return await run_command_sequence(commands, executor=system_executor)
+
+    return recovery_runner
+
+
+def _resolve_recovery_tool(config: AppConfig, recovery_type: RecoveryType) -> str:
+    tooling = config.global_settings.tooling
+    if recovery_type is RecoveryType.RESTART_INTERFACE:
+        return tooling.restart_interface.value
+    return tooling.redial.value
+
+
+def build_recovery_commands_for_wan(config: AppConfig, wan_config: Any) -> list[list[str]]:
+    recovery = getattr(wan_config, "recovery", None)
+    recovery_type = getattr(recovery, "type", None)
+    if recovery_type in {RecoveryType.REDIAL, RecoveryType.RESTART_INTERFACE}:
+        return build_redial_commands(
+            getattr(wan_config, "interface_name"),
+            getattr(recovery, "delay_seconds", 0),
+            tool=_resolve_recovery_tool(config, recovery_type),
+        )
+    if recovery_type is RecoveryType.CUSTOM_COMMAND:
+        command = getattr(recovery, "command", None)
+        return [["sh", "-c", command]] if isinstance(command, str) and command.strip() else []
+    if recovery_type is RecoveryType.REBOOT_DEVICE:
+        return [["reboot"]]
+    return []
+
+
+def build_runtime_context(
+    config: AppConfig,
+    *,
+    interface_dump_provider_override: Callable[[], object] | None = None,
+) -> dict[str, Any]:
+    system_executor = _build_system_executor(config)
+    command_runner = _build_system_command_runner(config)
+    discovery_tool = config.global_settings.tooling.interface_discovery.value
     provider = (
-        interface_dump_provider
-        if interface_dump_provider is not None
+        interface_dump_provider_override
+        if interface_dump_provider_override is not None
         else lambda: read_interface_discovery_snapshot(
             command_runner=command_runner,
             preferred_tool=discovery_tool,
@@ -160,18 +185,82 @@ def create_app(
             command_runner=command_runner,
             preferred_tool=discovery_tool,
         )
-        if interface_dump_provider is None
+        if interface_dump_provider_override is None
         else {"dump": {"interface": []}, "source": "custom", "errors": []}
     )
     discovered_interfaces = parse_interface_dump(discovery_snapshot["dump"])
-    managed_wan_interfaces = [item for item in discovered_interfaces if item.get("interface_name") == "wan"]
-    if interface_dump_provider is None and not managed_wan_interfaces:
-        managed_wan_interfaces = parse_interface_dump(managed_wan_snapshot["dump"])
-    reconciled_config, config_changed = reconcile_config_with_interfaces(loaded_config, managed_wan_interfaces)
-    if config_changed:
+    managed_wan_interfaces = [item for item in discovered_interfaces if item.get("interface_name") in {wan.interface_name for wan in config.wans}]
+    if interface_dump_provider_override is None:
+        managed_wan_interfaces = parse_interface_dump(managed_wan_snapshot["dump"]) or managed_wan_interfaces
+
+    reconciled_config, config_changed = reconcile_config_with_interfaces(config, managed_wan_interfaces)
+    return {
+        "config": reconciled_config,
+        "config_changed": config_changed,
+        "system_executor": system_executor,
+        "system_command_runner": command_runner,
+        "interface_dump_provider": provider,
+        "interface_discovery_snapshot": discovery_snapshot,
+        "managed_wan_snapshot": managed_wan_snapshot,
+        "command_capabilities": (
+            detect_command_capabilities() if interface_dump_provider_override is None else {}
+        ),
+    }
+
+
+async def rebuild_runtime_context(app: Sanic, config: AppConfig) -> AppConfig:
+    runtime = build_runtime_context(
+        config,
+        interface_dump_provider_override=getattr(app.ctx, "interface_dump_provider_override", None),
+    )
+    reconciled_config = runtime["config"]
+    if runtime["config_changed"]:
+        app.ctx.config_store.save(reconciled_config, app.ctx.config_path)
+    app.ctx.config = reconciled_config
+    app.ctx.system_executor = _build_system_executor(reconciled_config)
+    app.ctx.system_command_runner = _build_system_command_runner(reconciled_config)
+    app.ctx.interface_dump_provider = runtime["interface_dump_provider"]
+    app.ctx.interface_discovery_snapshot = runtime["interface_discovery_snapshot"]
+    app.ctx.managed_wan_snapshot = runtime["managed_wan_snapshot"]
+    app.ctx.command_capabilities = runtime["command_capabilities"]
+    app.ctx.recovery_runner = _build_recovery_runner(reconciled_config, app.ctx.system_executor)
+    app.ctx.monitor_supervisor._task_factory = build_monitor_task_factory(
+        event_bus=app.ctx.event_bus,
+        interface_dump_provider=app.ctx.interface_dump_provider,
+        fingerprint_value=lambda value: tuple(sorted(vars(value).items())) if hasattr(value, "__dict__") else value,
+        system_executor=app.ctx.system_executor,
+        ping_tool=reconciled_config.global_settings.tooling.ping.value,
+        http_tool=reconciled_config.global_settings.tooling.http.value,
+        redial_tool=reconciled_config.global_settings.tooling.redial.value,
+        restart_interface_tool=reconciled_config.global_settings.tooling.restart_interface.value,
+    )
+    await app.ctx.monitor_supervisor.shutdown()
+    await app.ctx.monitor_supervisor.apply_config(reconciled_config.wans)
+    return reconciled_config
+
+
+def create_app(
+    config_path: str | Path | None = None,
+    static_dir: str | Path | None = None,
+    interface_dump_provider: Callable[[], object] | None = None,
+    enable_monitoring: bool = True,
+) -> Sanic:
+    app = Sanic(APP_NAME)
+    resolved_config_path = Path(config_path) if config_path is not None else _default_config_path()
+    static_root = Path(static_dir) if static_dir is not None else _default_static_dir()
+    _bootstrap_config_path(resolved_config_path)
+    loaded_config = ConfigStore.load(resolved_config_path)
+    runtime = build_runtime_context(
+        loaded_config,
+        interface_dump_provider_override=interface_dump_provider,
+    )
+    reconciled_config = runtime["config"]
+    if runtime["config_changed"]:
         ConfigStore.save(reconciled_config, resolved_config_path)
-    system_executor = _build_system_executor(reconciled_config)
-    command_runner = _build_system_command_runner(reconciled_config)
+        runtime = build_runtime_context(
+            reconciled_config,
+            interface_dump_provider_override=interface_dump_provider,
+        )
     event_store = EventStore(_default_events_db_path(resolved_config_path))
     app.ctx.config_path = resolved_config_path
     app.ctx.static_dir = static_root
@@ -179,22 +268,27 @@ def create_app(
     app.ctx.version = APP_VERSION
     app.ctx.config_store = ConfigStore
     app.ctx.config = reconciled_config
-    app.ctx.system_executor = system_executor
-    app.ctx.system_command_runner = command_runner
+    app.ctx.system_executor = _build_system_executor(reconciled_config)
+    app.ctx.system_command_runner = _build_system_command_runner(reconciled_config)
     app.ctx.event_store = event_store
     app.ctx.event_bus = EventBus(app.ctx.config.global_settings.event_buffer_size, store=event_store)
-    app.ctx.recovery_runner = run_command_sequence
-    app.ctx.interface_dump_provider = provider
-    app.ctx.interface_discovery_snapshot = discovery_snapshot
-    app.ctx.managed_wan_snapshot = managed_wan_snapshot
-    app.ctx.command_capabilities = detect_command_capabilities() if interface_dump_provider is None else {}
+    app.ctx.recovery_runner = _build_recovery_runner(reconciled_config, app.ctx.system_executor)
+    app.ctx.interface_dump_provider_override = interface_dump_provider
+    app.ctx.interface_dump_provider = runtime["interface_dump_provider"]
+    app.ctx.interface_discovery_snapshot = runtime["interface_discovery_snapshot"]
+    app.ctx.managed_wan_snapshot = runtime["managed_wan_snapshot"]
+    app.ctx.command_capabilities = runtime["command_capabilities"]
     app.ctx.monitor_supervisor = MonitorSupervisor(
         task_factory=(
             build_monitor_task_factory(
                 event_bus=app.ctx.event_bus,
-                interface_dump_provider=provider,
+                interface_dump_provider=app.ctx.interface_dump_provider,
                 fingerprint_value=lambda value: tuple(sorted(vars(value).items())) if hasattr(value, "__dict__") else value,
-                system_executor=system_executor,
+                system_executor=app.ctx.system_executor,
+                ping_tool=reconciled_config.global_settings.tooling.ping.value,
+                http_tool=reconciled_config.global_settings.tooling.http.value,
+                redial_tool=reconciled_config.global_settings.tooling.redial.value,
+                restart_interface_tool=reconciled_config.global_settings.tooling.restart_interface.value,
             )
             if enable_monitoring
             else None

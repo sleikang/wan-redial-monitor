@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 import subprocess
 from collections.abc import Callable
 from typing import Any
+
+LOGICAL_WAN_PATTERN = re.compile(r"^wan\d*$")
 
 
 def parse_interface_dump(dump: Any) -> list[dict[str, Any]]:
@@ -40,6 +43,10 @@ def parse_interface_dump(dump: Any) -> list[dict[str, Any]]:
         )
 
     return sorted(results, key=lambda item: item["interface_name"])
+
+
+def is_logical_wan_interface_name(interface_name: Any) -> bool:
+    return isinstance(interface_name, str) and bool(LOGICAL_WAN_PATTERN.fullmatch(interface_name))
 
 
 def empty_interface_discovery_snapshot() -> dict[str, Any]:
@@ -93,12 +100,28 @@ def read_managed_wan_snapshot(
     discovery_order = _ordered_discovery_tools(preferred_tool, include_ifstatus=True)
     for tool_name in discovery_order:
         if tool_name == "ubus":
+            logical_names: list[str] = []
             try:
+                logical_names = _discover_logical_wan_names_from_ubus(
+                    runner(["ubus", "list", "network.interface.*"])
+                )
+            except Exception as exc:
+                errors.append(f"ubus wan list unavailable: {exc}")
+
+            try:
+                interfaces: list[dict[str, Any]] = []
+                for interface_name in logical_names:
+                    payload = json.loads(runner(["ubus", "call", f"network.interface.{interface_name}", "status"]))
+                    normalized = _normalize_single_interface_status(payload, interface_name=interface_name)
+                    if normalized is not None:
+                        interfaces.append(normalized)
+                if interfaces:
+                    return {"dump": {"interface": interfaces}, "source": "ubus-wan", "errors": errors}
                 payload = json.loads(runner(["ubus", "call", "network.interface.wan", "status"]))
                 normalized = _normalize_single_interface_status(payload, interface_name="wan")
                 if normalized is not None:
                     return {"dump": {"interface": [normalized]}, "source": "ubus-wan", "errors": errors}
-            except (RuntimeError, json.JSONDecodeError) as exc:
+            except (RuntimeError, json.JSONDecodeError, AssertionError) as exc:
                 errors.append(f"ubus wan unavailable: {exc}")
         elif tool_name == "ifstatus":
             try:
@@ -186,6 +209,19 @@ def _ordered_discovery_tools(preferred_tool: str | None, *, include_ifstatus: bo
         tools.remove(preferred_tool)
         tools.insert(0, preferred_tool)
     return tools
+
+
+def _discover_logical_wan_names_from_ubus(output: str) -> list[str]:
+    names: list[str] = []
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if not line.startswith("network.interface."):
+            continue
+        interface_name = line.removeprefix("network.interface.")
+        if not is_logical_wan_interface_name(interface_name):
+            continue
+        names.append(interface_name)
+    return sorted(set(names))
 
 
 def _run_command(command: list[str]) -> str:

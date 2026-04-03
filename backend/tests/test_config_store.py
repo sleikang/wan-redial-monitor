@@ -21,7 +21,7 @@ wans: []
 
     assert config.global_settings.event_buffer_size == 300
     assert repaired["global"]["system_connection"]["mode"] == "host"
-    assert repaired["global"]["tooling"]["interface_discovery"] == "ip"
+    assert repaired["global"]["tooling"]["interface_discovery"] == "ubus"
     assert repaired["global"]["command_timeout_seconds"] == 20
     assert repaired["global"]["default_cooldown_seconds"] == 60
 
@@ -44,4 +44,4 @@ wans: []
 
     assert config.global_settings.system_connection.mode.value == "host"
     assert repaired["global"]["system_connection"]["ssh"]["port"] == 22
-    assert repaired["global"]["tooling"]["http"] == "uclient-fetch"
+    assert repaired["global"]["tooling"]["http"] == "curl"

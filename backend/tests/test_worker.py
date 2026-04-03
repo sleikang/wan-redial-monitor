@@ -551,7 +551,7 @@ async def test_build_wan_checker_includes_interface_binding_and_command_in_check
         timeout_seconds = 3
 
     class WanConfig:
-        interface_name = "wan"
+        interface_name = "wan1"
         checks = [PingCheck()]
         check_mode = "all"
 
@@ -564,20 +564,22 @@ async def test_build_wan_checker_includes_interface_binding_and_command_in_check
                 "reason": "ping ok",
                 "reason_code": "monitor.check.ping.ok",
                 "reason_params": {"target": "223.5.5.5"},
-                "command": ["ping", "-I", "wan", "-c", "1", "-W", "3", "223.5.5.5"],
+                "command": ["ping", "-I", "eth0", "-c", "1", "-W", "3", "223.5.5.5"],
                 "interface_name": kwargs.get("interface_name"),
+                "device_name": kwargs.get("bind_interface_name"),
             },
         )()
 
     monkeypatch.setattr("wan_monitor.monitor.runtime.run_ping", fake_run_ping)
 
-    checker = build_wan_checker(lambda: {"interface": [{"interface": "wan"}]})
+    checker = build_wan_checker(lambda: {"interface": [{"interface": "wan1", "device": "eth0"}]})
     result = await checker(WanConfig())
 
     assert result.ok is True
-    assert result.events[0]["interface_name"] == "wan"
-    assert result.events[0]["command"] == ["ping", "-I", "wan", "-c", "1", "-W", "3", "223.5.5.5"]
-    assert result.events[0]["reason_params"]["interface_name"] == "wan"
+    assert result.events[0]["interface_name"] == "wan1"
+    assert result.events[0]["device_name"] == "eth0"
+    assert result.events[0]["command"] == ["ping", "-I", "eth0", "-c", "1", "-W", "3", "223.5.5.5"]
+    assert result.events[0]["reason_params"]["interface_name"] == "wan1"
 
 
 @pytest.mark.asyncio
@@ -659,11 +661,12 @@ async def test_worker_publishes_every_enabled_check_result_before_recovery():
 async def test_worker_publishes_automatic_recovery_lifecycle_events():
     class RecoveryConfig:
         type = type("RecoveryType", (), {"value": "redial"})()
+        delay_seconds = 0
 
     class WanConfig:
         id = "wan-main"
         display_name = "Main WAN"
-        interface_name = "wan"
+        interface_name = "wan1"
         failure_threshold = 1
         cooldown_seconds = 60
         recovery = RecoveryConfig()
@@ -718,6 +721,6 @@ async def test_worker_publishes_automatic_recovery_lifecycle_events():
         "recovery_finished",
     ]
     assert worker.event_bus.events[1]["wan_id"] == "wan-main"
-    assert worker.event_bus.events[1]["commands"] == build_redial_commands("wan", 0)
+    assert worker.event_bus.events[1]["commands"] == build_redial_commands("wan1", 0, tool="ubus")
     assert worker.event_bus.events[2]["ok"] is True
-    assert worker.event_bus.events[2]["commands"] == build_redial_commands("wan", 0)
+    assert worker.event_bus.events[2]["commands"] == build_redial_commands("wan1", 0, tool="ubus")

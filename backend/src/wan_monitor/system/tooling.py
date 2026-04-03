@@ -50,8 +50,6 @@ def build_http_command(
     if selected_tool is HttpTool.UCLIENT_FETCH:
         return [
             "uclient-fetch",
-            "--interface",
-            interface_name,
             "--timeout",
             str(timeout_seconds),
             "-O",

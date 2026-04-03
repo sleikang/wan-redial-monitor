@@ -144,7 +144,7 @@ def test_build_default_wan_config_creates_disabled_valid_entry():
     assert wan.checks[0].type == "ping"
 
 
-def test_reconcile_config_with_interfaces_only_auto_adds_logical_wan():
+def test_reconcile_config_with_interfaces_only_auto_adds_logical_wans():
     config = AppConfig.from_dict(
         {
             "global": {},
@@ -157,12 +157,14 @@ def test_reconcile_config_with_interfaces_only_auto_adds_logical_wan():
         [
             {"interface_name": "lan"},
             {"interface_name": "fiber_primary"},
-            {"interface_name": "wan"},
+            {"interface_name": "wan1"},
+            {"interface_name": "wan1_6"},
+            {"interface_name": "wan2"},
         ],
     )
 
     assert changed is True
-    assert [wan.interface_name for wan in updated.wans] == ["wan"]
+    assert [wan.interface_name for wan in updated.wans] == ["wan1", "wan2"]
 
 
 @pytest.mark.parametrize(

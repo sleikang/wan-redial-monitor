@@ -11,14 +11,14 @@ from typing import Any
 from sanic import Blueprint, Request, json
 from sanic.response import ResponseStream
 
-from wan_monitor.config.models import AppConfig, RecoveryType, WanConfig
+from wan_monitor.config.models import AppConfig, WanConfig
 from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.device.openwrt import (
     normalize_interface_discovery_snapshot,
     parse_interface_dump,
     read_managed_wan_snapshot,
 )
-from wan_monitor.recovery.actions import build_redial_commands, run_command_sequence
+from wan_monitor.recovery.actions import run_command_sequence
 
 from .responses import error_response
 from .schemas import (
@@ -238,7 +238,7 @@ def build_api_blueprint() -> Blueprint:
             return error_response(request, status=404, code="wan.not_found")
 
         try:
-            commands = _build_recovery_commands(wan)
+            commands = _build_recovery_commands_for_request(request, wan)
         except ValueError:
             return error_response(request, status=400, code="wan.recovery_invalid")
         event_bus = request.app.ctx.event_bus
@@ -317,43 +317,26 @@ def _coerce_wan_config(raw: Mapping[str, Any]) -> WanConfig:
 
 
 async def _save_config(request: Request, config: AppConfig) -> None:
+    from wan_monitor.app import rebuild_runtime_context
+
     config_store = request.app.ctx.config_store
     config_path = request.app.ctx.config_path
     config_store.save(config, config_path)
-    request.app.ctx.config = config
-
     event_bus = request.app.ctx.event_bus
     event_bus.resize_buffer(config.global_settings.event_buffer_size)
-
-    supervisor = request.app.ctx.monitor_supervisor
-    await supervisor.apply_config(config.wans)
-    await event_bus.publish({"type": "config_saved", "wan_count": len(config.wans)})
+    reconciled_config = await rebuild_runtime_context(request.app, config)
+    await event_bus.publish({"type": "config_saved", "wan_count": len(reconciled_config.wans)})
 
 
 async def _reload_runtime(request: Request) -> dict[str, Any]:
     config_store = request.app.ctx.config_store
     config_path = request.app.ctx.config_path
     loaded_config = config_store.load(config_path)
-    dump = _get_interface_snapshot(request)["dump"]
-    managed_wan_interfaces = [
-        item for item in parse_interface_dump(dump)
-        if item.get("interface_name") == "wan"
-    ]
-    if not managed_wan_interfaces:
-        managed_wan_snapshot = read_managed_wan_snapshot()
-        request.app.ctx.managed_wan_snapshot = managed_wan_snapshot
-        managed_wan_interfaces = parse_interface_dump(managed_wan_snapshot["dump"])
-    reconciled_config, config_changed = reconcile_config_with_interfaces(
-        loaded_config,
-        managed_wan_interfaces,
-    )
-    if config_changed:
-        config_store.save(reconciled_config, config_path)
-    await _save_config(request, reconciled_config)
+    await _save_config(request, loaded_config)
     return {
         "action": "reload-runtime",
         "ok": True,
-        "wan_count": len(reconciled_config.wans),
+        "wan_count": len(request.app.ctx.config.wans),
     }
 
 
@@ -400,13 +383,10 @@ async def _create_backup(request: Request) -> dict[str, Any]:
     }
 
 
-def _build_recovery_commands(wan: WanConfig) -> list[list[str]]:
-    if wan.recovery.type in {RecoveryType.REDIAL, RecoveryType.RESTART_INTERFACE}:
-        return build_redial_commands(wan.interface_name, wan.recovery.delay_seconds)
-    if wan.recovery.type is RecoveryType.CUSTOM_COMMAND:
-        if not wan.recovery.command:
-            raise ValueError("recovery.command must be set for custom_command recovery")
-        return [["sh", "-c", wan.recovery.command]]
-    if wan.recovery.type is RecoveryType.REBOOT_DEVICE:
-        return [["reboot"]]
+def _build_recovery_commands_for_request(request: Request, wan: WanConfig) -> list[list[str]]:
+    from wan_monitor.app import build_recovery_commands_for_wan
+
+    commands = build_recovery_commands_for_wan(_get_config(request), wan)
+    if commands:
+        return commands
     raise ValueError(f"unsupported recovery type: {wan.recovery.type}")

@@ -16,11 +16,13 @@ def _result(
     code: str,
     *,
     interface_name: str | None = None,
+    device_name: str | None = None,
     command: list[str] | None = None,
     **params: object,
 ) -> CheckResult:
     result = CheckResult.from_code(ok=ok, code=code, **params)
     result.interface_name = interface_name
+    result.device_name = device_name
     result.command = command
     return result
 
@@ -91,11 +93,13 @@ async def run_ping(
     executor: Any | None = None,
     tool: str = "ping",
     interface_name: str | None = None,
+    bind_interface_name: str | None = None,
 ) -> CheckResult:
-    if executor is not None and interface_name:
+    if executor is not None and (bind_interface_name or interface_name):
+        bound_name = bind_interface_name or interface_name
         command = build_ping_command(
             tool=tool,
-            interface_name=interface_name,
+            interface_name=bound_name,
             target=target,
             timeout_seconds=timeout_seconds,
         )
@@ -106,6 +110,7 @@ async def run_ping(
                 "monitor.check.ping.ok",
                 target=target,
                 interface_name=interface_name,
+                device_name=bind_interface_name,
                 command=command,
             )
         details = result.stderr or result.stdout
@@ -116,6 +121,7 @@ async def run_ping(
                 target=target,
                 details=details,
                 interface_name=interface_name,
+                device_name=bind_interface_name,
                 command=command,
             )
         return _result(
@@ -123,6 +129,7 @@ async def run_ping(
             "monitor.check.ping.failed",
             target=target,
             interface_name=interface_name,
+            device_name=bind_interface_name,
             command=command,
         )
 
@@ -177,21 +184,15 @@ async def run_http(
     allowed_status_codes: list[int],
     *,
     executor: Any | None = None,
-    tool: str = "uclient-fetch",
+    tool: str = "curl",
     interface_name: str | None = None,
+    bind_interface_name: str | None = None,
 ) -> CheckResult:
-    if interface_name and tool == "curl":
-        return _result(
-            False,
-            "monitor.check.tool.unsupported_binding",
-            tool=tool,
-            interface_name=interface_name,
-        )
-
-    if executor is not None and interface_name:
+    if executor is not None and (bind_interface_name or interface_name):
+        bound_name = bind_interface_name or interface_name
         command = build_http_command(
             tool=tool,
-            interface_name=interface_name,
+            interface_name=bound_name,
             url=url,
             timeout_seconds=timeout_seconds,
         )
@@ -204,6 +205,7 @@ async def run_http(
                 url=url,
                 status_code=status_code,
                 interface_name=interface_name,
+                device_name=bind_interface_name,
                 command=command,
             )
         return _result(
@@ -212,6 +214,7 @@ async def run_http(
             url=url,
             details=result.stderr or result.stdout or "command failed",
             interface_name=interface_name,
+            device_name=bind_interface_name,
             command=command,
         )
 

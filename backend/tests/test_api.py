@@ -917,7 +917,10 @@ def test_read_managed_wan_dump_prefers_explicit_wan_status_commands():
 
     dump = read_managed_wan_dump(command_runner=fake_runner)
 
-    assert calls == [["ubus", "call", "network.interface.wan", "status"]]
+    assert calls == [
+        ["ubus", "list", "network.interface.*"],
+        ["ubus", "call", "network.interface.wan", "status"],
+    ]
     assert dump == {
         "interface": [
             {
@@ -950,6 +953,7 @@ def test_read_managed_wan_dump_falls_back_to_ifstatus_wan():
     dump = read_managed_wan_dump(command_runner=fake_runner)
 
     assert calls == [
+        ["ubus", "list", "network.interface.*"],
         ["ubus", "call", "network.interface.wan", "status"],
         ["ifstatus", "wan"],
     ]
@@ -991,6 +995,7 @@ def test_read_managed_wan_snapshot_falls_back_to_ip_default_route():
     snapshot = read_managed_wan_snapshot(command_runner=fake_runner)
 
     assert calls == [
+        ["ubus", "list", "network.interface.*"],
         ["ubus", "call", "network.interface.wan", "status"],
         ["ifstatus", "wan"],
         ["ip", "-json", "route", "show", "default"],
@@ -1031,6 +1036,49 @@ def test_read_managed_wan_snapshot_prefers_selected_ifstatus_tool():
 
     assert calls == [["ifstatus", "wan"]]
     assert snapshot["source"] == "ifstatus-wan"
+
+
+def test_read_managed_wan_snapshot_discovers_logical_wan_names_from_ubus_list():
+    calls: list[list[str]] = []
+
+    def fake_runner(command: list[str]) -> str:
+        calls.append(command)
+        if command == ["ubus", "list", "network.interface.*"]:
+            return "\n".join(
+                [
+                    "network.interface.lan",
+                    "network.interface.wan1",
+                    "network.interface.wan1_6",
+                    "network.interface.wan2",
+                ]
+            )
+        if command == ["ubus", "call", "network.interface.wan1", "status"]:
+            return json_module.dumps(
+                {
+                    "up": True,
+                    "device": "eth0",
+                    "ipv4-address": [{"address": "10.10.11.10"}],
+                }
+            )
+        if command == ["ubus", "call", "network.interface.wan2", "status"]:
+            return json_module.dumps(
+                {
+                    "up": True,
+                    "device": "eth1",
+                    "ipv4-address": [{"address": "10.10.12.10"}],
+                }
+            )
+        raise AssertionError(f"unexpected command: {command}")
+
+    snapshot = read_managed_wan_snapshot(command_runner=fake_runner, preferred_tool="ubus")
+
+    assert calls == [
+        ["ubus", "list", "network.interface.*"],
+        ["ubus", "call", "network.interface.wan1", "status"],
+        ["ubus", "call", "network.interface.wan2", "status"],
+    ]
+    assert snapshot["source"] == "ubus-wan"
+    assert [item["interface"] for item in snapshot["dump"]["interface"]] == ["wan1", "wan2"]
 
 
 def test_detect_command_capabilities_reports_known_commands(monkeypatch):
