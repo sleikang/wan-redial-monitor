@@ -60,6 +60,7 @@ const availableInterfaces = [
   {
     interface_name: "wan",
     device_name: "eth0.2",
+    runtime_interface_name: "pppoe-wan",
     is_up: true,
     ipv4: ["198.51.100.10"],
     configured: true,
@@ -68,6 +69,7 @@ const availableInterfaces = [
   {
     interface_name: "fiber_primary",
     device_name: "eth1.20",
+    runtime_interface_name: "eth1.20",
     is_up: true,
     ipv4: [],
     configured: false,
@@ -102,6 +104,7 @@ test("emits a saved patch for the WAN name", async () => {
   expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
     display_name: "Primary WAN",
     device_name: "eth0.2",
+    runtime_interface_name: "pppoe-wan",
   });
   expect(wrapper.html()).toContain('aria-label="接口名称"');
   expect(wrapper.text()).toContain(t("zh-CN", "form.displayName"));
@@ -398,7 +401,30 @@ test("updates saved device_name when the selected interface changes", async () =
   expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
     interface_name: "fiber_primary",
     device_name: "eth1.20",
+    runtime_interface_name: "eth1.20",
   });
+});
+
+test("renders runtime interface name as a read-only field", () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const wrapper = mount(WanEditorDrawer, {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        teleport: true,
+      },
+    },
+    props: {
+      open: true,
+      wan: createWan({ device_name: "eth0.2" }),
+      availableInterfaces,
+    },
+  });
+
+  expect(wrapper.text()).toContain("运行接口名称");
+  expect(wrapper.html()).toContain('value="pppoe-wan"');
 });
 
 test("creates a unique id for each new wan draft", async () => {

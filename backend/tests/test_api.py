@@ -410,6 +410,7 @@ def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
         {
             "interface_name": "fiber_primary",
             "device_name": "eth1.20",
+            "runtime_interface_name": "eth1.20",
             "is_up": True,
             "ipv4": [],
             "configured_wan_id": None,
@@ -418,6 +419,7 @@ def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
         {
             "interface_name": "wan",
             "device_name": "eth0.2",
+            "runtime_interface_name": "eth0.2",
             "is_up": True,
             "ipv4": ["198.51.100.10"],
             "configured_wan_id": "wan-main",
@@ -823,6 +825,32 @@ def test_parse_interface_dump_returns_all_interfaces_without_wan_name_filter():
     assert results[0]["ipv4"] == ["203.0.113.8"]
 
 
+def test_parse_interface_dump_includes_runtime_interface_name_when_present():
+    dump = {
+        "interface": [
+            {
+                "interface": "wan",
+                "up": True,
+                "device": "eth0",
+                "l3_device": "pppoe-wan",
+                "ipv4-address": [{"address": "198.51.100.10"}],
+            }
+        ]
+    }
+
+    results = parse_interface_dump(dump)
+
+    assert results == [
+        {
+            "interface_name": "wan",
+            "device_name": "eth0",
+            "runtime_interface_name": "pppoe-wan",
+            "is_up": True,
+            "ipv4": ["198.51.100.10"],
+        }
+    ]
+
+
 def test_parse_interface_dump_ignores_malformed_input():
     assert parse_interface_dump(None) == []
     assert parse_interface_dump({"interface": "wan"}) == []
@@ -830,6 +858,7 @@ def test_parse_interface_dump_ignores_malformed_input():
         {
             "interface_name": "lan",
             "device_name": None,
+            "runtime_interface_name": None,
             "is_up": False,
             "ipv4": [],
         }
@@ -937,6 +966,7 @@ def test_read_managed_wan_dump_prefers_explicit_wan_status_commands():
             {
                 "interface": "wan",
                 "device": "eth0.2",
+                "l3_device": "eth0.2",
                 "up": True,
                 "ipv4-address": [{"address": "198.51.100.10"}],
             }
@@ -1026,6 +1056,36 @@ def test_read_managed_wan_snapshot_prefers_ubus_for_logical_wans_even_when_ip_is
     ]
     assert snapshot["source"] == "ubus-wan"
     assert [item["interface"] for item in snapshot["dump"]["interface"]] == ["wan1", "wan2"]
+
+
+def test_read_managed_wan_snapshot_prefers_runtime_pppoe_interface_when_available():
+    def fake_runner(command: list[str]) -> str:
+        if command == ["ubus", "list", "network.interface.*"]:
+            return "network.interface.wan"
+        if command == ["ubus", "call", "network.interface.wan", "status"]:
+            return json_module.dumps(
+                {
+                    "up": True,
+                    "device": "eth0",
+                    "l3_device": "pppoe-wan",
+                    "ipv4-address": [{"address": "198.51.100.10"}],
+                }
+            )
+        raise AssertionError(f"unexpected command: {command}")
+
+    snapshot = read_managed_wan_snapshot(command_runner=fake_runner)
+
+    assert snapshot["dump"] == {
+        "interface": [
+            {
+                "interface": "wan",
+                "device": "eth0",
+                "l3_device": "pppoe-wan",
+                "up": True,
+                "ipv4-address": [{"address": "198.51.100.10"}],
+            }
+        ]
+    }
 
 
 def test_put_config_returns_echoed_ssh_credentials_and_host_normalized_recovery():

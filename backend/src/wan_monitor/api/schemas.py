@@ -235,7 +235,8 @@ def parse_interface_dump_from_mapping(value: Any) -> list[dict[str, Any]]:
         items.append(
             {
                 "interface_name": interface_name,
-                "device_name": interface.get("device") or interface.get("l3_device"),
+                "device_name": interface.get("device"),
+                "runtime_interface_name": interface.get("l3_device") or interface.get("device"),
                 "ipv4": ipv4,
             }
         )

@@ -158,6 +158,7 @@ wans:
     display_name: Main WAN
     interface_name: wan
     device_name: eth0
+    runtime_interface_name: pppoe-wan
     check_interval_seconds: 10
     failure_threshold: 3
     cooldown_seconds: 60
@@ -174,11 +175,13 @@ wans:
 
     loaded = ConfigStore.load(config_path)
     assert loaded.wans[0].device_name == "eth0"
+    assert loaded.wans[0].runtime_interface_name == "pppoe-wan"
 
     output_path = tmp_path / "saved.yaml"
     ConfigStore.save(loaded, output_path)
     saved = ConfigStore.load(output_path)
     assert saved.wans[0].device_name == "eth0"
+    assert saved.wans[0].runtime_interface_name == "pppoe-wan"
 
 
 

@@ -11,6 +11,7 @@ class CheckResult:
     reason_params: dict[str, object] = field(default_factory=dict)
     interface_name: str | None = None
     device_name: str | None = None
+    runtime_interface_name: str | None = None
     command: list[str] | None = None
 
     @classmethod

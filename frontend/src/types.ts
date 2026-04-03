@@ -93,6 +93,7 @@ export interface WanConfigPayload {
   display_name: string;
   interface_name: string;
   device_name?: string | null;
+  runtime_interface_name?: string | null;
   check_mode?: CheckMode;
   check_interval_seconds: number;
   failure_threshold: number;
@@ -153,6 +154,7 @@ export interface SystemInterface {
   interface_name: string;
   device_name?: string | null;
   physical_device_name?: string | null;
+  runtime_interface_name?: string | null;
   is_up: boolean;
   ipv4: string[];
   configured: boolean;

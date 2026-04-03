@@ -36,7 +36,8 @@ def parse_interface_dump(dump: Any) -> list[dict[str, Any]]:
         results.append(
             {
                 "interface_name": interface_name,
-                "device_name": interface.get("device") or interface.get("l3_device"),
+                "device_name": interface.get("device"),
+                "runtime_interface_name": interface.get("l3_device") or interface.get("device"),
                 "is_up": bool(interface.get("up")),
                 "ipv4": ipv4,
             }
@@ -386,7 +387,8 @@ def _normalize_single_interface_status(
 
     return {
         "interface": interface_name,
-        "device": payload.get("device") or payload.get("l3_device") or interface_name,
+        "device": payload.get("device") or interface_name,
+        "l3_device": payload.get("l3_device") or payload.get("device") or interface_name,
         "up": bool(payload.get("up")),
         "ipv4-address": ipv4,
     }

@@ -541,9 +541,11 @@ async def test_build_wan_checker_passes_interface_binding_to_ping_and_http(monke
 
     assert result.ok is True
     assert captured["ping"]["interface_name"] == "wan"
+    assert captured["ping"]["bind_interface_name"] == "wan"
     assert captured["ping"]["tool"] == "ping"
     assert captured["ping"]["executor"] is executor
     assert captured["http"]["interface_name"] == "wan"
+    assert captured["http"]["bind_interface_name"] == "wan"
     assert captured["http"]["tool"] == "curl"
     assert captured["http"]["executor"] is executor
 
@@ -573,6 +575,7 @@ async def test_build_wan_checker_includes_interface_binding_and_command_in_check
                 "command": ["ping", "-I", "eth0", "-c", "1", "-W", "3", "223.5.5.5"],
                 "interface_name": kwargs.get("interface_name"),
                 "device_name": kwargs.get("bind_interface_name"),
+                "runtime_interface_name": kwargs.get("bind_interface_name"),
             },
         )()
 
@@ -584,8 +587,63 @@ async def test_build_wan_checker_includes_interface_binding_and_command_in_check
     assert result.ok is True
     assert result.events[0]["interface_name"] == "wan1"
     assert result.events[0]["device_name"] == "eth0"
+    assert result.events[0]["runtime_interface_name"] == "eth0"
     assert result.events[0]["command"] == ["ping", "-I", "eth0", "-c", "1", "-W", "3", "223.5.5.5"]
     assert result.events[0]["reason_params"]["interface_name"] == "wan1"
+
+
+@pytest.mark.asyncio
+async def test_build_wan_checker_uses_runtime_interface_name_for_pppoe_bindings(monkeypatch):
+    captured: dict[str, object] = {}
+
+    class PingCheck:
+        type = "ping"
+        enabled = True
+        targets = ["223.5.5.5"]
+        timeout_seconds = 3
+
+    class WanConfig:
+        interface_name = "wan"
+        checks = [PingCheck()]
+        check_mode = "all"
+
+    async def fake_run_ping(_target: str, _timeout_seconds: int, **kwargs):
+        captured.update(kwargs)
+        return type(
+            "PingResult",
+            (),
+            {
+                "ok": True,
+                "reason": "ping ok",
+                "reason_code": "monitor.check.ping.ok",
+                "reason_params": {"target": "223.5.5.5"},
+                "command": ["ping", "-I", "pppoe-wan", "-c", "1", "-W", "3", "223.5.5.5"],
+                "interface_name": kwargs.get("interface_name"),
+                "device_name": "eth0",
+                "runtime_interface_name": kwargs.get("bind_interface_name"),
+            },
+        )()
+
+    monkeypatch.setattr("wan_monitor.monitor.runtime.run_ping", fake_run_ping)
+
+    checker = build_wan_checker(
+        lambda: {
+            "interface": [
+                {
+                    "interface": "wan",
+                    "device": "eth0",
+                    "l3_device": "pppoe-wan",
+                    "ipv4-address": [{"address": "198.51.100.10"}],
+                }
+            ]
+        }
+    )
+    result = await checker(WanConfig())
+
+    assert result.ok is True
+    assert captured["bind_interface_name"] == "pppoe-wan"
+    assert result.events[0]["runtime_interface_name"] == "pppoe-wan"
+    assert result.events[0]["device_name"] == "eth0"
 
 
 @pytest.mark.asyncio

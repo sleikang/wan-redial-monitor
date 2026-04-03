@@ -115,6 +115,11 @@ def build_wan_checker(
                                 if getattr(result, "device_name", None)
                                 else {}
                             ),
+                            **(
+                                {"runtime_interface_name": getattr(result, "runtime_interface_name", None)}
+                                if getattr(result, "runtime_interface_name", None)
+                                else {}
+                            ),
                         },
                         **(
                             {"interface_name": getattr(result, "interface_name", None)}
@@ -124,6 +129,11 @@ def build_wan_checker(
                         **(
                             {"device_name": getattr(result, "device_name", None)}
                             if getattr(result, "device_name", None)
+                            else {}
+                        ),
+                        **(
+                            {"runtime_interface_name": getattr(result, "runtime_interface_name", None)}
+                            if getattr(result, "runtime_interface_name", None)
                             else {}
                         ),
                         **(
@@ -277,9 +287,19 @@ def _resolve_interface_runtime(
             return {
                 "current_ip": str(ipv4[0]) if isinstance(ipv4, list) and ipv4 else None,
                 "device_name": str(interface.get("device_name")) if interface.get("device_name") else None,
-                "bind_interface_name": str(interface.get("device_name") or interface_name),
+                "runtime_interface_name": str(
+                    interface.get("runtime_interface_name") or interface.get("device_name") or interface_name
+                ),
+                "bind_interface_name": str(
+                    interface.get("runtime_interface_name") or interface.get("device_name") or interface_name
+                ),
             }
-    return {"current_ip": None, "device_name": None, "bind_interface_name": interface_name}
+    return {
+        "current_ip": None,
+        "device_name": None,
+        "runtime_interface_name": interface_name,
+        "bind_interface_name": interface_name,
+    }
 
 
 async def _run_ping_check(

@@ -55,6 +55,7 @@ const enUS = {
   "system.interfaces.empty": "No interfaces are available yet. Add a WAN in Settings to populate this workspace.",
   "system.interfaces.wans": "Attached WANs",
   "system.interfaces.realInterfaceName": "Physical interface",
+  "system.interfaces.runtimeInterfaceName": "Runtime interface",
   "system.interfaces.currentIp": "Current IP",
   "system.interfaces.running": "Running WANs",
   "system.interfaces.enabled": "Enabled WANs",

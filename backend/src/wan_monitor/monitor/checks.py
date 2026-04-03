@@ -17,12 +17,14 @@ def _result(
     *,
     interface_name: str | None = None,
     device_name: str | None = None,
+    runtime_interface_name: str | None = None,
     command: list[str] | None = None,
     **params: object,
 ) -> CheckResult:
     result = CheckResult.from_code(ok=ok, code=code, **params)
     result.interface_name = interface_name
     result.device_name = device_name
+    result.runtime_interface_name = runtime_interface_name
     result.command = command
     return result
 
@@ -125,6 +127,7 @@ async def run_ping(
                 target=target,
                 interface_name=interface_name,
                 device_name=bind_interface_name,
+                runtime_interface_name=bind_interface_name,
                 command=command,
             )
         details = result.stderr or result.stdout
@@ -136,6 +139,7 @@ async def run_ping(
                 details=details,
                 interface_name=interface_name,
                 device_name=bind_interface_name,
+                runtime_interface_name=bind_interface_name,
                 command=command,
             )
         return _result(
@@ -144,6 +148,7 @@ async def run_ping(
             target=target,
             interface_name=interface_name,
             device_name=bind_interface_name,
+            runtime_interface_name=bind_interface_name,
             command=command,
         )
 
@@ -220,6 +225,7 @@ async def run_http(
                 status_code=status_code,
                 interface_name=interface_name,
                 device_name=bind_interface_name,
+                runtime_interface_name=bind_interface_name,
                 command=command,
             )
         return _result(
@@ -229,6 +235,7 @@ async def run_http(
             details=result.stderr or result.stdout or "command failed",
             interface_name=interface_name,
             device_name=bind_interface_name,
+            runtime_interface_name=bind_interface_name,
             command=command,
         )
 

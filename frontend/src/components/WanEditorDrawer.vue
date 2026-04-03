@@ -85,9 +85,13 @@ function submit() {
   }
 
   draft.value.device_name =
-    resolveSelectedInterface()?.physical_device_name ??
     resolveSelectedInterface()?.device_name ??
     draft.value.device_name ??
+    null;
+  draft.value.runtime_interface_name =
+    resolveSelectedInterface()?.runtime_interface_name ??
+    resolveSelectedInterface()?.device_name ??
+    draft.value.runtime_interface_name ??
     null;
 
   emit("save", JSON.parse(JSON.stringify(draft.value)) as WanConfig);
@@ -120,9 +124,17 @@ function resolveSelectedInterface(): SystemInterface | null {
 
 function resolveSelectedDeviceName(): string {
   return (
-    resolveSelectedInterface()?.physical_device_name ??
     resolveSelectedInterface()?.device_name ??
     draft.value?.device_name ??
+    "-"
+  );
+}
+
+function resolveSelectedRuntimeInterfaceName(): string {
+  return (
+    resolveSelectedInterface()?.runtime_interface_name ??
+    resolveSelectedInterface()?.device_name ??
+    draft.value?.runtime_interface_name ??
     "-"
   );
 }
@@ -189,8 +201,9 @@ const DrawerContent = defineComponent({
                         draft.value.interface_name = value;
                         const selectedInterface =
                           (props.availableInterfaces ?? []).find((item) => item.interface_name === value) ?? null;
-                        draft.value.device_name =
-                          selectedInterface?.physical_device_name ?? selectedInterface?.device_name ?? null;
+                        draft.value.device_name = selectedInterface?.device_name ?? null;
+                        draft.value.runtime_interface_name =
+                          selectedInterface?.runtime_interface_name ?? selectedInterface?.device_name ?? null;
                       }
                     },
                   }),
@@ -201,6 +214,16 @@ const DrawerContent = defineComponent({
                     class: "field-control",
                     type: "text",
                     value: resolveSelectedDeviceName(),
+                    disabled: true,
+                    readonly: true,
+                  }),
+              }),
+              h(BaseField, { label: t(resolvedLocale.value, "system.interfaces.runtimeInterfaceName") }, {
+                default: () =>
+                  h("input", {
+                    class: "field-control",
+                    type: "text",
+                    value: resolveSelectedRuntimeInterfaceName(),
                     disabled: true,
                     readonly: true,
                   }),

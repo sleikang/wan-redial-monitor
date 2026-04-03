@@ -23,6 +23,7 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "system.interfaces.empty": "当前还没有可展示的接口。先在设置页添加 WAN 后，这里就会出现系统工作区数据。",
   "system.interfaces.wans": "关联 WAN",
   "system.interfaces.realInterfaceName": "真实接口名称",
+  "system.interfaces.runtimeInterfaceName": "运行接口名称",
   "system.interfaces.currentIp": "当前 IP",
   "system.interfaces.running": "运行中的 WAN",
   "system.interfaces.enabled": "已启用 WAN",
