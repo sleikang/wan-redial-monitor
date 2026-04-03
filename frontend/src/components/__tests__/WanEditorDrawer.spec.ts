@@ -368,6 +368,39 @@ const appStore = useAppStore();
   );
 });
 
+test("creates a unique id for each new wan draft", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const appStore = useAppStore();
+  appStore.global = createGlobalConfig();
+  appStore.wans = [createWan()];
+  appStore.discoveredInterfaceItems = availableInterfaces;
+
+  const wrapper = mount(WanSettingsWorkspace, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  await wrapper.get('[data-settings-tab="create"]').trigger("click");
+  await nextTick();
+
+  const firstDraft = wrapper.findComponent(WanEditorDrawer).props("wan") as WanConfig;
+  const firstId = firstDraft.id;
+
+  await wrapper.get('[data-settings-tab="global"]').trigger("click");
+  await nextTick();
+  await wrapper.get('[data-settings-tab="create"]').trigger("click");
+  await nextTick();
+
+  const secondDraft = wrapper.findComponent(WanEditorDrawer).props("wan") as WanConfig;
+  expect(secondDraft.id).not.toBe(firstId);
+});
+
 test("renders interface selector options instead of a free-text interface input", () => {
   const pinia = createPinia();
   setActivePinia(pinia);
