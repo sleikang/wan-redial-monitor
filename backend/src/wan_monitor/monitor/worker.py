@@ -4,6 +4,8 @@ import asyncio
 from dataclasses import dataclass
 from typing import Awaitable, Callable, Protocol
 
+from wan_monitor.recovery.actions import build_redial_commands
+
 
 @dataclass(slots=True)
 class WorkerState:
@@ -101,12 +103,14 @@ class WanMonitorWorker:
         if triggered:
             recovery_type = getattr(getattr(self.wan_config, "recovery", None), "type", None)
             recovery_type_value = getattr(recovery_type, "value", recovery_type)
+            pending_commands = _build_recovery_commands_for_event(self.wan_config)
             await self.event_bus.publish(
                 {
                     "type": "recovery_started",
                     "wan_id": getattr(self.wan_config, "id"),
                     "wan_display_name": getattr(self.wan_config, "display_name", None),
                     "recovery_type": recovery_type_value,
+                    "commands": pending_commands,
                 }
             )
             ok, results = await self.recovery_runner(self.wan_config, getattr(result, "reason", ""))
@@ -117,6 +121,7 @@ class WanMonitorWorker:
                     "wan_display_name": getattr(self.wan_config, "display_name", None),
                     "ok": ok,
                     "recovery_type": recovery_type_value,
+                    "commands": pending_commands,
                     "results": results,
                 }
             )
@@ -137,3 +142,21 @@ class WanMonitorWorker:
 
             if stop_after_iterations is None or iterations < stop_after_iterations:
                 await sleep(interval_seconds)
+
+
+def _build_recovery_commands_for_event(wan_config: object) -> list[list[str]]:
+    recovery = getattr(wan_config, "recovery", None)
+    recovery_type = getattr(recovery, "type", None)
+    recovery_type_value = getattr(recovery_type, "value", recovery_type)
+
+    if recovery_type_value in {"redial", "restart_interface"}:
+        return build_redial_commands(
+            getattr(wan_config, "interface_name"),
+            getattr(recovery, "delay_seconds", 0),
+        )
+    if recovery_type_value == "custom_command":
+        command = getattr(recovery, "command", None)
+        return [["sh", "-c", command]] if isinstance(command, str) and command.strip() else []
+    if recovery_type_value == "reboot_device":
+        return [["reboot"]]
+    return []

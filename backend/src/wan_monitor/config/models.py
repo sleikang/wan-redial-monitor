@@ -57,6 +57,52 @@ class RecoveryTool(StrEnum):
     UBUS = "ubus"
 
 
+def default_ssh_connection_payload() -> dict[str, Any]:
+    return {
+        "host": "",
+        "port": 22,
+        "username": "",
+        "auth_type": "password",
+        "password": None,
+        "private_key": None,
+        "passphrase": None,
+    }
+
+
+def default_system_connection_payload() -> dict[str, Any]:
+    return {
+        "mode": "host",
+        "ssh": default_ssh_connection_payload(),
+    }
+
+
+def default_tooling_payload() -> dict[str, Any]:
+    return {
+        "interface_discovery": "ip",
+        "ping": "ping",
+        "http": "uclient-fetch",
+        "restart_interface": "ifupdown",
+        "redial": "ifupdown",
+    }
+
+
+def default_global_settings_payload() -> dict[str, Any]:
+    return {
+        "event_buffer_size": 200,
+        "command_timeout_seconds": 20,
+        "default_cooldown_seconds": 60,
+        "system_connection": default_system_connection_payload(),
+        "tooling": default_tooling_payload(),
+    }
+
+
+def default_app_config_payload() -> dict[str, Any]:
+    return {
+        "global": default_global_settings_payload(),
+        "wans": [],
+    }
+
+
 def _require_mapping(value: Any, section: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ConfigValidationError(f"{section} must be a mapping")
@@ -121,7 +167,25 @@ class SshConnectionConfig:
     passphrase: str | None = None
 
     @classmethod
-    def from_dict(cls, data: Any) -> "SshConnectionConfig":
+    def default(cls) -> "SshConnectionConfig":
+        return cls(
+            host="",
+            port=22,
+            username="",
+            auth_type=SshAuthType.PASSWORD,
+            password=None,
+            private_key=None,
+            passphrase=None,
+        )
+
+    @classmethod
+    def from_dict(
+        cls,
+        data: Any,
+        *,
+        require_identity_fields: bool = True,
+        require_auth_validation: bool = True,
+    ) -> "SshConnectionConfig":
         mapping = _require_mapping(data, "global.system_connection.ssh")
         auth_type = _require_enum(
             mapping.get("auth_type", "password"),
@@ -139,7 +203,7 @@ class SshConnectionConfig:
         if passphrase is not None:
             passphrase = _require_str(passphrase, "global.system_connection.ssh.passphrase")
 
-        if auth_type is SshAuthType.PASSWORD:
+        if require_auth_validation and auth_type is SshAuthType.PASSWORD:
             if password is None:
                 raise ConfigValidationError(
                     "global.system_connection.ssh.password is required for password auth"
@@ -152,7 +216,7 @@ class SshConnectionConfig:
                 raise ConfigValidationError(
                     "global.system_connection.ssh.passphrase is only valid for key auth"
                 )
-        else:
+        elif require_auth_validation:
             if private_key is None:
                 raise ConfigValidationError(
                     "global.system_connection.ssh.private_key is required for key auth"
@@ -162,12 +226,25 @@ class SshConnectionConfig:
                     "global.system_connection.ssh.password is not valid for key auth"
                 )
 
+        host = mapping.get("host", "")
+        username = mapping.get("username", "")
+        if require_identity_fields:
+            host = _require_str(host, "global.system_connection.ssh.host")
+            username = _require_str(username, "global.system_connection.ssh.username")
+        else:
+            if host is None:
+                host = ""
+            if username is None:
+                username = ""
+            if not isinstance(host, str):
+                raise ConfigValidationError("global.system_connection.ssh.host must be a string")
+            if not isinstance(username, str):
+                raise ConfigValidationError("global.system_connection.ssh.username must be a string")
+
         return cls(
-            host=_require_str(mapping.get("host"), "global.system_connection.ssh.host"),
+            host=host,
             port=_require_positive_int(mapping.get("port", 22), "global.system_connection.ssh.port"),
-            username=_require_str(
-                mapping.get("username"), "global.system_connection.ssh.username"
-            ),
+            username=username,
             auth_type=auth_type,
             password=password,
             private_key=private_key,
@@ -193,7 +270,7 @@ class SshConnectionConfig:
 @dataclass(frozen=True, slots=True)
 class SystemConnectionConfig:
     mode: SystemConnectionMode = SystemConnectionMode.HOST
-    ssh: SshConnectionConfig | None = None
+    ssh: SshConnectionConfig | None = field(default_factory=SshConnectionConfig.default)
 
     @classmethod
     def from_dict(cls, data: Any) -> "SystemConnectionConfig":
@@ -210,9 +287,16 @@ class SystemConnectionConfig:
                     "global.system_connection.ssh is required when mode is ssh"
                 )
             return cls(mode=mode, ssh=SshConnectionConfig.from_dict(ssh_config))
-        if ssh_config is not None:
-            ssh_config = SshConnectionConfig.from_dict(ssh_config)
-        return cls(mode=mode, ssh=ssh_config)
+        if ssh_config is None:
+            return cls(mode=mode, ssh=SshConnectionConfig.default())
+        return cls(
+            mode=mode,
+            ssh=SshConnectionConfig.from_dict(
+                ssh_config,
+                require_identity_fields=False,
+                require_auth_validation=False,
+            ),
+        )
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {"mode": self.mode.value}

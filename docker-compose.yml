@@ -20,3 +20,5 @@ services:
       retries: 3
     volumes:
       - /opt/wan-redial-monitor/data:/app/data
+      # Optional for host mode with OpenWrt ubus:
+      # - /var/run/ubus:/var/run/ubus

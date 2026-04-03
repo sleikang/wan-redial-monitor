@@ -96,3 +96,28 @@ test("submits the full tooling selection", async () => {
     },
   });
 });
+
+test("reset preserves a full nested global config object", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const wrapper = mount(GlobalSettingsCard, {
+    global: {
+      plugins: [pinia],
+    },
+    props: {
+      global: baseGlobalConfig,
+    },
+  });
+
+  await wrapper.get('input[type="number"]').setValue("300");
+  await wrapper.get('select[data-test="connection-mode"]').setValue("ssh");
+  await wrapper.get('button[type="button"]').trigger("click");
+  await wrapper.get("form").trigger("submit.prevent");
+
+  const emitted = wrapper.emitted("save");
+  expect(emitted?.[0]?.[0]).toEqual(baseGlobalConfig);
+});

@@ -587,6 +587,28 @@ def test_put_config_saves_to_disk(tmp_path):
     assert reloaded.ctx.config.wans[0].display_name == "Primary WAN"
 
 
+def test_put_config_accepts_global_only_payload_and_preserves_wans(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        SAMPLE_CONFIG_YAML,
+        encoding="utf-8",
+    )
+
+    app = create_app(config_path=config_path)
+    request, response = SanicTestClient(app).put(
+        "/api/config",
+        json={
+            "event_buffer_size": 300,
+            "command_timeout_seconds": 25,
+            "default_cooldown_seconds": 90,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json["global"]["event_buffer_size"] == 300
+    assert response.json["wans"][0]["id"] == "wan-main"
+
+
 def test_config_api_redacts_ssh_secrets_on_get_and_put(tmp_path: Path):
     app = _create_empty_config_app(tmp_path)
     payload = {
@@ -680,6 +702,7 @@ def test_manual_recovery_happy_path_invokes_runner_and_records_events(tmp_path: 
     assert events[0]["commands"] == expected_commands
     assert events[0]["wan_display_name"] == "Main WAN"
     assert events[1]["ok"] is True
+    assert events[1]["commands"] == expected_commands
     assert events[1]["wan_display_name"] == "Main WAN"
 
 

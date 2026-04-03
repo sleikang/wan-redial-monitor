@@ -5,11 +5,12 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
+import yaml
 from sanic import Sanic, json
 from sanic.response import file
 
 from wan_monitor.api.routes import build_api_blueprint
-from wan_monitor.config.models import AppConfig
+from wan_monitor.config.models import AppConfig, default_app_config_payload
 from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.config.store import ConfigStore
 from wan_monitor.device.openwrt import (
@@ -41,7 +42,7 @@ def example_config_text() -> str:
 
 
 def default_bootstrap_config_text() -> str:
-    return "global: {}\nwans: []\n"
+    return yaml.safe_dump(AppConfig.from_dict(default_app_config_payload()).to_dict(), sort_keys=False)
 
 
 def _default_config_path() -> Path:

@@ -28,7 +28,7 @@ const enUS = {
   "logs.filters.sort.asc": "Oldest first",
   "logs.filters.clear": "Clear filters",
   "logs.list.title": "Event list",
-  "logs.list.summary": "{count} events",
+"logs.list.summary": "{loaded} loaded / {total} buffered",
   "logs.list.empty": "No events match the current filters.",
   "logs.list.loadingMore": "Loading older events...",
   "logs.list.end": "No older events in the current buffer.",

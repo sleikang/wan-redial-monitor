@@ -46,7 +46,7 @@ def build_api_blueprint() -> Blueprint:
     @blueprint.put("/config")
     async def put_config(request: Request):
         try:
-            config = _coerce_app_config(request.json)
+            config = _coerce_app_config(request.json, current_config=_get_config(request))
         except ValueError:
             return error_response(request, status=400, code="request.invalid_body")
         await _save_config(request, config)
@@ -244,6 +244,7 @@ def build_api_blueprint() -> Blueprint:
                 "wan_display_name": wan.display_name,
                 "ok": ok,
                 "recovery_type": wan.recovery.type.value,
+                "commands": commands,
                 "results": results,
             }
         )
@@ -277,9 +278,17 @@ def _coerce_mapping(raw: Any) -> Mapping[str, Any]:
     return raw
 
 
-def _coerce_app_config(raw: Any) -> AppConfig:
+def _coerce_app_config(raw: Any, current_config: AppConfig | None = None) -> AppConfig:
     try:
-        return AppConfig.from_dict(_coerce_mapping(raw))
+        mapping = _coerce_mapping(raw)
+        if "global" not in mapping and "wans" not in mapping and current_config is not None:
+            return AppConfig.from_dict(
+                {
+                    "global": deep_merge_mapping(current_config.global_settings.to_dict(), mapping),
+                    "wans": [wan.to_dict() for wan in current_config.wans],
+                }
+            )
+        return AppConfig.from_dict(mapping)
     except ValueError as exc:
         raise ValueError(str(exc)) from exc
 

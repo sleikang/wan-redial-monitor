@@ -42,3 +42,30 @@ test("requests the next event page when scrolled near the bottom", async () => {
 
   expect(loadMoreEvents).toHaveBeenCalledTimes(1);
 });
+
+test("shows loaded and buffered event totals in the summary", () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const appStore = useAppStore();
+  appStore.events = [
+    { type: "event-1", timestamp: "2026-04-03T09:00:00Z" } as never,
+    { type: "event-2", timestamp: "2026-04-03T09:01:00Z" } as never,
+  ];
+  appStore.eventsTotal = 3000;
+
+  const logsStore = useLogsStore();
+  logsStore.selectEvent(appStore.events[0]);
+
+  const wrapper = mount(LogList, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  expect(wrapper.text()).toContain("2");
+  expect(wrapper.text()).toContain("3000");
+});

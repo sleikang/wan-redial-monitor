@@ -1,7 +1,7 @@
 ARG BUILDPLATFORM
 ARG TARGETPLATFORM
 
-FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:22-alpine3.21 AS frontend-builder
 WORKDIR /src/frontend
 
 COPY frontend/package*.json ./
@@ -10,7 +10,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM --platform=$TARGETPLATFORM python:3.12-slim AS runtime
+FROM --platform=$TARGETPLATFORM python:3.12-alpine3.21 AS runtime
 ARG WAN_MONITOR_VERSION=0.1.0
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -21,20 +21,31 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        busybox \
+RUN set -eux; \
+    apk add --no-cache \
+        ca-certificates \
         curl \
-        ifupdown \
+        wget \
         iproute2 \
         iputils-ping \
-        openssh-client \
-        sshpass \
-        wget \
-    && rm -rf /var/lib/apt/lists/*
+        ifupdown-ng \
+        openssh-client-default \
+        sshpass; \
+    apk add --no-cache \
+        --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main \
+        --repository=https://dl-cdn.alpinelinux.org/alpine/edge/community \
+        --repository=https://dl-cdn.alpinelinux.org/alpine/edge/testing \
+        ubus \
+        uclient-fetch; \
+    apk add --no-cache --virtual .build-deps \
+        build-base \
+        linux-headers \
+        libffi-dev \
+        python3-dev
 
 COPY backend/ /tmp/backend/
-RUN pip install --no-cache-dir /tmp/backend
+RUN pip install --no-cache-dir /tmp/backend \
+    && apk del .build-deps
 
 COPY --from=frontend-builder /src/backend/dist ./backend/dist
 RUN mkdir -p /app/data

@@ -2,6 +2,19 @@ global:
   event_buffer_size: 200
   command_timeout_seconds: 20
   default_cooldown_seconds: 60
+  system_connection:
+    mode: host
+    ssh:
+      host: ""
+      port: 22
+      username: ""
+      auth_type: password
+  tooling:
+    interface_discovery: ip
+    ping: ping
+    http: uclient-fetch
+    restart_interface: ifupdown
+    redial: ifupdown
 wans:
   - id: wan-main
     enabled: true

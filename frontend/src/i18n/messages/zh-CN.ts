@@ -228,7 +228,7 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "logs.filters.type.all": "全部类型",
   "logs.filters.clear": "清除筛选",
   "logs.list.title": "事件列表",
-  "logs.list.summary": "{count} 条事件",
+"logs.list.summary": "已加载 {loaded} / 缓冲 {total}",
   "logs.list.empty": "当前筛选条件下没有事件。",
   "logs.list.loadingMore": "正在加载更早的事件...",
   "logs.list.end": "当前缓冲窗口内没有更早的事件了。",

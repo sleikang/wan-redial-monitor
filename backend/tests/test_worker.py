@@ -13,6 +13,7 @@ from wan_monitor.events.store import EventStore
 from wan_monitor.monitor.runtime import build_wan_checker
 from wan_monitor.monitor.supervisor import MonitorSupervisor, diff_wan_ids
 from wan_monitor.monitor.worker import WorkerState, WanMonitorWorker, apply_iteration_result
+from wan_monitor.recovery.actions import build_redial_commands
 
 
 class WanConfigStub:
@@ -342,6 +343,7 @@ async def test_run_iteration_publishes_event_and_triggers_recovery():
             "wan_id": "wan-main",
             "wan_display_name": "Main WAN",
             "recovery_type": None,
+            "commands": [],
         },
         {
             "type": "recovery_finished",
@@ -349,6 +351,7 @@ async def test_run_iteration_publishes_event_and_triggers_recovery():
             "wan_display_name": "Main WAN",
             "ok": True,
             "recovery_type": None,
+            "commands": [],
             "results": [],
         },
     ]
@@ -674,4 +677,6 @@ async def test_worker_publishes_automatic_recovery_lifecycle_events():
         "recovery_finished",
     ]
     assert worker.event_bus.events[1]["wan_id"] == "wan-main"
+    assert worker.event_bus.events[1]["commands"] == build_redial_commands("wan", 0)
     assert worker.event_bus.events[2]["ok"] is True
+    assert worker.event_bus.events[2]["commands"] == build_redial_commands("wan", 0)

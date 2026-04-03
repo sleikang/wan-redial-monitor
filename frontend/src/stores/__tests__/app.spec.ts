@@ -875,3 +875,20 @@ test("receiveStreamEvent prepends live events without losing paged history state
   expect(store.eventsHasMore).toBe(true);
   expect(store.eventsNextCursor).toBe("1");
 });
+
+test("receiveStreamEvent keeps buffered total in sync instead of creating a synthetic cumulative total", async () => {
+  const store = useAppStore();
+  store.global.event_buffer_size = 3;
+  api.fetchEvents.mockResolvedValueOnce({
+    items: [{ type: "event-middle" }],
+    next_cursor: "1",
+    has_more: true,
+    total: 3,
+  });
+
+  await store.loadEventsPage();
+  store.receiveStreamEvent({ type: "recovery_started", wan_id: "wan-main" });
+
+  expect(store.events.length).toBe(2);
+  expect(store.eventsTotal).toBe(3);
+});

@@ -32,9 +32,11 @@ SSH auth supports:
 - password authentication
 - key authentication with either a mounted key path or pasted inline PEM content
 
+`SSH` mode is still the recommended production default, even when the container runs on the router itself. It keeps the container/runtime environment simpler and lets OpenWrt-native tools execute in the OpenWrt userland where they naturally belong.
+
 ## Runtime Tool Availability
 
-The default container image includes these local tools:
+The default Alpine-based container image includes these local tools:
 
 - `ip`
 - `ping`
@@ -43,17 +45,19 @@ The default container image includes these local tools:
 - `wget`
 - `ssh`
 - `sshpass`
-
-The default image does **not** provide OpenWrt-specific tools such as:
-
 - `ubus`
-- `ifstatus`
 - `uclient-fetch`
+
+The default image does **not** guarantee every OpenWrt-specific tool. In particular:
+
+- `ifstatus`
 
 That means:
 
-- for `host` mode, prefer `ip`, `ping`, `curl` or `wget`, and `ifupdown`
 - for `ssh` mode, you can safely select `ubus`, `ifstatus`, and `uclient-fetch` as long as they exist on the remote OpenWrt device
+- for `host` mode, `ip`, `ping`, `curl` / `wget`, and `ifupdown` remain the safest generic choices
+- for `host` mode with `ubus`, the image already contains the `ubus` client, but you must share the host's ubus socket into the container
+- `ifstatus` is still not bundled in the image, so if you specifically need it, prefer `ssh` mode instead of relying on host-mode container compatibility
 
 The System page in the web console shows the active connection mode, selected tools, and command discovery diagnostics so you can verify the deployment matches your expectations.
 
@@ -87,6 +91,7 @@ Use this profile when Docker runs on the router itself.
 - recommended ping tool: `ping`
 - recommended HTTP tool: `curl` or `wget`
 - recommended redial / restart tool: `ifupdown`
+- optional OpenWrt-native variant: `ubus` + `uclient-fetch` when `/var/run/ubus` is mounted into the container
 
 ### Profile B: Remote OpenWrt Over SSH
 
@@ -118,6 +123,25 @@ global:
     redial: ubus
 ```
 
+### Profile C: Local OpenWrt Container With Shared `ubus`
+
+Use this profile only when you explicitly want `host` mode to call OpenWrt's `ubus` APIs directly from inside the container.
+
+Requirements:
+
+- container mode: `host`
+- `privileged: true`
+- mount the host ubus socket directory: `/var/run/ubus:/var/run/ubus`
+- recommended discovery tool: `ubus`
+- recommended HTTP tool: `uclient-fetch`
+- recommended redial / restart tool: `ubus`
+
+Notes:
+
+- this works because the Alpine image already includes the `ubus` client binary
+- the container still depends on the host OpenWrt runtime exposing a working ubus socket
+- if `ubus` calls fail unexpectedly, switch back to `ssh` mode before debugging container internals
+
 ## Quick Start
 
 Create the host data directory:
@@ -146,6 +170,23 @@ docker run -d \
   -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.0 \
   -v /opt/wan-redial-monitor/data:/app/data \
+  wan-redial-monitor:v0.1.0
+```
+
+If you want local `host` mode to use OpenWrt `ubus`, add the socket mount:
+
+```bash
+docker run -d \
+  --name wan-redial-monitor \
+  --restart unless-stopped \
+  --network host \
+  --privileged \
+  -e TZ=Asia/Shanghai \
+  -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_PORT=8080 \
+  -e WAN_MONITOR_VERSION=v0.1.0 \
+  -v /opt/wan-redial-monitor/data:/app/data \
+  -v /var/run/ubus:/var/run/ubus \
   wan-redial-monitor:v0.1.0
 ```
 
@@ -183,6 +224,8 @@ The compose file assumes:
 
 If you want to manage a different router over SSH, you usually do **not** need to change the compose file. Start the container first, then configure the SSH target from the web UI in `Settings -> Global`.
 
+If you want local `host` mode to use `ubus`, uncomment the optional `/var/run/ubus` volume in the compose example before starting the service.
+
 ## Health Verification
 
 Check the container health endpoint:
@@ -210,7 +253,9 @@ You can also confirm the running version from the web UI in the `System` page.
 - If you deploy in `ssh` mode, ensure the remote OpenWrt host accepts SSH connections from the machine running this container.
 - For password auth, the runtime image uses `sshpass` for non-interactive login.
 - For key auth, you can either paste the private key into the UI or reference a path stored in the config file.
-- If the remote host uses `ubus`, `ifstatus`, or `uclient-fetch`, verify those commands are available on the router itself rather than inside the container.
+- `SSH` mode is the recommended way to use `ubus`, `ifstatus`, and `uclient-fetch`.
+- If you intentionally use `host` mode with `ubus`, mount `/var/run/ubus` from the host into the container and verify `/var/run/ubus/ubus.sock` exists inside the container.
+- In `host` mode, `ubus` can work with the shared socket, but `ifstatus` is still not guaranteed by the image.
 
 ## Post-Deployment Checklist
 
@@ -220,7 +265,8 @@ After deployment or upgrades, verify:
 2. the `System` page shows the expected version
 3. the `System` page reports the intended connection mode
 4. the selected discovery / HTTP / recovery tools match the target environment
-5. no command capability or discovery errors appear unexpectedly
+5. if using host-mode `ubus`, `/var/run/ubus/ubus.sock` is mounted and usable inside the container
+6. no command capability or discovery errors appear unexpectedly
 
 ## Release Tagging
 

@@ -35,9 +35,11 @@ SSH 认证支持：
 - 密码认证
 - 私钥认证，可使用宿主路径，也可直接在界面里粘贴 PEM 私钥内容
 
+即使容器就运行在路由器本机，生产环境仍然优先推荐 `SSH` 模式。这样可以让 OpenWrt 原生命令继续在 OpenWrt 用户态中执行，容器本身的运行环境也更简单、更稳定。
+
 ## 运行时工具可用性
 
-默认镜像内已经包含这些本地工具：
+默认 Alpine 主镜像已经包含这些本地工具：
 
 - `ip`
 - `ping`
@@ -46,17 +48,19 @@ SSH 认证支持：
 - `wget`
 - `ssh`
 - `sshpass`
-
-默认镜像内**不包含**这些 OpenWrt 专属工具：
-
 - `ubus`
-- `ifstatus`
 - `uclient-fetch`
+
+默认镜像并**不保证**所有 OpenWrt 专属工具都可用，尤其是：
+
+- `ifstatus`
 
 所以建议这样理解：
 
-- `host` 模式优先选 `ip`、`ping`、`curl` 或 `wget`、`ifupdown`
 - `ssh` 模式下，只要远端 OpenWrt 设备本身具备命令，就可以安全选择 `ubus`、`ifstatus`、`uclient-fetch`
+- `host` 模式优先选 `ip`、`ping`、`curl` 或 `wget`、`ifupdown`
+- `host` 模式如果要使用 `ubus`，镜像里虽然已经带了 `ubus` 客户端，但必须额外挂载宿主机的 ubus socket
+- `ifstatus` 仍然不是镜像默认保证项；如果你明确依赖 `ifstatus`，优先使用 `ssh` 模式，不要把 host 容器环境当成 OpenWrt 用户态替代品
 
 Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及命令发现诊断，可用来确认部署是否和预期一致。
 
@@ -90,6 +94,7 @@ Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及
 - 推荐 Ping 工具：`ping`
 - 推荐 HTTP 工具：`curl` 或 `wget`
 - 推荐重拨 / 重启工具：`ifupdown`
+- 可选 OpenWrt 原生方案：在挂载 `/var/run/ubus` 的前提下，使用 `ubus` + `uclient-fetch`
 
 ### 方案 B：通过 SSH 远程管理 OpenWrt
 
@@ -121,6 +126,25 @@ global:
     redial: ubus
 ```
 
+### 方案 C：本机容器 + 共享 `ubus`
+
+只在你明确希望 `host` 模式直接调用 OpenWrt `ubus` API 时使用这个方案。
+
+要求：
+
+- 容器模式：`host`
+- `privileged: true`
+- 把宿主机 ubus socket 目录挂进容器：`/var/run/ubus:/var/run/ubus`
+- 推荐发现工具：`ubus`
+- 推荐 HTTP 工具：`uclient-fetch`
+- 推荐重拨 / 重启工具：`ubus`
+
+说明：
+
+- 这个方案可行，是因为 Alpine 镜像里已经安装了 `ubus` 客户端
+- 容器仍然依赖宿主 OpenWrt 提供可用的 ubus socket
+- 如果 `ubus` 调用异常，建议优先切回 `ssh` 模式，而不是继续深入排查容器与宿主的兼容细节
+
 ## 快速开始
 
 先创建宿主数据目录：
@@ -149,6 +173,23 @@ docker run -d \
   -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.0 \
   -v /opt/wan-redial-monitor/data:/app/data \
+  wan-redial-monitor:v0.1.0
+```
+
+如果你要让本机 `host` 模式直接使用 OpenWrt `ubus`，再额外挂载 socket：
+
+```bash
+docker run -d \
+  --name wan-redial-monitor \
+  --restart unless-stopped \
+  --network host \
+  --privileged \
+  -e TZ=Asia/Shanghai \
+  -e WAN_MONITOR_CONFIG=/app/data/config.yaml \
+  -e WAN_MONITOR_PORT=8080 \
+  -e WAN_MONITOR_VERSION=v0.1.0 \
+  -v /opt/wan-redial-monitor/data:/app/data \
+  -v /var/run/ubus:/var/run/ubus \
   wan-redial-monitor:v0.1.0
 ```
 
@@ -186,6 +227,8 @@ docker compose up -d --build
 
 如果你是通过 SSH 管理另一台路由器，通常**不需要**改 compose 文件。先把容器启动起来，再到 Web 界面的 `设置 -> 全局` 中填写 SSH 目标即可。
 
+如果你希望本机 `host` 模式直接使用 `ubus`，请在 compose 示例里把可选的 `/var/run/ubus` 挂载取消注释后再启动。
+
 ## 健康检查
 
 检查容器健康接口：
@@ -213,7 +256,9 @@ curl http://127.0.0.1:8080/api/health
 - 如果使用 `ssh` 模式，请确认远端 OpenWrt 设备允许来自该容器所在主机的 SSH 访问。
 - 密码认证在运行时通过 `sshpass` 实现非交互登录。
 - 私钥认证既可以使用配置中的文件路径，也可以直接在界面中粘贴私钥内容。
-- 如果远端需要使用 `ubus`、`ifstatus`、`uclient-fetch`，请确认这些命令存在于路由器本机，而不是容器内部。
+- `SSH` 模式仍然是使用 `ubus`、`ifstatus`、`uclient-fetch` 的首选方案。
+- 如果你明确选择 `host` 模式使用 `ubus`，请把宿主机的 `/var/run/ubus` 挂载进容器，并确认容器内可见 `/var/run/ubus/ubus.sock`。
+- 在 `host` 模式下，`ubus` 可以通过共享 socket 工作，但 `ifstatus` 仍然不是镜像默认保证项。
 
 ## 部署后检查清单
 
@@ -223,7 +268,8 @@ curl http://127.0.0.1:8080/api/health
 2. `系统` 页面显示的版本号符合预期
 3. `系统` 页面中的连接模式符合当前部署方案
 4. 发现 / HTTP / 恢复工具与实际运行环境一致
-5. 页面中没有异常的 command capability 或 discovery 错误
+5. 如果使用 host 模式的 `ubus`，确认 `/var/run/ubus/ubus.sock` 已经映射并可在容器内访问
+6. 页面中没有异常的 command capability 或 discovery 错误
 
 ## 发布标签规范
 
