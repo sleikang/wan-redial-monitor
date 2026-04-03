@@ -4,17 +4,19 @@ import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
+from wan_monitor.system.tooling import build_redial_command_sequence
+
 
 def _decode_output(output: bytes) -> str:
     return output.decode(errors="replace").strip()
 
 
 def build_redial_commands(interface_name: str, delay_seconds: int) -> list[list[str]]:
-    return [
-        ["ifdown", interface_name],
-        ["sleep", str(delay_seconds)],
-        ["ifup", interface_name],
-    ]
+    return build_redial_command_sequence(
+        interface_name=interface_name,
+        tool="ifupdown",
+        delay_seconds=delay_seconds,
+    )
 
 
 async def run_command_sequence(

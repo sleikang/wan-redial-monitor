@@ -6,6 +6,34 @@ import ConfigFilePanel from "../ConfigFilePanel.vue";
 import { useAppStore } from "../../../stores/app";
 import { useLocaleStore } from "../../../stores/locale";
 import { t } from "../../../i18n";
+import type { GlobalConfig } from "../../../types";
+
+function createGlobalConfig(): GlobalConfig {
+  return {
+    event_buffer_size: 200,
+    command_timeout_seconds: 20,
+    default_cooldown_seconds: 60,
+    system_connection: {
+      mode: "host",
+      ssh: {
+        host: "",
+        port: 22,
+        username: "",
+        auth_type: "password",
+        password: null,
+        private_key: null,
+        passphrase: null,
+      },
+    },
+    tooling: {
+      interface_discovery: "ip",
+      ping: "ping",
+      http: "uclient-fetch",
+      restart_interface: "ifupdown",
+      redial: "ifupdown",
+    },
+  };
+}
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -19,11 +47,7 @@ test("renders real config metadata when the API payload is available", () => {
   const localeStore = useLocaleStore();
   localeStore.setLocaleMode("en-US");
 
-  appStore.global = {
-    event_buffer_size: 200,
-    command_timeout_seconds: 20,
-    default_cooldown_seconds: 60,
-  };
+  appStore.global = createGlobalConfig();
   appStore.wans = [];
   appStore.configFileMetadata = {
     path: "/app/data/config.yaml",

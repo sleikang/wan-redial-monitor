@@ -1,12 +1,12 @@
 import type {
   AppConfigPayload,
+  PaginatedEventsResponse,
   SystemInterfacesResponse,
   SystemConfigFileMetadata,
   SystemMaintenanceAction,
   SystemMaintenanceResult,
   SystemRuntimeMetadata,
   WanConfigPayload,
-  WanEvent,
   WanStatus,
 } from "../types";
 import { useLocaleStore } from "../stores/locale";
@@ -75,8 +75,16 @@ export function patchWan(wanId: string, patch: Partial<WanConfigPayload>) {
   });
 }
 
-export function fetchEvents() {
-  return requestJson<{ items: WanEvent[] }>("/events");
+export function fetchEvents(params: { limit?: number; cursor?: string | null } = {}) {
+  const search = new URLSearchParams();
+  if (params.limit !== undefined) {
+    search.set("limit", String(params.limit));
+  }
+  if (params.cursor) {
+    search.set("cursor", params.cursor);
+  }
+  const suffix = search.size > 0 ? `?${search.toString()}` : "";
+  return requestJson<PaginatedEventsResponse>(`/events${suffix}`);
 }
 
 export function fetchStatus() {

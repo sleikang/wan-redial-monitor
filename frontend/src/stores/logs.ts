@@ -36,6 +36,23 @@ function matchesOutcome(event: WanEvent, outcomeFilter: LogOutcomeFilter): boole
   return event.ok === false;
 }
 
+function compareEventsByTimestamp(left: WanEvent, right: WanEvent, sortOrder: LogSortOrder): number {
+  const leftTimestamp = typeof left.timestamp === "string" ? left.timestamp : "";
+  const rightTimestamp = typeof right.timestamp === "string" ? right.timestamp : "";
+  if (!leftTimestamp && !rightTimestamp) {
+    return 0;
+  }
+  if (!leftTimestamp) {
+    return 1;
+  }
+  if (!rightTimestamp) {
+    return -1;
+  }
+  return sortOrder === "desc"
+    ? rightTimestamp.localeCompare(leftTimestamp)
+    : leftTimestamp.localeCompare(rightTimestamp);
+}
+
 export const useLogsStore = defineStore("logs", {
   state: () => ({
     search: "",
@@ -75,7 +92,7 @@ export const useLogsStore = defineStore("logs", {
         return JSON.stringify(event).toLowerCase().includes(search);
       });
 
-      return this.sortOrder === "desc" ? [...filtered].reverse() : filtered;
+      return [...filtered].sort((left, right) => compareEventsByTimestamp(left, right, this.sortOrder));
     },
     selectedEvent(): WanEvent | null {
       if (!this.selectedEventKey) {

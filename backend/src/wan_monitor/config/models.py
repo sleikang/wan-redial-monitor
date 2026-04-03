@@ -26,6 +26,37 @@ class CheckMode(StrEnum):
     ANY = "any"
 
 
+class SystemConnectionMode(StrEnum):
+    HOST = "host"
+    SSH = "ssh"
+
+
+class SshAuthType(StrEnum):
+    PASSWORD = "password"
+    KEY = "key"
+
+
+class InterfaceDiscoveryTool(StrEnum):
+    UBUS = "ubus"
+    IFSTATUS = "ifstatus"
+    IP = "ip"
+
+
+class PingTool(StrEnum):
+    PING = "ping"
+
+
+class HttpTool(StrEnum):
+    UCLIENT_FETCH = "uclient-fetch"
+    WGET = "wget"
+    CURL = "curl"
+
+
+class RecoveryTool(StrEnum):
+    IFUPDOWN = "ifupdown"
+    UBUS = "ubus"
+
+
 def _require_mapping(value: Any, section: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ConfigValidationError(f"{section} must be a mapping")
@@ -80,10 +111,172 @@ def _require_enum(value: Any, field_name: str, enum_cls: type[StrEnum]) -> StrEn
 
 
 @dataclass(frozen=True, slots=True)
+class SshConnectionConfig:
+    host: str
+    port: int
+    username: str
+    auth_type: SshAuthType
+    password: str | None = None
+    private_key: str | None = None
+    passphrase: str | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "SshConnectionConfig":
+        mapping = _require_mapping(data, "global.system_connection.ssh")
+        auth_type = _require_enum(
+            mapping.get("auth_type", "password"),
+            "global.system_connection.ssh.auth_type",
+            SshAuthType,
+        )
+        password = mapping.get("password")
+        private_key = mapping.get("private_key")
+        passphrase = mapping.get("passphrase")
+
+        if password is not None:
+            password = _require_str(password, "global.system_connection.ssh.password")
+        if private_key is not None:
+            private_key = _require_str(private_key, "global.system_connection.ssh.private_key")
+        if passphrase is not None:
+            passphrase = _require_str(passphrase, "global.system_connection.ssh.passphrase")
+
+        if auth_type is SshAuthType.PASSWORD:
+            if password is None:
+                raise ConfigValidationError(
+                    "global.system_connection.ssh.password is required for password auth"
+                )
+            if private_key is not None:
+                raise ConfigValidationError(
+                    "global.system_connection.ssh.private_key is not valid for password auth"
+                )
+            if passphrase is not None:
+                raise ConfigValidationError(
+                    "global.system_connection.ssh.passphrase is only valid for key auth"
+                )
+        else:
+            if private_key is None:
+                raise ConfigValidationError(
+                    "global.system_connection.ssh.private_key is required for key auth"
+                )
+            if password is not None:
+                raise ConfigValidationError(
+                    "global.system_connection.ssh.password is not valid for key auth"
+                )
+
+        return cls(
+            host=_require_str(mapping.get("host"), "global.system_connection.ssh.host"),
+            port=_require_positive_int(mapping.get("port", 22), "global.system_connection.ssh.port"),
+            username=_require_str(
+                mapping.get("username"), "global.system_connection.ssh.username"
+            ),
+            auth_type=auth_type,
+            password=password,
+            private_key=private_key,
+            passphrase=passphrase,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "host": self.host,
+            "port": self.port,
+            "username": self.username,
+            "auth_type": self.auth_type.value,
+        }
+        if self.password is not None:
+            payload["password"] = self.password
+        if self.private_key is not None:
+            payload["private_key"] = self.private_key
+        if self.passphrase is not None:
+            payload["passphrase"] = self.passphrase
+        return payload
+
+
+@dataclass(frozen=True, slots=True)
+class SystemConnectionConfig:
+    mode: SystemConnectionMode = SystemConnectionMode.HOST
+    ssh: SshConnectionConfig | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "SystemConnectionConfig":
+        mapping = _require_mapping(data, "global.system_connection")
+        mode = _require_enum(
+            mapping.get("mode", "host"),
+            "global.system_connection.mode",
+            SystemConnectionMode,
+        )
+        ssh_config = mapping.get("ssh")
+        if mode is SystemConnectionMode.SSH:
+            if ssh_config is None:
+                raise ConfigValidationError(
+                    "global.system_connection.ssh is required when mode is ssh"
+                )
+            return cls(mode=mode, ssh=SshConnectionConfig.from_dict(ssh_config))
+        if ssh_config is not None:
+            ssh_config = SshConnectionConfig.from_dict(ssh_config)
+        return cls(mode=mode, ssh=ssh_config)
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {"mode": self.mode.value}
+        if self.ssh is not None:
+            payload["ssh"] = self.ssh.to_dict()
+        return payload
+
+
+@dataclass(frozen=True, slots=True)
+class ToolingConfig:
+    interface_discovery: InterfaceDiscoveryTool = InterfaceDiscoveryTool.IP
+    ping: PingTool = PingTool.PING
+    http: HttpTool = HttpTool.UCLIENT_FETCH
+    restart_interface: RecoveryTool = RecoveryTool.IFUPDOWN
+    redial: RecoveryTool = RecoveryTool.IFUPDOWN
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "ToolingConfig":
+        mapping = _require_mapping(data, "global.tooling")
+        return cls(
+            interface_discovery=_require_enum(
+                mapping.get("interface_discovery", "ip"),
+                "global.tooling.interface_discovery",
+                InterfaceDiscoveryTool,
+            ),
+            ping=_require_enum(
+                mapping.get("ping", "ping"),
+                "global.tooling.ping",
+                PingTool,
+            ),
+            http=_require_enum(
+                mapping.get("http", "uclient-fetch"),
+                "global.tooling.http",
+                HttpTool,
+            ),
+            restart_interface=_require_enum(
+                mapping.get("restart_interface", "ifupdown"),
+                "global.tooling.restart_interface",
+                RecoveryTool,
+            ),
+            redial=_require_enum(
+                mapping.get("redial", "ifupdown"),
+                "global.tooling.redial",
+                RecoveryTool,
+            ),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "interface_discovery": self.interface_discovery.value,
+            "ping": self.ping.value,
+            "http": self.http.value,
+            "restart_interface": self.restart_interface.value,
+            "redial": self.redial.value,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class GlobalSettings:
     event_buffer_size: int = 200
     command_timeout_seconds: int = 20
     default_cooldown_seconds: int = 60
+    system_connection: SystemConnectionConfig = field(default_factory=SystemConnectionConfig)
+    tooling: ToolingConfig = field(default_factory=ToolingConfig)
 
     @classmethod
     def from_dict(cls, data: Any) -> "GlobalSettings":
@@ -101,6 +294,10 @@ class GlobalSettings:
                 mapping.get("default_cooldown_seconds", 60),
                 "global.default_cooldown_seconds",
             ),
+            system_connection=SystemConnectionConfig.from_dict(
+                mapping.get("system_connection", {})
+            ),
+            tooling=ToolingConfig.from_dict(mapping.get("tooling", {})),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -108,6 +305,8 @@ class GlobalSettings:
             "event_buffer_size": self.event_buffer_size,
             "command_timeout_seconds": self.command_timeout_seconds,
             "default_cooldown_seconds": self.default_cooldown_seconds,
+            "system_connection": self.system_connection.to_dict(),
+            "tooling": self.tooling.to_dict(),
         }
 
 

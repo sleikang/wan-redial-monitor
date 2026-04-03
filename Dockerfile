@@ -24,9 +24,13 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         busybox \
+        curl \
         ifupdown \
         iproute2 \
         iputils-ping \
+        openssh-client \
+        sshpass \
+        wget \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/ /tmp/backend/

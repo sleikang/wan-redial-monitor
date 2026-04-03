@@ -85,38 +85,42 @@ def read_managed_wan_dump(
 
 def read_managed_wan_snapshot(
     command_runner: Callable[[list[str]], str] | None = None,
+    preferred_tool: str | None = None,
 ) -> dict[str, Any]:
     runner = command_runner or _run_command
     errors: list[str] = []
 
-    try:
-        payload = json.loads(runner(["ubus", "call", "network.interface.wan", "status"]))
-        normalized = _normalize_single_interface_status(payload, interface_name="wan")
-        if normalized is not None:
-            return {"dump": {"interface": [normalized]}, "source": "ubus-wan", "errors": errors}
-    except (RuntimeError, json.JSONDecodeError) as exc:
-        errors.append(f"ubus wan unavailable: {exc}")
-
-    try:
-        payload = json.loads(runner(["ifstatus", "wan"]))
-        normalized = _normalize_single_interface_status(payload, interface_name="wan")
-        if normalized is not None:
-            return {"dump": {"interface": [normalized]}, "source": "ifstatus-wan", "errors": errors}
-    except (RuntimeError, json.JSONDecodeError) as exc:
-        errors.append(f"ifstatus wan unavailable: {exc}")
-
-    try:
-        routes = json.loads(runner(["ip", "-json", "route", "show", "default"]))
-        addresses = json.loads(runner(["ip", "-json", "addr", "show"]))
-        normalized = _normalize_default_route_wan(routes, addresses)
-        if normalized is not None:
-            return {
-                "dump": {"interface": [normalized]},
-                "source": "ip-default-route",
-                "errors": errors,
-            }
-    except (RuntimeError, json.JSONDecodeError) as exc:
-        errors.append(f"ip default route unavailable: {exc}")
+    discovery_order = _ordered_discovery_tools(preferred_tool, include_ifstatus=True)
+    for tool_name in discovery_order:
+        if tool_name == "ubus":
+            try:
+                payload = json.loads(runner(["ubus", "call", "network.interface.wan", "status"]))
+                normalized = _normalize_single_interface_status(payload, interface_name="wan")
+                if normalized is not None:
+                    return {"dump": {"interface": [normalized]}, "source": "ubus-wan", "errors": errors}
+            except (RuntimeError, json.JSONDecodeError) as exc:
+                errors.append(f"ubus wan unavailable: {exc}")
+        elif tool_name == "ifstatus":
+            try:
+                payload = json.loads(runner(["ifstatus", "wan"]))
+                normalized = _normalize_single_interface_status(payload, interface_name="wan")
+                if normalized is not None:
+                    return {"dump": {"interface": [normalized]}, "source": "ifstatus-wan", "errors": errors}
+            except (RuntimeError, json.JSONDecodeError) as exc:
+                errors.append(f"ifstatus wan unavailable: {exc}")
+        elif tool_name == "ip":
+            try:
+                routes = json.loads(runner(["ip", "-json", "route", "show", "default"]))
+                addresses = json.loads(runner(["ip", "-json", "addr", "show"]))
+                normalized = _normalize_default_route_wan(routes, addresses)
+                if normalized is not None:
+                    return {
+                        "dump": {"interface": [normalized]},
+                        "source": "ip-default-route",
+                        "errors": errors,
+                    }
+            except (RuntimeError, json.JSONDecodeError) as exc:
+                errors.append(f"ip default route unavailable: {exc}")
 
     return {"dump": {"interface": []}, "source": "none", "errors": errors}
 
@@ -124,35 +128,39 @@ def read_managed_wan_snapshot(
 def read_interface_discovery_snapshot(
     command_runner: Callable[[list[str]], str] | None = None,
     sysfs_root: Path | None = None,
+    preferred_tool: str | None = None,
 ) -> dict[str, Any]:
     runner = command_runner or _run_command
     root = sysfs_root or Path("/sys/class/net")
     errors: list[str] = []
 
-    try:
-        ubus_dump = json.loads(runner(["ubus", "call", "network.interface", "dump"]))
-        if isinstance(ubus_dump, dict):
-            return {
-                "dump": ubus_dump,
-                "source": "ubus",
-                "errors": errors,
-            }
-        errors.append("ubus returned a non-object payload")
-    except (RuntimeError, json.JSONDecodeError) as exc:
-        errors.append(f"ubus unavailable: {exc}")
-
-    try:
-        links = json.loads(runner(["ip", "-json", "link", "show"]))
-        addresses = json.loads(runner(["ip", "-json", "addr", "show"]))
-        if isinstance(links, list) and isinstance(addresses, list):
-            return {
-                "dump": _build_dump_from_ip_json(links, addresses),
-                "source": "ip-json",
-                "errors": errors,
-            }
-        errors.append("ip-json returned a non-list payload")
-    except (RuntimeError, json.JSONDecodeError) as exc:
-        errors.append(f"ip-json unavailable: {exc}")
+    discovery_order = _ordered_discovery_tools(preferred_tool, include_ifstatus=False)
+    for tool_name in discovery_order:
+        if tool_name == "ubus":
+            try:
+                ubus_dump = json.loads(runner(["ubus", "call", "network.interface", "dump"]))
+                if isinstance(ubus_dump, dict):
+                    return {
+                        "dump": ubus_dump,
+                        "source": "ubus",
+                        "errors": errors,
+                    }
+                errors.append("ubus returned a non-object payload")
+            except (RuntimeError, json.JSONDecodeError) as exc:
+                errors.append(f"ubus unavailable: {exc}")
+        elif tool_name == "ip":
+            try:
+                links = json.loads(runner(["ip", "-json", "link", "show"]))
+                addresses = json.loads(runner(["ip", "-json", "addr", "show"]))
+                if isinstance(links, list) and isinstance(addresses, list):
+                    return {
+                        "dump": _build_dump_from_ip_json(links, addresses),
+                        "source": "ip-json",
+                        "errors": errors,
+                    }
+                errors.append("ip-json returned a non-list payload")
+            except (RuntimeError, json.JSONDecodeError) as exc:
+                errors.append(f"ip-json unavailable: {exc}")
 
     sysfs_dump = _build_dump_from_sysfs(root)
     if sysfs_dump["interface"]:
@@ -168,6 +176,16 @@ def read_interface_discovery_snapshot(
         "source": "none",
         "errors": errors,
     }
+
+
+def _ordered_discovery_tools(preferred_tool: str | None, *, include_ifstatus: bool) -> list[str]:
+    tools = ["ubus", "ip"]
+    if include_ifstatus:
+        tools.insert(1, "ifstatus")
+    if preferred_tool in tools:
+        tools.remove(preferred_tool)
+        tools.insert(0, preferred_tool)
+    return tools
 
 
 def _run_command(command: list[str]) -> str:

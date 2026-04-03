@@ -31,6 +31,10 @@
         <dt>{{ t(resolvedLocale, "wan.card.failures") }}</dt>
         <dd>{{ wan.consecutive_failures ?? 0 }}</dd>
       </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "wan.card.recoveryAttempts") }}</dt>
+        <dd>{{ wan.recovery_attempts_in_window ?? 0 }}</dd>
+      </div>
       <div v-if="!compact">
         <dt>{{ t(resolvedLocale, "wan.card.recovery") }}</dt>
         <dd>{{ recoveryLabel }}</dd>

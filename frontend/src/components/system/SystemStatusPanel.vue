@@ -43,6 +43,22 @@
         <dd>{{ systemRuntimeSummary.discoveredInterfaceCount }}</dd>
       </div>
       <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.connectionMode") }}</dt>
+        <dd>{{ connectionModeLabel }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.discoveryTool") }}</dt>
+        <dd>{{ toolLabel(systemTooling.interface_discovery ?? global.tooling.interface_discovery) }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.httpTool") }}</dt>
+        <dd>{{ toolLabel(systemTooling.http ?? global.tooling.http) }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.runtime.redialTool") }}</dt>
+        <dd>{{ toolLabel(systemTooling.redial ?? global.tooling.redial) }}</dd>
+      </div>
+      <div>
         <dt>{{ t(resolvedLocale, "system.runtime.version") }}</dt>
         <dd>{{ runtimeMetadata?.version ?? t(resolvedLocale, "system.runtime.versionUnknown") }}</dd>
       </div>
@@ -63,12 +79,18 @@ import { storeToRefs } from "pinia";
 import { computed } from "vue";
 
 import { t } from "../../i18n";
+import type { MessageKey } from "../../i18n";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
 const appStore = useAppStore();
 const localeStore = useLocaleStore();
-const { error, loading, runtimeMetadata, systemRuntimeSummary } = storeToRefs(appStore);
+const { error, global, loading, runtimeMetadata, systemConnectionMode, systemRuntimeSummary, systemTooling } =
+  storeToRefs(appStore);
 const { resolvedLocale } = storeToRefs(localeStore);
+
+const connectionModeLabel = computed(() =>
+  t(resolvedLocale.value, `settings.global.connectionMode.${systemConnectionMode.value}` as MessageKey),
+);
 
 const streamLabel = computed(() => {
   if (loading.value) {
@@ -89,6 +111,11 @@ const streamLabel = computed(() => {
 
   return t(resolvedLocale.value, "status.ready");
 });
+
+function toolLabel(tool: string): string {
+  const key = `system.runtime.tool.${tool}` as MessageKey;
+  return t(resolvedLocale.value, key);
+}
 </script>
 
 <style scoped>

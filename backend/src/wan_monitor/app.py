@@ -1,12 +1,15 @@
 import os
+import subprocess
 from collections.abc import Callable
 from importlib.resources import files
 from pathlib import Path
+from typing import Any
 
 from sanic import Sanic, json
 from sanic.response import file
 
 from wan_monitor.api.routes import build_api_blueprint
+from wan_monitor.config.models import AppConfig
 from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.config.store import ConfigStore
 from wan_monitor.device.openwrt import (
@@ -21,6 +24,8 @@ from wan_monitor.events.store import EventStore
 from wan_monitor.monitor.runtime import build_monitor_task_factory
 from wan_monitor.monitor.supervisor import MonitorSupervisor
 from wan_monitor.recovery.actions import run_command_sequence
+from wan_monitor.system.host_executor import HostExecutor
+from wan_monitor.system.ssh_executor import SshExecutor
 from wan_monitor.version import APP_VERSION
 
 APP_NAME = "wan-redial-monitor"
@@ -83,6 +88,49 @@ def _bootstrap_config_path(config_path: Path) -> None:
     config_path.write_text(default_bootstrap_config_text(), encoding="utf-8")
 
 
+def _run_sync_command(command: list[str]) -> str:
+    try:
+        completed = subprocess.run(
+            command,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError(f"{command[0]} not found") from exc
+    except subprocess.CalledProcessError as exc:
+        details = (exc.stderr or exc.stdout or "").strip()
+        if details:
+            raise RuntimeError(details) from exc
+        raise RuntimeError(f"{command[0]} exited with status {exc.returncode}") from exc
+    return completed.stdout
+
+
+def _build_system_executor(config: AppConfig):
+    settings = config.global_settings
+    if settings.system_connection.mode.value == "ssh" and settings.system_connection.ssh is not None:
+        ssh = settings.system_connection.ssh
+        return SshExecutor(
+            host=ssh.host,
+            port=ssh.port,
+            username=ssh.username,
+            auth_type=ssh.auth_type,
+            password=ssh.password,
+            private_key=ssh.private_key,
+            passphrase=ssh.passphrase,
+            command_timeout_seconds=settings.command_timeout_seconds,
+        )
+    return HostExecutor(command_timeout_seconds=settings.command_timeout_seconds)
+
+
+def _build_system_command_runner(config: AppConfig) -> Callable[[list[str]], str]:
+    executor = _build_system_executor(config)
+    if isinstance(executor, SshExecutor):
+        return lambda command: _run_sync_command(executor.build_ssh_command(command))
+    return _run_sync_command
+
+
 def create_app(
     config_path: str | Path | None = None,
     static_dir: str | Path | None = None,
@@ -93,10 +141,24 @@ def create_app(
     resolved_config_path = Path(config_path) if config_path is not None else _default_config_path()
     static_root = Path(static_dir) if static_dir is not None else _default_static_dir()
     _bootstrap_config_path(resolved_config_path)
-    provider = interface_dump_provider if interface_dump_provider is not None else read_interface_discovery_snapshot
+    loaded_config = ConfigStore.load(resolved_config_path)
+    system_executor = _build_system_executor(loaded_config)
+    command_runner = _build_system_command_runner(loaded_config)
+    discovery_tool = loaded_config.global_settings.tooling.interface_discovery.value
+    provider = (
+        interface_dump_provider
+        if interface_dump_provider is not None
+        else lambda: read_interface_discovery_snapshot(
+            command_runner=command_runner,
+            preferred_tool=discovery_tool,
+        )
+    )
     discovery_snapshot = normalize_interface_discovery_snapshot(provider())
     managed_wan_snapshot = (
-        read_managed_wan_snapshot()
+        read_managed_wan_snapshot(
+            command_runner=command_runner,
+            preferred_tool=discovery_tool,
+        )
         if interface_dump_provider is None
         else {"dump": {"interface": []}, "source": "custom", "errors": []}
     )
@@ -104,10 +166,11 @@ def create_app(
     managed_wan_interfaces = [item for item in discovered_interfaces if item.get("interface_name") == "wan"]
     if interface_dump_provider is None and not managed_wan_interfaces:
         managed_wan_interfaces = parse_interface_dump(managed_wan_snapshot["dump"])
-    loaded_config = ConfigStore.load(resolved_config_path)
     reconciled_config, config_changed = reconcile_config_with_interfaces(loaded_config, managed_wan_interfaces)
     if config_changed:
         ConfigStore.save(reconciled_config, resolved_config_path)
+    system_executor = _build_system_executor(reconciled_config)
+    command_runner = _build_system_command_runner(reconciled_config)
     event_store = EventStore(_default_events_db_path(resolved_config_path))
     app.ctx.config_path = resolved_config_path
     app.ctx.static_dir = static_root
@@ -115,6 +178,8 @@ def create_app(
     app.ctx.version = APP_VERSION
     app.ctx.config_store = ConfigStore
     app.ctx.config = reconciled_config
+    app.ctx.system_executor = system_executor
+    app.ctx.system_command_runner = command_runner
     app.ctx.event_store = event_store
     app.ctx.event_bus = EventBus(app.ctx.config.global_settings.event_buffer_size, store=event_store)
     app.ctx.recovery_runner = run_command_sequence

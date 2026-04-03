@@ -1,0 +1,44 @@
+import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { afterEach, expect, test, vi } from "vitest";
+
+import LogList from "../LogList.vue";
+import { useAppStore } from "../../../stores/app";
+import { useLocaleStore } from "../../../stores/locale";
+import { useLogsStore } from "../../../stores/logs";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+test("requests the next event page when scrolled near the bottom", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const appStore = useAppStore();
+  appStore.events = [{ type: "event-new" } as never];
+  appStore.eventsHasMore = true;
+  appStore.eventsLoadingMore = false;
+  const loadMoreEvents = vi.spyOn(appStore, "loadMoreEvents").mockResolvedValue(undefined);
+
+  const logsStore = useLogsStore();
+  logsStore.selectEvent(appStore.events[0]);
+
+  const wrapper = mount(LogList, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  const container = wrapper.get(".log-list__items");
+  Object.defineProperty(container.element, "scrollTop", { value: 500, configurable: true });
+  Object.defineProperty(container.element, "clientHeight", { value: 200, configurable: true });
+  Object.defineProperty(container.element, "scrollHeight", { value: 760, configurable: true });
+
+  await container.trigger("scroll");
+
+  expect(loadMoreEvents).toHaveBeenCalledTimes(1);
+});

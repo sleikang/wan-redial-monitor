@@ -30,9 +30,15 @@ def build_wan_checker(
                 continue
 
             if getattr(check, "type", "") == "ping":
-                result = await _run_ping_check(check)
+                result = await _run_ping_check(
+                    check,
+                    interface_name=getattr(wan_config, "interface_name"),
+                )
             elif getattr(check, "type", "") == "http":
-                result = await _run_http_check(check)
+                result = await _run_http_check(
+                    check,
+                    interface_name=getattr(wan_config, "interface_name"),
+                )
             elif getattr(check, "type", "") == "ip_regex":
                 result = evaluate_ip_regex(
                     current_ip=current_ip,
@@ -183,21 +189,32 @@ def _resolve_current_ip(
     return None
 
 
-async def _run_ping_check(check: object) -> CheckResult:
+async def _run_ping_check(check: object, *, interface_name: str) -> CheckResult:
     last_result: CheckResult | None = None
     for target in getattr(check, "targets", []):
-        result = await run_ping(target, getattr(check, "timeout_seconds", 3))
+        result = await run_ping(
+            target,
+            getattr(check, "timeout_seconds", 3),
+            tool="ping",
+            interface_name=interface_name,
+        )
         if result.ok:
             return result
         last_result = result
     return last_result or CheckResult.from_code(False, "monitor.check.ping.failed", target="unknown")
 
 
-async def _run_http_check(check: object) -> CheckResult:
+async def _run_http_check(check: object, *, interface_name: str) -> CheckResult:
     last_result: CheckResult | None = None
     allowed_status_codes = list(getattr(check, "allowed_status_codes", [200, 204]))
     for url in getattr(check, "urls", []):
-        result = await run_http(url, getattr(check, "timeout_seconds", 5), allowed_status_codes)
+        result = await run_http(
+            url,
+            getattr(check, "timeout_seconds", 5),
+            allowed_status_codes,
+            tool="uclient-fetch",
+            interface_name=interface_name,
+        )
         if result.ok:
             return result
         last_result = result

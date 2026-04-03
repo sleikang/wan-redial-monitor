@@ -26,18 +26,52 @@ const stream = vi.hoisted(() => ({
 vi.mock("./lib/api", () => api);
 vi.mock("./lib/stream", () => stream);
 
+function createGlobalConfig(overrides: Record<string, unknown> = {}) {
+  return {
+    event_buffer_size: 200,
+    command_timeout_seconds: 20,
+    default_cooldown_seconds: 60,
+    system_connection: {
+      mode: "host",
+      ssh: {
+        host: "",
+        port: 22,
+        username: "",
+        auth_type: "password",
+        password: null,
+        private_key: null,
+        passphrase: null,
+      },
+    },
+    tooling: {
+      interface_discovery: "ip",
+      ping: "ping",
+      http: "uclient-fetch",
+      restart_interface: "ifupdown",
+      redial: "ifupdown",
+    },
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
   setActivePinia(createPinia());
   api.fetchConfig.mockResolvedValue({
-    global: {
-      event_buffer_size: 200,
-      command_timeout_seconds: 20,
-      default_cooldown_seconds: 60,
-    },
+    global: createGlobalConfig(),
     wans: [],
   });
   api.fetchSystemInterfaces.mockResolvedValue({
     items: [],
+    source: "none",
+    errors: [],
+    connection_mode: "host",
+    tooling: {
+      interface_discovery: "ip",
+      ping: "ping",
+      http: "uclient-fetch",
+      restart_interface: "ifupdown",
+      redial: "ifupdown",
+    },
   });
   api.fetchEvents.mockResolvedValue({ items: [] });
   api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
@@ -92,11 +126,7 @@ test("renders the monitor overview without monitor-page editing UI", async () =>
   localeStore.setLocaleMode("zh-CN");
 
   api.fetchConfig.mockResolvedValue({
-    global: {
-      event_buffer_size: 200,
-      command_timeout_seconds: 20,
-      default_cooldown_seconds: 60,
-    },
+    global: createGlobalConfig(),
     wans: [
       {
         id: "wan-main",
@@ -136,6 +166,16 @@ test("renders the monitor overview without monitor-page editing UI", async () =>
         configured_wan_id: "wan-main",
       },
     ],
+    source: "ubus",
+    errors: [],
+    connection_mode: "ssh",
+    tooling: {
+      interface_discovery: "ubus",
+      ping: "ping",
+      http: "curl",
+      restart_interface: "ubus",
+      redial: "ubus",
+    },
   });
   api.fetchStatus.mockResolvedValue({
     running_wan_ids: ["wan-main"],
@@ -191,11 +231,27 @@ test("preserves settings editing context when navigating through the monitor rou
   localeStore.setLocaleMode("zh-CN");
 
   api.fetchConfig.mockResolvedValue({
-    global: {
-      event_buffer_size: 200,
-      command_timeout_seconds: 20,
-      default_cooldown_seconds: 60,
-    },
+    global: createGlobalConfig({
+      system_connection: {
+        mode: "ssh",
+        ssh: {
+          host: "192.168.1.1",
+          port: 22,
+          username: "root",
+          auth_type: "password",
+          password: null,
+          private_key: null,
+          passphrase: null,
+        },
+      },
+      tooling: {
+        interface_discovery: "ubus",
+        ping: "ping",
+        http: "curl",
+        restart_interface: "ubus",
+        redial: "ubus",
+      },
+    }),
     wans: [
       {
         id: "wan-main",
@@ -225,6 +281,16 @@ test("preserves settings editing context when navigating through the monitor rou
         configured_wan_id: "wan-main",
       },
     ],
+    source: "ubus",
+    errors: [],
+    connection_mode: "ssh",
+    tooling: {
+      interface_discovery: "ubus",
+      ping: "ping",
+      http: "curl",
+      restart_interface: "ubus",
+      redial: "ubus",
+    },
   });
   api.fetchStatus.mockResolvedValue({
     running_wan_ids: ["wan-main"],
@@ -342,11 +408,27 @@ test("renders the system workspace instead of a placeholder when /system is open
   localeStore.setLocaleMode("zh-CN");
 
   api.fetchConfig.mockResolvedValue({
-    global: {
-      event_buffer_size: 200,
-      command_timeout_seconds: 20,
-      default_cooldown_seconds: 60,
-    },
+    global: createGlobalConfig({
+      system_connection: {
+        mode: "ssh",
+        ssh: {
+          host: "192.168.1.1",
+          port: 22,
+          username: "root",
+          auth_type: "password",
+          password: null,
+          private_key: null,
+          passphrase: null,
+        },
+      },
+      tooling: {
+        interface_discovery: "ubus",
+        ping: "ping",
+        http: "curl",
+        restart_interface: "ubus",
+        redial: "ubus",
+      },
+    }),
     wans: [
       {
         id: "wan-main",
@@ -393,6 +475,16 @@ test("renders the system workspace instead of a placeholder when /system is open
         configured_wan_id: "wan-main",
       },
     ],
+    source: "ubus",
+    errors: [],
+    connection_mode: "ssh",
+    tooling: {
+      interface_discovery: "ubus",
+      ping: "ping",
+      http: "curl",
+      restart_interface: "ubus",
+      redial: "ubus",
+    },
   });
   api.fetchStatus.mockResolvedValue({
     running_wan_ids: ["wan-main"],
@@ -448,6 +540,9 @@ test("renders the system workspace instead of a placeholder when /system is open
   expect(wrapper.text()).toContain("192.0.2.10");
   expect(wrapper.text()).toContain("0.1.0");
   expect(wrapper.text()).toContain("/app/data/config.yaml");
+  expect(wrapper.text()).toContain("SSH");
+  expect(wrapper.text()).toContain("ubus");
+  expect(wrapper.text()).toContain("curl");
 });
 
 test("does not reload dashboard data when navigating from settings to system with existing store data", async () => {

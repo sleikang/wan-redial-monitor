@@ -104,6 +104,14 @@
 
     <dl class="system-panel__meta">
       <div>
+        <dt>{{ t(resolvedLocale, "system.interfaces.connectionMode") }}</dt>
+        <dd>{{ connectionModeLabel }}</dd>
+      </div>
+      <div>
+        <dt>{{ t(resolvedLocale, "system.interfaces.discoveryTool") }}</dt>
+        <dd>{{ toolLabel(systemTooling.interface_discovery ?? global.tooling.interface_discovery) }}</dd>
+      </div>
+      <div>
         <dt>{{ t(resolvedLocale, "system.interfaces.discoverySource") }}</dt>
         <dd>{{ interfaceDiscoverySourceLabel }}</dd>
       </div>
@@ -124,6 +132,7 @@ import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 
 import { t } from "../../i18n";
+import type { MessageKey } from "../../i18n";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
 
@@ -137,6 +146,9 @@ const {
   interfaceDiscoveryErrors,
   interfaceDiscoverySource,
   managedWanDiscovery,
+  global,
+  systemConnectionMode,
+  systemTooling,
 } = storeToRefs(appStore);
 const { resolvedLocale } = storeToRefs(localeStore);
 
@@ -148,15 +160,19 @@ const pagedInterfaces = computed(() =>
 );
 
 const interfaceDiscoverySourceLabel = computed(() => {
-  const key = `system.interfaces.source.${interfaceDiscoverySource.value}` as const;
+  const key = `system.interfaces.source.${interfaceDiscoverySource.value}` as MessageKey;
   return t(resolvedLocale.value, key);
 });
 
 const managedWanSourceLabel = computed(() => {
   const source = managedWanDiscovery.value?.source ?? "none";
-  const key = `system.interfaces.source.${source}` as const;
+  const key = `system.interfaces.source.${source}` as MessageKey;
   return t(resolvedLocale.value, key);
 });
+
+const connectionModeLabel = computed(() =>
+  t(resolvedLocale.value, `settings.global.connectionMode.${systemConnectionMode.value}` as MessageKey),
+);
 
 const interfaceDiscoveryErrorLabel = computed(() =>
   interfaceDiscoveryErrors.value.length > 0
@@ -176,6 +192,11 @@ const capabilityItems = computed(() => [
   { key: "ip", label: "ip", available: Boolean(interfaceCommandCapabilities.value.ip) },
   { key: "ping", label: "ping", available: Boolean(interfaceCommandCapabilities.value.ping) },
 ]);
+
+function toolLabel(tool: string): string {
+  const key = `system.runtime.tool.${tool}` as MessageKey;
+  return t(resolvedLocale.value, key);
+}
 
 watch(
   () => discoveredInterfaces.value.length,

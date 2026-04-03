@@ -39,6 +39,87 @@
         />
       </BaseField>
 
+      <BaseField :label="t(resolvedLocale, 'settings.global.connectionMode')" required>
+        <select v-model="draft.system_connection.mode" data-test="connection-mode" class="field-control">
+          <option value="host">{{ t(resolvedLocale, "settings.global.connectionMode.host") }}</option>
+          <option value="ssh">{{ t(resolvedLocale, "settings.global.connectionMode.ssh") }}</option>
+        </select>
+      </BaseField>
+
+      <template v-if="draft.system_connection.mode === 'ssh'">
+        <BaseField :label="t(resolvedLocale, 'settings.global.sshHost')" required>
+          <input v-model="draft.system_connection.ssh.host" class="field-control" type="text" />
+        </BaseField>
+
+        <BaseField :label="t(resolvedLocale, 'settings.global.sshPort')" required>
+          <input v-model.number="draft.system_connection.ssh.port" class="field-control" min="1" type="number" />
+        </BaseField>
+
+        <BaseField :label="t(resolvedLocale, 'settings.global.sshUsername')" required>
+          <input v-model="draft.system_connection.ssh.username" class="field-control" type="text" />
+        </BaseField>
+
+        <BaseField :label="t(resolvedLocale, 'settings.global.sshAuthType')" required>
+          <select v-model="draft.system_connection.ssh.auth_type" class="field-control">
+            <option value="password">{{ t(resolvedLocale, "settings.global.sshAuthType.password") }}</option>
+            <option value="key">{{ t(resolvedLocale, "settings.global.sshAuthType.key") }}</option>
+          </select>
+        </BaseField>
+
+        <BaseField
+          v-if="draft.system_connection.ssh.auth_type === 'password'"
+          :label="t(resolvedLocale, 'settings.global.sshPassword')"
+        >
+          <input v-model="draft.system_connection.ssh.password" class="field-control" type="password" />
+        </BaseField>
+
+        <template v-else>
+          <BaseField :label="t(resolvedLocale, 'settings.global.sshPrivateKey')">
+            <textarea v-model="draft.system_connection.ssh.private_key" class="field-control field-control--textarea" />
+          </BaseField>
+
+          <BaseField :label="t(resolvedLocale, 'settings.global.sshPassphrase')">
+            <input v-model="draft.system_connection.ssh.passphrase" class="field-control" type="password" />
+          </BaseField>
+        </template>
+      </template>
+
+      <BaseField :label="t(resolvedLocale, 'settings.global.discoveryTool')" required>
+        <select v-model="draft.tooling.interface_discovery" class="field-control">
+          <option value="ip">ip</option>
+          <option value="ubus">ubus</option>
+          <option value="ifstatus">ifstatus</option>
+        </select>
+      </BaseField>
+
+      <BaseField :label="t(resolvedLocale, 'settings.global.pingTool')" required>
+        <select v-model="draft.tooling.ping" class="field-control">
+          <option value="ping">ping</option>
+        </select>
+      </BaseField>
+
+      <BaseField :label="t(resolvedLocale, 'settings.global.httpTool')" required>
+        <select v-model="draft.tooling.http" class="field-control">
+          <option value="uclient-fetch">uclient-fetch</option>
+          <option value="wget">wget</option>
+          <option value="curl">curl</option>
+        </select>
+      </BaseField>
+
+      <BaseField :label="t(resolvedLocale, 'settings.global.restartTool')" required>
+        <select v-model="draft.tooling.restart_interface" class="field-control">
+          <option value="ifupdown">ifupdown</option>
+          <option value="ubus">ubus</option>
+        </select>
+      </BaseField>
+
+      <BaseField :label="t(resolvedLocale, 'settings.global.redialTool')" required>
+        <select v-model="draft.tooling.redial" class="field-control">
+          <option value="ifupdown">ifupdown</option>
+          <option value="ubus">ubus</option>
+        </select>
+      </BaseField>
+
       <footer class="global-settings-card__footer">
         <button class="secondary-button" type="button" @click="reset">
           {{ t(resolvedLocale, "settings.global.reset") }}
@@ -77,6 +158,25 @@ const draft = reactive<GlobalConfig>({
   event_buffer_size: props.global.event_buffer_size,
   command_timeout_seconds: props.global.command_timeout_seconds,
   default_cooldown_seconds: props.global.default_cooldown_seconds,
+  system_connection: {
+    mode: props.global.system_connection.mode,
+    ssh: {
+      host: props.global.system_connection.ssh.host,
+      port: props.global.system_connection.ssh.port,
+      username: props.global.system_connection.ssh.username,
+      auth_type: props.global.system_connection.ssh.auth_type,
+      password: props.global.system_connection.ssh.password ?? null,
+      private_key: props.global.system_connection.ssh.private_key ?? null,
+      passphrase: props.global.system_connection.ssh.passphrase ?? null,
+    },
+  },
+  tooling: {
+    interface_discovery: props.global.tooling.interface_discovery,
+    ping: props.global.tooling.ping,
+    http: props.global.tooling.http,
+    restart_interface: props.global.tooling.restart_interface,
+    redial: props.global.tooling.redial,
+  },
 });
 
 function cloneGlobal(value: GlobalConfig): GlobalConfig {
@@ -84,6 +184,25 @@ function cloneGlobal(value: GlobalConfig): GlobalConfig {
     event_buffer_size: value.event_buffer_size,
     command_timeout_seconds: value.command_timeout_seconds,
     default_cooldown_seconds: value.default_cooldown_seconds,
+    system_connection: {
+      mode: value.system_connection.mode,
+      ssh: {
+        host: value.system_connection.ssh.host,
+        port: value.system_connection.ssh.port,
+        username: value.system_connection.ssh.username,
+        auth_type: value.system_connection.ssh.auth_type,
+        password: value.system_connection.ssh.password ?? null,
+        private_key: value.system_connection.ssh.private_key ?? null,
+        passphrase: value.system_connection.ssh.passphrase ?? null,
+      },
+    },
+    tooling: {
+      interface_discovery: value.tooling.interface_discovery,
+      ping: value.tooling.ping,
+      http: value.tooling.http,
+      restart_interface: value.tooling.restart_interface,
+      redial: value.tooling.redial,
+    },
   };
 }
 
@@ -193,6 +312,11 @@ function submit() {
   color: var(--text);
   padding: 12px 14px;
   outline: none;
+}
+
+.field-control--textarea {
+  min-height: 120px;
+  resize: vertical;
 }
 
 @media (max-width: 720px) {

@@ -18,6 +18,7 @@ import type {
   AppFeedback,
   AppConfigPayload,
   CheckMode,
+  GlobalConfig,
   HttpCheckConfig,
   InterfaceDiscoverySource,
   IpRegexCheckConfig,
@@ -26,22 +27,99 @@ import type {
   WanConfigPayload,
   WanCheckConfig,
   RecoveryConfig,
+  PaginatedEventsResponse,
   SystemConfigFileMetadata,
   SystemInterface,
+  SystemConnectionMode,
   SystemMaintenanceAction,
   SystemMaintenanceActionId,
   SystemInterfacesResponse,
   WanEvent,
   WanStatus,
   SystemRuntimeMetadata,
+  ToolingConfig,
 } from "../types";
 import { useLocaleStore } from "./locale";
 
-const DEFAULT_GLOBAL = {
+const DEFAULT_GLOBAL: GlobalConfig = {
   event_buffer_size: 200,
   command_timeout_seconds: 20,
   default_cooldown_seconds: 60,
+  system_connection: {
+    mode: "host",
+    ssh: {
+      host: "",
+      port: 22,
+      username: "",
+      auth_type: "password",
+      password: null,
+      private_key: null,
+      passphrase: null,
+    },
+  },
+  tooling: {
+    interface_discovery: "ip",
+    ping: "ping",
+    http: "uclient-fetch",
+    restart_interface: "ifupdown",
+    redial: "ifupdown",
+  },
 };
+
+function cloneDefaultGlobal(): GlobalConfig {
+  return {
+    event_buffer_size: DEFAULT_GLOBAL.event_buffer_size,
+    command_timeout_seconds: DEFAULT_GLOBAL.command_timeout_seconds,
+    default_cooldown_seconds: DEFAULT_GLOBAL.default_cooldown_seconds,
+    system_connection: {
+      mode: DEFAULT_GLOBAL.system_connection.mode,
+      ssh: {
+        host: DEFAULT_GLOBAL.system_connection.ssh.host,
+        port: DEFAULT_GLOBAL.system_connection.ssh.port,
+        username: DEFAULT_GLOBAL.system_connection.ssh.username,
+        auth_type: DEFAULT_GLOBAL.system_connection.ssh.auth_type,
+        password: DEFAULT_GLOBAL.system_connection.ssh.password,
+        private_key: DEFAULT_GLOBAL.system_connection.ssh.private_key,
+        passphrase: DEFAULT_GLOBAL.system_connection.ssh.passphrase,
+      },
+    },
+    tooling: {
+      interface_discovery: DEFAULT_GLOBAL.tooling.interface_discovery,
+      ping: DEFAULT_GLOBAL.tooling.ping,
+      http: DEFAULT_GLOBAL.tooling.http,
+      restart_interface: DEFAULT_GLOBAL.tooling.restart_interface,
+      redial: DEFAULT_GLOBAL.tooling.redial,
+    },
+  };
+}
+
+function normalizeGlobalConfig(config: Partial<GlobalConfig> | undefined): GlobalConfig {
+  const defaults = cloneDefaultGlobal();
+  return {
+    event_buffer_size: config?.event_buffer_size ?? defaults.event_buffer_size,
+    command_timeout_seconds: config?.command_timeout_seconds ?? defaults.command_timeout_seconds,
+    default_cooldown_seconds: config?.default_cooldown_seconds ?? defaults.default_cooldown_seconds,
+    system_connection: {
+      mode: config?.system_connection?.mode ?? defaults.system_connection.mode,
+      ssh: {
+        host: config?.system_connection?.ssh?.host ?? defaults.system_connection.ssh.host,
+        port: config?.system_connection?.ssh?.port ?? defaults.system_connection.ssh.port,
+        username: config?.system_connection?.ssh?.username ?? defaults.system_connection.ssh.username,
+        auth_type: config?.system_connection?.ssh?.auth_type ?? defaults.system_connection.ssh.auth_type,
+        password: config?.system_connection?.ssh?.password ?? defaults.system_connection.ssh.password,
+        private_key: config?.system_connection?.ssh?.private_key ?? defaults.system_connection.ssh.private_key,
+        passphrase: config?.system_connection?.ssh?.passphrase ?? defaults.system_connection.ssh.passphrase,
+      },
+    },
+    tooling: {
+      interface_discovery: config?.tooling?.interface_discovery ?? defaults.tooling.interface_discovery,
+      ping: config?.tooling?.ping ?? defaults.tooling.ping,
+      http: config?.tooling?.http ?? defaults.tooling.http,
+      restart_interface: config?.tooling?.restart_interface ?? defaults.tooling.restart_interface,
+      redial: config?.tooling?.redial ?? defaults.tooling.redial,
+    },
+  };
+}
 
 function cloneWan(wan: WanConfigPayload | WanConfig): WanConfig {
   return {
@@ -133,11 +211,68 @@ function assignEventKeys(previousEvents: WanEvent[], nextEvents: WanEvent[]): Wa
   return nextEventsWithKeys;
 }
 
+function normalizeEventsPage(payload: Partial<PaginatedEventsResponse> | { items?: WanEvent[] } | undefined): PaginatedEventsResponse {
+  const nextCursor = payload && "next_cursor" in payload ? payload.next_cursor ?? null : null;
+  const hasMore = payload && "has_more" in payload ? payload.has_more ?? false : false;
+  const total = payload && "total" in payload ? payload.total ?? (payload.items?.length ?? 0) : (payload?.items?.length ?? 0);
+  return {
+    items: payload?.items ?? [],
+    next_cursor: nextCursor,
+    has_more: hasMore,
+    total,
+  };
+}
+
+function dedupeEvents(events: WanEvent[]): WanEvent[] {
+  const seen = new Set<string>();
+  const deduped: WanEvent[] = [];
+
+  for (const event of events) {
+    const key = (event as WanEvent & { [WAN_EVENT_KEY]?: string })[WAN_EVENT_KEY] ?? fingerprintEvent(event);
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    deduped.push(event);
+  }
+
+  return deduped;
+}
+
+function prependLiveEvent(previousEvents: WanEvent[], event: WanEvent, maxSize: number): WanEvent[] {
+  const [annotated] = assignEventKeys(previousEvents, [event]);
+  return dedupeEvents([annotated, ...previousEvents]).slice(0, maxSize);
+}
+
+function appendOlderEvents(previousEvents: WanEvent[], nextEvents: WanEvent[]): WanEvent[] {
+  const annotated = assignEventKeys(previousEvents, nextEvents);
+  return dedupeEvents([...previousEvents, ...annotated]);
+}
+
 function toGlobalConfigPayload(config: AppConfigPayload["global"]): AppConfigPayload["global"] {
   return {
     event_buffer_size: config.event_buffer_size,
     command_timeout_seconds: config.command_timeout_seconds,
     default_cooldown_seconds: config.default_cooldown_seconds,
+    system_connection: {
+      mode: config.system_connection.mode,
+      ssh: {
+        host: config.system_connection.ssh.host,
+        port: config.system_connection.ssh.port,
+        username: config.system_connection.ssh.username,
+        auth_type: config.system_connection.ssh.auth_type,
+        password: config.system_connection.ssh.password ?? null,
+        private_key: config.system_connection.ssh.private_key ?? null,
+        passphrase: config.system_connection.ssh.passphrase ?? null,
+      },
+    },
+    tooling: {
+      interface_discovery: config.tooling.interface_discovery,
+      ping: config.tooling.ping,
+      http: config.tooling.http,
+      restart_interface: config.tooling.restart_interface,
+      redial: config.tooling.redial,
+    },
   };
 }
 
@@ -337,17 +472,24 @@ function mergeWanRuntimeState(
 
 export const useAppStore = defineStore("app", {
   state: () => ({
-    global: { ...DEFAULT_GLOBAL },
+    global: cloneDefaultGlobal(),
     wans: [] as WanConfig[],
     discoveredInterfaceItems: [] as SystemInterface[],
     interfaceDiscoverySource: "none" as InterfaceDiscoverySource,
     interfaceDiscoveryErrors: [] as string[],
     interfaceCommandCapabilities: {} as Record<string, boolean>,
     managedWanDiscovery: null as SystemInterfacesResponse["managed_wan"] | null,
+    systemConnectionMode: "host" as SystemConnectionMode,
+    systemTooling: {} as Partial<ToolingConfig>,
     runtimeMetadata: null as SystemRuntimeMetadata | null,
     configFileMetadata: null as SystemConfigFileMetadata | null,
     maintenanceActions: [] as SystemMaintenanceAction[],
     events: [] as WanEvent[],
+    eventsNextCursor: null as string | null,
+    eventsHasMore: false,
+    eventsTotal: 0,
+    eventsLoadingInitial: false,
+    eventsLoadingMore: false,
     selectedWanId: null as string | null,
     selectedSettingsTab: "global" as "global" | "wan",
     hasLoadedDashboard: false,
@@ -468,7 +610,7 @@ export const useAppStore = defineStore("app", {
   },
   actions: {
     setConfig(config: AppConfigPayload) {
-      this.global = { ...config.global };
+      this.global = normalizeGlobalConfig(config.global);
       this.wans = mergeWanRuntimeState(this.wans, config.wans);
     },
     setDiscoveredInterfaces(
@@ -477,6 +619,8 @@ export const useAppStore = defineStore("app", {
       errors: string[] = [],
       capabilities: Record<string, boolean> = {},
       managedWan: SystemInterfacesResponse["managed_wan"] | null = null,
+      connectionMode?: SystemConnectionMode,
+      tooling?: Partial<ToolingConfig>,
     ) {
       this.discoveredInterfaceItems = [...items].sort((left, right) =>
         left.interface_name.localeCompare(right.interface_name),
@@ -485,6 +629,8 @@ export const useAppStore = defineStore("app", {
       this.interfaceDiscoveryErrors = [...errors];
       this.interfaceCommandCapabilities = { ...capabilities };
       this.managedWanDiscovery = managedWan ? { ...managedWan } : null;
+      this.systemConnectionMode = connectionMode ?? this.global.system_connection.mode;
+      this.systemTooling = { ...(tooling ?? this.global.tooling) };
     },
     setRuntimeMetadata(metadata: SystemRuntimeMetadata | null) {
       this.runtimeMetadata = metadata;
@@ -515,15 +661,16 @@ export const useAppStore = defineStore("app", {
     setEvents(events: WanEvent[]) {
       this.events = assignEventKeys(this.events, events);
     },
+    setEventsPage(page: Partial<PaginatedEventsResponse> | { items?: WanEvent[] }, cursor: string | null = null) {
+      const normalized = normalizeEventsPage(page);
+      this.events = cursor === null ? assignEventKeys([], normalized.items) : appendOlderEvents(this.events, normalized.items);
+      this.eventsNextCursor = normalized.next_cursor;
+      this.eventsHasMore = normalized.has_more;
+      this.eventsTotal = normalized.total;
+    },
     appendEvent(event: WanEvent) {
-      const nextEvent = cloneEvent(event) as WanEvent & { [WAN_EVENT_KEY]?: string };
-      const usedKeys = new Set(
-        this.events
-          .map((item) => (item as WanEvent & { [WAN_EVENT_KEY]?: string })[WAN_EVENT_KEY])
-          .filter((key): key is string => Boolean(key)),
-      );
-      nextEvent[WAN_EVENT_KEY] = createEventKey(usedKeys);
-      this.events = [...this.events, nextEvent].slice(-this.global.event_buffer_size);
+      this.events = prependLiveEvent(this.events, event, this.global.event_buffer_size);
+      this.eventsTotal = Math.min(this.eventsTotal + 1, this.global.event_buffer_size);
     },
     applyRuntimeEvent(event: WanEvent) {
       if (!event.wan_id) {
@@ -611,6 +758,8 @@ export const useAppStore = defineStore("app", {
           interfaces.errors,
           interfaces.capabilities ?? {},
           interfaces.managed_wan ?? null,
+          interfaces.connection_mode ?? this.global.system_connection.mode,
+          interfaces.tooling ?? this.global.tooling,
         );
 
         await this.refreshSystemDetails();
@@ -704,7 +853,7 @@ export const useAppStore = defineStore("app", {
     },
     async refreshSystemDetails() {
       const [eventsResult, statusResult, runtimeResult, configFileResult, maintenanceResult] = await Promise.allSettled([
-        fetchEvents(),
+        fetchEvents({ limit: 50, cursor: null }),
         fetchStatus(),
         fetchSystemRuntime(),
         fetchSystemConfigFile(),
@@ -712,9 +861,9 @@ export const useAppStore = defineStore("app", {
       ]);
 
       if (eventsResult.status === "fulfilled") {
-        this.setEvents(eventsResult.value.items);
+        this.setEventsPage(eventsResult.value, null);
       } else {
-        this.setEvents([]);
+        this.setEventsPage({ items: [], next_cursor: null, has_more: false, total: 0 }, null);
       }
 
       if (statusResult.status === "fulfilled") {
@@ -743,6 +892,28 @@ export const useAppStore = defineStore("app", {
       this.runtimeStatusRefreshPromise = promise;
       return promise;
     },
+    async loadEventsPage(cursor: string | null = null) {
+      if (cursor === null) {
+        this.eventsLoadingInitial = true;
+      } else {
+        this.eventsLoadingMore = true;
+      }
+
+      try {
+        const page = await fetchEvents({ limit: 50, cursor });
+        this.setEventsPage(page, cursor);
+      } finally {
+        this.eventsLoadingInitial = false;
+        this.eventsLoadingMore = false;
+      }
+    },
+    async loadMoreEvents() {
+      if (!this.eventsHasMore || this.eventsLoadingMore || this.eventsNextCursor === null) {
+        return;
+      }
+
+      await this.loadEventsPage(this.eventsNextCursor);
+    },
     async runMaintenanceAction(actionId: SystemMaintenanceActionId) {
       const actionIndex = this.maintenanceActions.findIndex((action) => action.id === actionId);
       if (actionIndex === -1) {
@@ -764,6 +935,8 @@ export const useAppStore = defineStore("app", {
           interfaces.errors,
           interfaces.capabilities ?? {},
           interfaces.managed_wan ?? null,
+          interfaces.connection_mode ?? this.global.system_connection.mode,
+          interfaces.tooling ?? this.global.tooling,
         );
         await this.refreshSystemDetails();
       } catch (error) {

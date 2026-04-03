@@ -439,7 +439,7 @@ async def test_build_wan_checker_emits_all_check_results_and_supports_any_mode(m
         checks = [PingCheck(), HttpCheck()]
         check_mode = "any"
 
-    async def fake_run_ping(_target: str, _timeout_seconds: int):
+    async def fake_run_ping(_target: str, _timeout_seconds: int, **kwargs):
         return type(
             "PingResult",
             (),
@@ -451,7 +451,7 @@ async def test_build_wan_checker_emits_all_check_results_and_supports_any_mode(m
             },
         )()
 
-    async def fake_run_http(_url: str, _timeout_seconds: int, _allowed_status_codes: list[int]):
+    async def fake_run_http(_url: str, _timeout_seconds: int, _allowed_status_codes: list[int], **kwargs):
         return type(
             "HttpResult",
             (),
@@ -473,6 +473,67 @@ async def test_build_wan_checker_emits_all_check_results_and_supports_any_mode(m
     assert result.reason_code == "monitor.check.aggregate.any_succeeded"
     assert [event["check_type"] for event in result.events] == ["ping", "http"]
     assert [event["ok"] for event in result.events] == [False, True]
+
+
+@pytest.mark.asyncio
+async def test_build_wan_checker_passes_interface_binding_to_ping_and_http(monkeypatch):
+    captured: dict[str, object] = {}
+
+    class PingCheck:
+        type = "ping"
+        enabled = True
+        targets = ["223.5.5.5"]
+        timeout_seconds = 3
+
+    class HttpCheck:
+        type = "http"
+        enabled = True
+        urls = ["https://example.com/generate_204"]
+        timeout_seconds = 5
+        allowed_status_codes = [204]
+
+    class WanConfig:
+        interface_name = "wan"
+        checks = [PingCheck(), HttpCheck()]
+        check_mode = "all"
+
+    async def fake_run_ping(_target: str, _timeout_seconds: int, **kwargs):
+        captured["ping"] = kwargs
+        return type(
+            "PingResult",
+            (),
+            {
+                "ok": True,
+                "reason": "ping ok",
+                "reason_code": "monitor.check.ping.ok",
+                "reason_params": {"target": "223.5.5.5"},
+            },
+        )()
+
+    async def fake_run_http(_url: str, _timeout_seconds: int, _allowed_status_codes: list[int], **kwargs):
+        captured["http"] = kwargs
+        return type(
+            "HttpResult",
+            (),
+            {
+                "ok": True,
+                "reason": "http ok",
+                "reason_code": "monitor.check.http.ok",
+                "reason_params": {"url": "https://example.com/generate_204", "status_code": 204},
+            },
+        )()
+
+    monkeypatch.setattr("wan_monitor.monitor.runtime.run_ping", fake_run_ping)
+    monkeypatch.setattr("wan_monitor.monitor.runtime.run_http", fake_run_http)
+
+    checker = build_wan_checker(lambda: {"interface": [{"interface": "wan"}]})
+    result = await checker(WanConfig())
+
+    assert result.ok is True
+    assert captured["ping"]["interface_name"] == "wan"
+    assert captured["ping"]["tool"] == "ping"
+    assert captured["http"]["interface_name"] == "wan"
+    assert captured["http"]["tool"] == "uclient-fetch"
 
 
 @pytest.mark.asyncio

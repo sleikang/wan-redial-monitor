@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from wan_monitor.monitor import checks
 from wan_monitor.monitor.checks import evaluate_ip_regex
+from wan_monitor.system.executor import CommandResult
 
 
 def test_ip_regex_deny_fails_on_private_prefix():
@@ -193,3 +194,45 @@ async def test_run_http_returns_failed_result_on_timeout(monkeypatch):
         "url": "https://example.com/generate_204",
         "details": "timed out",
     }
+
+
+@pytest.mark.asyncio
+async def test_run_ping_uses_executor_with_wan_interface_binding():
+    captured: dict[str, list[str]] = {}
+
+    class FakeExecutor:
+        async def run(self, command):
+            captured["command"] = list(command)
+            return CommandResult(
+                ok=True,
+                command=list(command),
+                stdout="",
+                stderr="",
+                returncode=0,
+            )
+
+    result = await checks.run_ping(
+        target="223.5.5.5",
+        timeout_seconds=3,
+        executor=FakeExecutor(),
+        tool="ping",
+        interface_name="wan",
+    )
+
+    assert result.ok is True
+    assert captured["command"][0] == "ping"
+    assert "wan" in captured["command"]
+
+
+@pytest.mark.asyncio
+async def test_run_http_returns_error_when_tool_cannot_bind_interface():
+    result = await checks.run_http(
+        url="https://example.com",
+        timeout_seconds=5,
+        allowed_status_codes=[204],
+        tool="curl",
+        interface_name="wan",
+    )
+
+    assert result.ok is False
+    assert result.reason_code == "monitor.check.tool.unsupported_binding"

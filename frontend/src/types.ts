@@ -3,16 +3,47 @@ export type RecoveryType =
   | "restart_interface"
   | "custom_command"
   | "reboot_device";
+export type SystemConnectionMode = "host" | "ssh";
+export type SshAuthType = "password" | "key";
+export type InterfaceDiscoveryTool = "ubus" | "ifstatus" | "ip";
+export type PingTool = "ping";
+export type HttpTool = "uclient-fetch" | "wget" | "curl";
+export type RecoveryTool = "ifupdown" | "ubus";
 
 export const WAN_EVENT_KEY = Symbol("wan-event-key");
 
 export type CheckType = "ping" | "http" | "ip_regex";
 export type CheckMode = "all" | "any";
 
+export interface SshConnectionConfig {
+  host: string;
+  port: number;
+  username: string;
+  auth_type: SshAuthType;
+  password?: string | null;
+  private_key?: string | null;
+  passphrase?: string | null;
+}
+
+export interface SystemConnectionConfig {
+  mode: SystemConnectionMode;
+  ssh: SshConnectionConfig;
+}
+
+export interface ToolingConfig {
+  interface_discovery: InterfaceDiscoveryTool;
+  ping: PingTool;
+  http: HttpTool;
+  restart_interface: RecoveryTool;
+  redial: RecoveryTool;
+}
+
 export interface GlobalConfig {
   event_buffer_size: number;
   command_timeout_seconds: number;
   default_cooldown_seconds: number;
+  system_connection: SystemConnectionConfig;
+  tooling: ToolingConfig;
 }
 
 export interface PingCheckConfig {
@@ -66,6 +97,7 @@ export interface WanRuntimeState {
   last_check_ok?: boolean | null;
   running?: boolean;
   interface_present?: boolean;
+  recovery_attempts_in_window?: number;
 }
 
 export interface WanConfig extends WanConfigPayload, WanRuntimeState {}
@@ -93,6 +125,13 @@ export interface WanEvent {
   [key: string]: unknown;
 }
 
+export interface PaginatedEventsResponse {
+  items: WanEvent[];
+  next_cursor: string | null;
+  has_more: boolean;
+  total: number;
+}
+
 export interface WanStatus extends WanConfig {
   running: boolean;
   interface_present?: boolean;
@@ -114,6 +153,8 @@ export interface SystemInterfacesResponse {
   source: InterfaceDiscoverySource;
   errors: string[];
   capabilities?: Record<string, boolean>;
+  connection_mode?: SystemConnectionMode;
+  tooling?: Partial<ToolingConfig>;
   managed_wan?: {
     detected: boolean;
     source: string;

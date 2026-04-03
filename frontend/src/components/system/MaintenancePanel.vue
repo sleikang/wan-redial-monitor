@@ -19,7 +19,7 @@
         type="button"
         @click="void runAction(action.id)"
       >
-        <span>{{ t(resolvedLocale, action.labelKey) }}</span>
+        <span>{{ t(resolvedLocale, action.labelKey as MessageKey) }}</span>
         <small>{{ action.running ? t(resolvedLocale, "system.maintenance.running") : actionStatusLabel(action.supported) }}</small>
       </button>
     </div>
@@ -35,6 +35,7 @@ import { storeToRefs } from "pinia";
 import { computed } from "vue";
 
 import { t } from "../../i18n";
+import type { MessageKey } from "../../i18n";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
 import type { SystemMaintenanceActionId } from "../../types";

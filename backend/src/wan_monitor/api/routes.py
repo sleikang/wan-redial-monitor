@@ -27,6 +27,7 @@ from .schemas import (
     serialize_config_file_metadata,
     serialize_config,
     serialize_events,
+    serialize_paginated_events,
     serialize_interfaces,
     serialize_maintenance_actions,
     serialize_runtime,
@@ -54,7 +55,16 @@ def build_api_blueprint() -> Blueprint:
     @blueprint.get("/events")
     async def get_events(request: Request):
         event_bus = request.app.ctx.event_bus
-        return json(serialize_events(event_bus.snapshot()))
+        raw_limit = request.args.get("limit")
+        raw_cursor = request.args.get("cursor")
+        try:
+            limit = int(raw_limit) if raw_limit is not None else 50
+            cursor = int(raw_cursor) if raw_cursor is not None else 0
+        except (TypeError, ValueError):
+            return error_response(request, status=400, code="request.invalid_query")
+        if limit <= 0 or cursor < 0:
+            return error_response(request, status=400, code="request.invalid_query")
+        return json(serialize_paginated_events(event_bus.snapshot(), cursor=cursor, limit=limit))
 
     @blueprint.get("/stream")
     async def stream_events(request: Request):
@@ -107,6 +117,7 @@ def build_api_blueprint() -> Blueprint:
                 present_interfaces,
                 interfaces,
                 managed_wan_snapshot,
+                request.app.ctx.event_bus.snapshot(),
             )
         )
 
@@ -122,6 +133,8 @@ def build_api_blueprint() -> Blueprint:
                 errors=snapshot["errors"],
                 capabilities=getattr(request.app.ctx, "command_capabilities", {}),
                 managed_wan_snapshot=getattr(request.app.ctx, "managed_wan_snapshot", None),
+                connection_mode=config.global_settings.system_connection.mode.value,
+                tooling=config.global_settings.tooling.to_dict(),
             )
         )
 

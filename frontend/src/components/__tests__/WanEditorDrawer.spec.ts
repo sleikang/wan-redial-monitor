@@ -28,6 +28,33 @@ function createWan(overrides: Partial<WanConfig> = {}): WanConfig {
   } as WanConfig;
 }
 
+function createGlobalConfig() {
+  return {
+    event_buffer_size: 200,
+    command_timeout_seconds: 20,
+    default_cooldown_seconds: 60,
+    system_connection: {
+      mode: "host" as const,
+      ssh: {
+        host: "",
+        port: 22,
+        username: "",
+        auth_type: "password" as const,
+        password: null,
+        private_key: null,
+        passphrase: null,
+      },
+    },
+    tooling: {
+      interface_discovery: "ip" as const,
+      ping: "ping" as const,
+      http: "uclient-fetch" as const,
+      restart_interface: "ifupdown" as const,
+      redial: "ifupdown" as const,
+    },
+  };
+}
+
 const availableInterfaces = [
   {
     interface_name: "wan",
@@ -74,7 +101,7 @@ test("emits a saved patch for the WAN name", async () => {
   expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
     display_name: "Primary WAN",
   });
-  expect(wrapper.get('[aria-label="接口名称"]').exists()).toBe(true);
+  expect(wrapper.html()).toContain('aria-label="接口名称"');
   expect(wrapper.text()).toContain(t("zh-CN", "form.displayName"));
   expect(wrapper.text()).toContain(t("zh-CN", "field.required"));
   expect(wrapper.find(".drawer-panel__close").exists()).toBe(false);
@@ -236,12 +263,8 @@ test("switches between the global tab and a WAN editor in the settings workspace
   const localeStore = useLocaleStore();
   localeStore.setLocaleMode("zh-CN");
 
-  const appStore = useAppStore();
-  appStore.global = {
-    event_buffer_size: 200,
-    command_timeout_seconds: 20,
-    default_cooldown_seconds: 60,
-  };
+const appStore = useAppStore();
+  appStore.global = createGlobalConfig();
   appStore.wans = [
     createWan(),
     createWan({
@@ -297,12 +320,8 @@ test("opens a draft WAN when the add button is clicked", async () => {
   const localeStore = useLocaleStore();
   localeStore.setLocaleMode("zh-CN");
 
-  const appStore = useAppStore();
-  appStore.global = {
-    event_buffer_size: 200,
-    command_timeout_seconds: 20,
-    default_cooldown_seconds: 60,
-  };
+const appStore = useAppStore();
+  appStore.global = createGlobalConfig();
   appStore.wans = [createWan()];
   appStore.discoveredInterfaceItems = availableInterfaces;
 
@@ -316,7 +335,7 @@ test("opens a draft WAN when the add button is clicked", async () => {
   await nextTick();
 
   expect(wrapper.text()).toContain(t("zh-CN", "settings.workspace.addWan"));
-  expect(wrapper.find('[aria-label="接口名称"]').exists()).toBe(true);
+  expect(wrapper.html()).toContain('aria-label="接口名称"');
 });
 
 test("new wan tab becomes active while creating a draft", async () => {
@@ -326,12 +345,8 @@ test("new wan tab becomes active while creating a draft", async () => {
   const localeStore = useLocaleStore();
   localeStore.setLocaleMode("zh-CN");
 
-  const appStore = useAppStore();
-  appStore.global = {
-    event_buffer_size: 200,
-    command_timeout_seconds: 20,
-    default_cooldown_seconds: 60,
-  };
+const appStore = useAppStore();
+  appStore.global = createGlobalConfig();
   appStore.wans = [createWan()];
   appStore.discoveredInterfaceItems = availableInterfaces;
 

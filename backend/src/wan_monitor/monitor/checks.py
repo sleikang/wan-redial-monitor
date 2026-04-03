@@ -3,10 +3,12 @@ from __future__ import annotations
 import asyncio
 import re
 import sys
+from typing import Any
 
 import httpx
 
 from wan_monitor.monitor.models import CheckResult
+from wan_monitor.system.tooling import build_http_command, build_ping_command
 
 
 def _result(ok: bool, code: str, **params: object) -> CheckResult:
@@ -72,7 +74,34 @@ def _looks_like_ping_invocation_error(details: str) -> bool:
     )
 
 
-async def run_ping(target: str, timeout_seconds: int) -> CheckResult:
+async def run_ping(
+    target: str,
+    timeout_seconds: int,
+    *,
+    executor: Any | None = None,
+    tool: str = "ping",
+    interface_name: str | None = None,
+) -> CheckResult:
+    if executor is not None and interface_name:
+        command = build_ping_command(
+            tool=tool,
+            interface_name=interface_name,
+            target=target,
+            timeout_seconds=timeout_seconds,
+        )
+        result = await executor.run(command)
+        if result.ok:
+            return _result(True, "monitor.check.ping.ok", target=target)
+        details = result.stderr or result.stdout
+        if details:
+            return _result(
+                False,
+                "monitor.check.ping.failed_with_details",
+                target=target,
+                details=details,
+            )
+        return _result(False, "monitor.check.ping.failed", target=target)
+
     command_missing_details: list[str] = []
     last_error: CheckResult | None = None
 
@@ -118,7 +147,46 @@ async def run_ping(target: str, timeout_seconds: int) -> CheckResult:
     )
 
 
-async def run_http(url: str, timeout_seconds: int, allowed_status_codes: list[int]) -> CheckResult:
+async def run_http(
+    url: str,
+    timeout_seconds: int,
+    allowed_status_codes: list[int],
+    *,
+    executor: Any | None = None,
+    tool: str = "uclient-fetch",
+    interface_name: str | None = None,
+) -> CheckResult:
+    if interface_name and tool == "curl":
+        return _result(
+            False,
+            "monitor.check.tool.unsupported_binding",
+            tool=tool,
+            interface_name=interface_name,
+        )
+
+    if executor is not None and interface_name:
+        command = build_http_command(
+            tool=tool,
+            interface_name=interface_name,
+            url=url,
+            timeout_seconds=timeout_seconds,
+        )
+        result = await executor.run(command)
+        if result.ok:
+            status_code = allowed_status_codes[0] if allowed_status_codes else 200
+            return _result(
+                True,
+                "monitor.check.http.ok",
+                url=url,
+                status_code=status_code,
+            )
+        return _result(
+            False,
+            "monitor.check.http.failed_exception",
+            url=url,
+            details=result.stderr or result.stdout or "command failed",
+        )
+
     try:
         async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=True) as client:
             response = await client.get(url)

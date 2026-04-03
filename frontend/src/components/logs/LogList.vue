@@ -11,7 +11,7 @@
       {{ t(resolvedLocale, "logs.list.empty") }}
     </p>
 
-    <ul v-else class="log-list__items">
+    <ul v-else class="log-list__items" @scroll="onScroll">
       <li v-for="item in annotatedFilteredEvents" :key="item.key">
         <button
           type="button"
@@ -36,6 +36,13 @@
         </button>
       </li>
     </ul>
+
+    <p v-if="eventsLoadingMore" class="log-list__footer">
+      {{ t(resolvedLocale, "logs.list.loadingMore") }}
+    </p>
+    <p v-else-if="!eventsHasMore && filteredEvents.length > 0" class="log-list__footer">
+      {{ t(resolvedLocale, "logs.list.end") }}
+    </p>
   </section>
 </template>
 
@@ -46,6 +53,7 @@ import { storeToRefs } from "pinia";
 import { t } from "../../i18n";
 import { formatLocalTimestamp } from "../../lib/dateTime";
 import { resolveEventMessage } from "../../lib/eventMessage";
+import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
 import { getEventKey, useLogsStore } from "../../stores/logs";
 import type { WanEvent } from "../../types";
@@ -57,6 +65,8 @@ const logsStore = useLogsStore();
 const { filteredEvents } = storeToRefs(logsStore);
 const { selectedEventKey } = storeToRefs(logsStore);
 const { selectEvent } = logsStore;
+const appStore = useAppStore();
+const { eventsHasMore, eventsLoadingMore } = storeToRefs(appStore);
 const annotatedFilteredEvents = computed(() =>
   filteredEvents.value.map((event) => ({
     event,
@@ -66,6 +76,14 @@ const annotatedFilteredEvents = computed(() =>
 const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLocale.value, "logs.list.fallback");
 const eventWanLabel = (event: WanEvent) => event.wan_display_name ?? event.wan_id ?? null;
 const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.timestamp) ?? event.timestamp ?? null;
+
+function onScroll(event: Event) {
+  const element = event.target as HTMLElement;
+  const distanceToBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+  if (distanceToBottom < 96 && eventsHasMore.value && !eventsLoadingMore.value) {
+    void appStore.loadMoreEvents();
+  }
+}
 </script>
 
 <style scoped>
@@ -94,6 +112,7 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 
 .log-list__summary,
 .log-list__empty,
+.log-list__footer,
 .log-list__meta,
 .log-list__message {
   margin: 0;

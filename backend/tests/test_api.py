@@ -21,6 +21,7 @@ from wan_monitor.device.openwrt import (
     read_managed_wan_dump,
     read_managed_wan_snapshot,
 )
+from wan_monitor.config.models import AppConfig
 from wan_monitor.i18n.messages.en_US import MESSAGES as EN_US_MESSAGES
 from wan_monitor.i18n.messages.zh_CN import MESSAGES as ZH_CN_MESSAGES
 from wan_monitor.recovery.actions import build_redial_commands
@@ -104,7 +105,7 @@ def test_get_events_returns_items(tmp_path: Path):
     request, response = SanicTestClient(app).get("/api/events")
 
     assert response.status_code == 200
-    assert response.json == {"items": []}
+    assert response.json == {"items": [], "next_cursor": None, "has_more": False, "total": 0}
 
 
 def test_events_endpoint_returns_buffer(tmp_path: Path):
@@ -115,6 +116,48 @@ def test_events_endpoint_returns_buffer(tmp_path: Path):
 
     assert response.status_code == 200
     assert response.json["items"] == [{"type": "boot"}]
+
+
+def test_events_endpoint_returns_paginated_slice(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
+    app.ctx.event_bus.events = [
+        {"type": "event-1"},
+        {"type": "event-2"},
+        {"type": "event-3"},
+    ]
+
+    request, response = SanicTestClient(app).get("/api/events?limit=2")
+
+    assert response.status_code == 200
+    assert response.json["items"] == [{"type": "event-3"}, {"type": "event-2"}]
+    assert response.json["has_more"] is True
+    assert response.json["next_cursor"] == "2"
+    assert response.json["total"] == 3
+
+
+def test_events_endpoint_returns_next_page_with_cursor(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
+    app.ctx.event_bus.events = [
+        {"type": "event-1"},
+        {"type": "event-2"},
+        {"type": "event-3"},
+    ]
+
+    request, response = SanicTestClient(app).get("/api/events?limit=2&cursor=2")
+
+    assert response.status_code == 200
+    assert response.json["items"] == [{"type": "event-1"}]
+    assert response.json["has_more"] is False
+    assert response.json["next_cursor"] is None
+    assert response.json["total"] == 3
+
+
+def test_events_endpoint_rejects_invalid_pagination_query(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
+
+    request, response = SanicTestClient(app).get("/api/events?limit=0&cursor=nope")
+
+    assert response.status_code == 400
 
 
 def test_create_app_serves_frontend_index_from_static_dir(tmp_path: Path):
@@ -195,6 +238,7 @@ def test_get_status_returns_wans(tmp_path: Path):
     assert "wans" in body
     assert body["running_wan_ids"] == [app.ctx.config.wans[0].id]
     assert body["wans"][0]["running"] is True
+    assert body["wans"][0]["recovery_attempts_in_window"] == 0
 
 
 def test_status_includes_worker_runtime_state(tmp_path: Path):
@@ -222,6 +266,21 @@ def test_status_includes_worker_runtime_state(tmp_path: Path):
     assert response.json["wans"][0]["consecutive_failures"] == 2
     assert response.json["wans"][0]["last_result"] == "error"
     assert response.json["wans"][0]["last_check_ok"] is False
+
+
+def test_status_includes_recovery_attempts_in_window(tmp_path: Path):
+    app = _create_sample_config_app(tmp_path)
+    app.ctx.event_bus.events = [
+        {"type": "recovery_started", "wan_id": "wan-main", "ok": True},
+        {"type": "recovery_started", "wan_id": "wan-main", "ok": False},
+        {"type": "recovery_started", "wan_id": "wan-other", "ok": True},
+        {"type": "recovery_finished", "wan_id": "wan-main", "ok": True},
+    ]
+
+    request, response = SanicTestClient(app).get("/api/status")
+
+    assert response.status_code == 200
+    assert response.json["wans"][0]["recovery_attempts_in_window"] == 2
 
 
 def test_status_marks_configured_wan_interface_presence(tmp_path: Path):
@@ -291,6 +350,36 @@ def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
     assert response.json["source"] == "custom"
     assert response.json["errors"] == []
     assert response.json["managed_wan"]["detected"] is False
+
+
+def test_system_interfaces_reports_connection_mode_and_selected_tool(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
+    app.ctx.config = AppConfig.from_dict(
+        {
+            "global": {
+                "system_connection": {
+                    "mode": "ssh",
+                    "ssh": {
+                        "host": "192.168.1.1",
+                        "port": 22,
+                        "username": "root",
+                        "auth_type": "password",
+                        "password": "secret",
+                    },
+                },
+                "tooling": {
+                    "interface_discovery": "ubus",
+                },
+            },
+            "wans": [],
+        }
+    )
+
+    request, response = SanicTestClient(app).get("/api/system/interfaces")
+
+    assert response.status_code == 200
+    assert response.json["connection_mode"] == "ssh"
+    assert response.json["tooling"]["interface_discovery"] == "ubus"
 
 
 def test_runtime_metadata_includes_expected_config_path(tmp_path: Path, monkeypatch):
@@ -498,6 +587,43 @@ def test_put_config_saves_to_disk(tmp_path):
     assert reloaded.ctx.config.wans[0].display_name == "Primary WAN"
 
 
+def test_config_api_redacts_ssh_secrets_on_get_and_put(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
+    payload = {
+        "global": {
+            "system_connection": {
+                "mode": "ssh",
+                "ssh": {
+                    "host": "192.168.1.1",
+                    "port": 22,
+                    "username": "root",
+                    "auth_type": "key",
+                    "private_key": "PRIVATE KEY DATA",
+                    "passphrase": "secret-passphrase",
+                },
+            }
+        },
+        "wans": [],
+    }
+
+    request, put_response = SanicTestClient(app).put("/api/config", json=payload)
+
+    assert put_response.status_code == 200
+    assert put_response.json["global"]["system_connection"]["ssh"]["private_key"] is None
+    assert put_response.json["global"]["system_connection"]["ssh"]["passphrase"] is None
+
+    reloaded_app = create_app(
+        config_path=app.ctx.config_path,
+        interface_dump_provider=lambda: {"interface": []},
+        enable_monitoring=False,
+    )
+    request, get_response = SanicTestClient(reloaded_app).get("/api/config")
+
+    assert get_response.status_code == 200
+    assert get_response.json["global"]["system_connection"]["ssh"]["private_key"] is None
+    assert get_response.json["global"]["system_connection"]["ssh"]["passphrase"] is None
+
+
 def test_events_persist_across_app_restarts(tmp_path: Path):
     config_path = tmp_path / "config.yaml"
     config_path.write_text(SAMPLE_CONFIG_YAML, encoding="utf-8")
@@ -510,7 +636,7 @@ def test_events_persist_across_app_restarts(tmp_path: Path):
     request, response = SanicTestClient(second_app).get("/api/events")
 
     assert response.status_code == 200
-    assert [item["type"] for item in response.json["items"]] == ["boot", "check_result"]
+    assert [item["type"] for item in response.json["items"]] == ["check_result", "boot"]
 
 
 def test_events_are_trimmed_to_buffer_size_in_persistent_store(tmp_path: Path):
@@ -529,7 +655,7 @@ def test_events_are_trimmed_to_buffer_size_in_persistent_store(tmp_path: Path):
     request, response = SanicTestClient(reloaded).get("/api/events")
 
     assert response.status_code == 200
-    assert [item["type"] for item in response.json["items"]] == ["second", "third"]
+    assert [item["type"] for item in response.json["items"]] == ["third", "second"]
 
 
 def test_manual_recovery_happy_path_invokes_runner_and_records_events(tmp_path: Path):
@@ -650,6 +776,29 @@ def test_read_interface_dump_returns_empty_dump_when_all_sources_fail():
     assert read_interface_dump(command_runner=failing_runner) == {"interface": []}
 
 
+def test_read_interface_discovery_snapshot_prefers_selected_ip_tool():
+    calls: list[list[str]] = []
+
+    def fake_runner(command: list[str]) -> str:
+        calls.append(command)
+        if command == ["ip", "-json", "link", "show"]:
+            return json_module.dumps([{"ifname": "eth0", "operstate": "UP"}])
+        if command == ["ip", "-json", "addr", "show"]:
+            return json_module.dumps([{"ifname": "eth0", "addr_info": []}])
+        raise AssertionError(f"unexpected command: {command}")
+
+    snapshot = read_interface_discovery_snapshot(
+        command_runner=fake_runner,
+        preferred_tool="ip",
+    )
+
+    assert calls == [
+        ["ip", "-json", "link", "show"],
+        ["ip", "-json", "addr", "show"],
+    ]
+    assert snapshot["source"] == "ip-json"
+
+
 def test_read_managed_wan_dump_prefers_explicit_wan_status_commands():
     calls: list[list[str]] = []
 
@@ -757,6 +906,30 @@ def test_read_managed_wan_snapshot_falls_back_to_ip_default_route():
             }
         ]
     }
+
+
+def test_read_managed_wan_snapshot_prefers_selected_ifstatus_tool():
+    calls: list[list[str]] = []
+
+    def fake_runner(command: list[str]) -> str:
+        calls.append(command)
+        if command == ["ifstatus", "wan"]:
+            return json_module.dumps(
+                {
+                    "up": True,
+                    "device": "pppoe-wan",
+                    "ipv4-address": [{"address": "198.51.100.10"}],
+                }
+            )
+        raise AssertionError(f"unexpected command: {command}")
+
+    snapshot = read_managed_wan_snapshot(
+        command_runner=fake_runner,
+        preferred_tool="ifstatus",
+    )
+
+    assert calls == [["ifstatus", "wan"]]
+    assert snapshot["source"] == "ifstatus-wan"
 
 
 def test_detect_command_capabilities_reports_known_commands(monkeypatch):

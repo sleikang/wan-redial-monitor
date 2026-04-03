@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from "vitest";
 
 import { useAppStore } from "../app";
-import type { AppConfigPayload, WanConfig, WanConfigPayload } from "../../types";
+import type { AppConfigPayload, GlobalConfig, WanConfig, WanConfigPayload } from "../../types";
 
 const api = vi.hoisted(() => ({
   fetchConfig: vi.fn(),
@@ -30,6 +30,34 @@ function createWan(overrides: Partial<WanConfig> = {}): WanConfig {
     cooldown_seconds: 60,
     checks: [],
     recovery: { type: "redial", delay_seconds: 3 },
+    ...overrides,
+  };
+}
+
+function createGlobalConfig(overrides: Partial<GlobalConfig> = {}): GlobalConfig {
+  return {
+    event_buffer_size: 200,
+    command_timeout_seconds: 20,
+    default_cooldown_seconds: 60,
+    system_connection: {
+      mode: "host",
+      ssh: {
+        host: "",
+        port: 22,
+        username: "",
+        auth_type: "password",
+        password: null,
+        private_key: null,
+        passphrase: null,
+      },
+    },
+    tooling: {
+      interface_discovery: "ip",
+      ping: "ping",
+      http: "uclient-fetch",
+      restart_interface: "ifupdown",
+      redial: "ifupdown",
+    },
     ...overrides,
   };
 }
@@ -125,11 +153,7 @@ test("ensureDashboardLoaded avoids duplicate full loads and skips once data exis
   expect(store.dashboardLoadPromise).not.toBeNull();
 
   deferred.resolveConfig?.({
-    global: {
-      event_buffer_size: 200,
-      command_timeout_seconds: 20,
-      default_cooldown_seconds: 60,
-    },
+    global: createGlobalConfig(),
     wans: [],
   });
 
@@ -151,11 +175,7 @@ test("ensureDashboardLoaded avoids duplicate full loads and skips once data exis
 test("loads discovered interfaces into app state and runtime summary", async () => {
   const store = useAppStore();
   api.fetchConfig.mockResolvedValue({
-    global: {
-      event_buffer_size: 200,
-      command_timeout_seconds: 20,
-      default_cooldown_seconds: 60,
-    },
+    global: createGlobalConfig(),
     wans: [
       createWan({
         id: "wan-main",
@@ -403,11 +423,11 @@ test("saveWholeConfig tracks in-flight state, surfaces errors, and ignores dupli
   );
 
   const payload = {
-    global: {
+    global: createGlobalConfig({
       event_buffer_size: 300,
       command_timeout_seconds: 25,
       default_cooldown_seconds: 90,
-    },
+    }),
     wans: [],
   };
 
@@ -753,20 +773,20 @@ test("rolls back nested check arrays after a failed optimistic save", async () =
 test("records a success toast after saving global settings", async () => {
   const store = useAppStore();
   api.saveConfig.mockResolvedValueOnce({
-    global: {
+    global: createGlobalConfig({
       event_buffer_size: 240,
       command_timeout_seconds: 22,
       default_cooldown_seconds: 80,
-    },
+    }),
     wans: [],
   });
 
   await store.saveWholeConfig({
-    global: {
+    global: createGlobalConfig({
       event_buffer_size: 240,
       command_timeout_seconds: 22,
       default_cooldown_seconds: 80,
-    },
+    }),
     wans: [],
   });
 
@@ -811,4 +831,47 @@ test("applies check_result stream events to WAN runtime state immediately", () =
   expect(store.wans[0].consecutive_failures).toBe(1);
   expect(store.wans[0].last_result).toBe("error");
   expect(store.wans[0].running).toBe(true);
+});
+
+test("loadEventsPage stores cursor metadata and appends older events", async () => {
+  const store = useAppStore();
+  api.fetchEvents
+    .mockResolvedValueOnce({
+      items: [{ type: "event-new" }, { type: "event-middle" }],
+      next_cursor: "2",
+      has_more: true,
+      total: 3,
+    })
+    .mockResolvedValueOnce({
+      items: [{ type: "event-old" }],
+      next_cursor: null,
+      has_more: false,
+      total: 3,
+    });
+
+  await store.loadEventsPage();
+  await store.loadMoreEvents();
+
+  expect(api.fetchEvents).toHaveBeenNthCalledWith(1, { limit: 50, cursor: null });
+  expect(api.fetchEvents).toHaveBeenNthCalledWith(2, { limit: 50, cursor: "2" });
+  expect(store.events.map((event) => event.type)).toEqual(["event-new", "event-middle", "event-old"]);
+  expect(store.eventsHasMore).toBe(false);
+  expect(store.eventsNextCursor).toBeNull();
+});
+
+test("receiveStreamEvent prepends live events without losing paged history state", async () => {
+  const store = useAppStore();
+  api.fetchEvents.mockResolvedValueOnce({
+    items: [{ type: "event-middle" }],
+    next_cursor: "1",
+    has_more: true,
+    total: 2,
+  });
+
+  await store.loadEventsPage();
+  store.receiveStreamEvent({ type: "recovery_started", wan_id: "wan-main" });
+
+  expect(store.events[0]?.type).toBe("recovery_started");
+  expect(store.eventsHasMore).toBe(true);
+  expect(store.eventsNextCursor).toBe("1");
 });
