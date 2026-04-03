@@ -15,6 +15,7 @@ from wan_monitor.app import (
 )
 from wan_monitor.device.openwrt import (
     detect_command_capabilities,
+    merge_interface_discovery_snapshots,
     parse_interface_dump,
     read_interface_discovery_snapshot,
     read_interface_dump,
@@ -1086,6 +1087,45 @@ def test_read_managed_wan_snapshot_prefers_runtime_pppoe_interface_when_availabl
             }
         ]
     }
+
+
+def test_merge_interface_discovery_snapshots_preserves_runtime_interface_name():
+    merged = merge_interface_discovery_snapshots(
+        {
+            "dump": {
+                "interface": [
+                    {"interface": "eth2", "device": "eth2", "up": True, "ipv4-address": []},
+                ]
+            },
+            "source": "ubus",
+            "errors": [],
+        },
+        {
+            "dump": {
+                "interface": [
+                    {
+                        "interface": "wan1",
+                        "device": "eth2",
+                        "l3_device": "pppoe-wan1",
+                        "up": True,
+                        "ipv4-address": [{"address": "116.5.212.32"}],
+                    }
+                ]
+            },
+            "source": "ubus-wan",
+            "errors": [],
+        },
+    )
+
+    assert parse_interface_dump(merged["dump"]) == [
+        {
+            "interface_name": "wan1",
+            "device_name": "eth2",
+            "runtime_interface_name": "pppoe-wan1",
+            "is_up": True,
+            "ipv4": ["116.5.212.32"],
+        }
+    ]
 
 
 def test_put_config_returns_echoed_ssh_credentials_and_host_normalized_recovery():

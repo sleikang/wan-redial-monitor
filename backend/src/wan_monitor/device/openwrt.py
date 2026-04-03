@@ -269,6 +269,7 @@ def merge_interface_discovery_snapshots(
             {
                 "interface": item["interface_name"],
                 "device": item.get("device_name") or item["interface_name"],
+                "l3_device": item.get("runtime_interface_name") or item.get("device_name") or item["interface_name"],
                 "up": item.get("is_up", False),
                 "ipv4-address": [{"address": address} for address in item.get("ipv4", [])],
             }
@@ -284,6 +285,7 @@ def merge_interface_discovery_snapshots(
             {
                 "interface": interface_name,
                 "device": item.get("device_name") or interface_name,
+                "l3_device": item.get("runtime_interface_name") or item.get("device_name") or interface_name,
                 "up": item.get("is_up", False),
                 "ipv4-address": [{"address": address} for address in item.get("ipv4", [])],
             }
