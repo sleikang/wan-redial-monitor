@@ -258,6 +258,8 @@ async function handleWanRemove(wanToRemove: WanConfig) {
   grid-template-rows: auto minmax(0, 1fr);
   gap: 16px;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
   padding: 20px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
@@ -288,6 +290,8 @@ async function handleWanRemove(wanToRemove: WanConfig) {
 .wan-settings-workspace__list {
   display: grid;
   gap: 10px;
+  align-content: start;
+  grid-auto-rows: max-content;
   min-height: 0;
   overflow: auto;
   padding-right: 4px;

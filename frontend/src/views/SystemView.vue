@@ -6,14 +6,16 @@
       :subtitle="t(resolvedLocale, 'page.systemSubtitle')"
       :status="statusLabel"
     />
-    <div class="route-workspace route-workspace--fill route-workspace--scroll panel-scroll-y">
-      <div class="route-grid route-grid--paired">
-        <InterfaceDiscoveryPanel />
-        <SystemStatusPanel />
-      </div>
-      <div class="route-grid route-grid--paired">
-        <ConfigFilePanel />
-        <MaintenancePanel />
+    <div class="route-workspace route-workspace--fill system-view__scroll panel-scroll-y">
+      <div class="system-view__stack">
+        <div class="route-grid route-grid--paired">
+          <InterfaceDiscoveryPanel />
+          <SystemStatusPanel />
+        </div>
+        <div class="route-grid route-grid--paired">
+          <ConfigFilePanel />
+          <MaintenancePanel />
+        </div>
       </div>
     </div>
   </section>
@@ -65,5 +67,16 @@ const statusLabel = computed(() => {
 <style scoped>
 .route-workspace--fill {
   min-height: 0;
+}
+
+.system-view__scroll {
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.system-view__stack {
+  display: grid;
+  gap: var(--compact-gap);
+  align-content: start;
 }
 </style>

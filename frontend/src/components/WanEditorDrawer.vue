@@ -359,12 +359,10 @@ const DrawerContent = defineComponent({
   width: min(100%, 760px);
   height: 100%;
   padding: 18px;
-  overflow: auto;
+  overflow: hidden;
   border-left: 1px solid var(--surface-border);
   background: linear-gradient(180deg, var(--surface-strong), var(--surface));
   box-shadow: var(--shadow);
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--accent) 32%, transparent) transparent;
 }
 
 .drawer-panel--inline {
@@ -380,7 +378,10 @@ const DrawerContent = defineComponent({
 
 :deep(.drawer-panel__content) {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 16px;
+  height: 100%;
+  min-height: 0;
 }
 
 :deep(.drawer-panel__header) {
@@ -463,6 +464,12 @@ const DrawerContent = defineComponent({
 :deep(.drawer-panel__body) {
   display: grid;
   gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
 
 :deep(.drawer-panel__grid) {
@@ -484,18 +491,18 @@ const DrawerContent = defineComponent({
   gap: 10px;
 }
 
-.drawer-panel::-webkit-scrollbar {
+:deep(.drawer-panel__body)::-webkit-scrollbar {
   width: 10px;
 }
 
-.drawer-panel::-webkit-scrollbar-track {
+:deep(.drawer-panel__body)::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.drawer-panel::-webkit-scrollbar-thumb {
+:deep(.drawer-panel__body)::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.08));
+  background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
   background-clip: padding-box;
 }
 

@@ -310,12 +310,13 @@ function submit() {
 <style scoped>
 .global-settings-card {
   display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 20px;
   align-content: start;
   height: 100%;
   min-height: 0;
-  overflow: auto;
-  padding: 22px 18px 22px 22px;
+  overflow: hidden;
+  padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
   background: rgba(255, 255, 255, 0.18);
@@ -359,17 +360,23 @@ function submit() {
 .global-settings-card__form {
   display: grid;
   gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
 
-.global-settings-card::-webkit-scrollbar {
+.global-settings-card__form::-webkit-scrollbar {
   width: 10px;
 }
 
-.global-settings-card::-webkit-scrollbar-track {
+.global-settings-card__form::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.global-settings-card::-webkit-scrollbar-thumb {
+.global-settings-card__form::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
