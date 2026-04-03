@@ -517,10 +517,6 @@ const DrawerContent = defineComponent({
     border-top: 1px solid var(--surface-border);
   }
 
-  :deep(.drawer-panel__grid) {
-    grid-template-columns: 1fr;
-  }
-
   :deep(.drawer-panel__header),
   :deep(.drawer-panel__footer) {
     flex-direction: column;
@@ -533,6 +529,12 @@ const DrawerContent = defineComponent({
 
   :deep(.drawer-panel__footer > *) {
     width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  :deep(.drawer-panel__grid) {
+    grid-template-columns: 1fr;
   }
 }
 </style>

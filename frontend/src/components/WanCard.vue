@@ -323,9 +323,4 @@ const recoveryLabel = computed(() =>
   }
 }
 
-@media (max-width: 420px) {
-  .wan-card__details {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

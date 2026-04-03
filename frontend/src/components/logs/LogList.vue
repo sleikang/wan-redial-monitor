@@ -11,13 +11,13 @@
       {{ t(resolvedLocale, "logs.list.empty") }}
     </p>
 
-    <ul v-else class="log-list__items" @scroll="onScroll">
+    <ul v-else ref="listRef" class="log-list__items" @scroll="onScroll">
       <li v-for="item in annotatedFilteredEvents" :key="item.key">
         <button
           type="button"
           class="log-list__item"
           :class="{ 'log-list__item--active': selectedEventKey === item.key }"
-          @click="selectEvent(item.event)"
+          @click="handleSelect(item.event)"
         >
           <div class="log-list__item-top">
             <strong>{{ item.event.type }}</strong>
@@ -35,6 +35,7 @@
           </p>
         </button>
       </li>
+      <li ref="loadMoreRef" class="log-list__load-more-sentinel" aria-hidden="true"></li>
     </ul>
 
     <div class="log-list__footer-slot">
@@ -49,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 
 import { t } from "../../i18n";
@@ -67,8 +68,14 @@ const logsStore = useLogsStore();
 const { filteredEvents } = storeToRefs(logsStore);
 const { selectedEventKey } = storeToRefs(logsStore);
 const { selectEvent } = logsStore;
+const emit = defineEmits<{
+  (event: "select"): void;
+}>();
 const appStore = useAppStore();
 const { events, eventsFilteredTotal, eventsHasMore, eventsLoadingMore } = storeToRefs(appStore);
+const listRef = ref<HTMLElement | null>(null);
+const loadMoreRef = ref<HTMLElement | null>(null);
+let loadMoreObserver: IntersectionObserver | null = null;
 const annotatedFilteredEvents = computed(() =>
   filteredEvents.value.map((event) => ({
     event,
@@ -86,6 +93,48 @@ function onScroll(event: Event) {
     void appStore.loadMoreEvents();
   }
 }
+
+function handleSelect(event: WanEvent) {
+  selectEvent(event);
+  emit("select");
+}
+
+function syncLoadMoreObserver() {
+  loadMoreObserver?.disconnect();
+  loadMoreObserver = null;
+
+  if (typeof window === "undefined" || !listRef.value || !loadMoreRef.value) {
+    return;
+  }
+
+  loadMoreObserver = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting) && eventsHasMore.value && !eventsLoadingMore.value) {
+        void appStore.loadMoreEvents();
+      }
+    },
+    {
+      root: listRef.value,
+      rootMargin: "0px 0px 160px 0px",
+      threshold: 0.01,
+    },
+  );
+
+  loadMoreObserver.observe(loadMoreRef.value);
+}
+
+onMounted(() => {
+  void nextTick(syncLoadMoreObserver);
+});
+
+onBeforeUnmount(() => {
+  loadMoreObserver?.disconnect();
+  loadMoreObserver = null;
+});
+
+watch([annotatedFilteredEvents, eventsHasMore], () => {
+  void nextTick(syncLoadMoreObserver);
+});
 </script>
 
 <style scoped>
@@ -203,6 +252,11 @@ function onScroll(event: Event) {
   display: flex;
   align-items: flex-end;
   padding: 0 16px 0.25rem;
+}
+
+.log-list__load-more-sentinel {
+  height: 1px;
+  list-style: none;
 }
 
 .log-list__items::-webkit-scrollbar {

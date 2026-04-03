@@ -477,15 +477,17 @@ watch(
 }
 
 @media (max-width: 720px) {
-  .check-card__short-row,
-  .check-card__toggle-row {
-    grid-template-columns: 1fr;
-  }
-
   .editor-section__header,
   .check-card__header {
     flex-direction: column;
     align-items: start;
+  }
+}
+
+@media (max-width: 420px) {
+  .check-card__short-row,
+  .check-card__toggle-row {
+    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -13,47 +13,49 @@
     <dl class="config-list">
       <div>
         <dt>{{ t(resolvedLocale, "system.config.source") }}</dt>
-        <dd>{{ t(resolvedLocale, "system.config.sourceValue") }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ t(resolvedLocale, "system.config.sourceValue") }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.path") }}</dt>
-        <dd>{{ configFileMetadata?.path ?? t(resolvedLocale, "system.config.metadataUnavailable") }}</dd>
+        <dd class="config-list__value-scroll">
+          <span>{{ configFileMetadata?.path ?? t(resolvedLocale, "system.config.metadataUnavailable") }}</span>
+        </dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.modifiedAt") }}</dt>
-        <dd>{{ modifiedAtLabel }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ modifiedAtLabel }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.sizeBytes") }}</dt>
-        <dd>{{ sizeLabel }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ sizeLabel }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.sha256") }}</dt>
-        <dd>{{ checksumLabel }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ checksumLabel }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.eventBuffer") }}</dt>
-        <dd>{{ global.event_buffer_size }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ global.event_buffer_size }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.commandTimeout") }}</dt>
-        <dd>{{ global.command_timeout_seconds }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ global.command_timeout_seconds }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.defaultCooldown") }}</dt>
-        <dd>{{ global.default_cooldown_seconds }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ global.default_cooldown_seconds }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.wanCount") }}</dt>
-        <dd>{{ wans.length }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ wans.length }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.checkCount") }}</dt>
-        <dd>{{ checkCount }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ checkCount }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.config.customCommands") }}</dt>
-        <dd>{{ customCommandRecoveryCount }}</dd>
+        <dd class="config-list__value-scroll"><span>{{ customCommandRecoveryCount }}</span></dd>
       </div>
     </dl>
   </section>
@@ -152,14 +154,43 @@ const checksumLabel = computed(() => configFileMetadata.value?.sha256 ?? t(resol
 }
 
 @media (max-width: 720px) {
+  .system-panel {
+    padding: 14px;
+    border-radius: 22px;
+  }
+
+  .system-panel h2 {
+    font-size: 1rem;
+  }
+
+  .system-panel__eyebrow {
+    font-size: 0.62rem;
+  }
+
+  .system-panel__summary,
+  .config-list dt,
+  .config-list dd {
+    font-size: 0.76rem;
+  }
+
   .config-list {
     grid-template-columns: 1fr 1fr;
   }
-}
 
-@media (max-width: 560px) {
-  .config-list {
-    grid-template-columns: 1fr;
+  .config-list__value-scroll {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+
+  .config-list__value-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .config-list__value-scroll > span {
+    display: inline-block;
+    min-width: 100%;
   }
 }
+
 </style>

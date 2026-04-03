@@ -413,7 +413,11 @@ watch(
     justify-content: flex-end;
   }
 
-  .system-panel__capabilities,
+  .system-panel__capabilities {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
   .interface-grid,
   .interface-card__details,
   .system-panel__meta {
@@ -438,12 +442,4 @@ watch(
   }
 }
 
-@media (max-width: 420px) {
-  .system-panel__capabilities,
-  .interface-grid,
-  .interface-card__details,
-  .system-panel__meta {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

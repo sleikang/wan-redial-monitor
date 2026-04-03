@@ -254,10 +254,4 @@ function toolLabel(tool: string): string {
   }
 }
 
-@media (max-width: 420px) {
-  .system-status-grid,
-  .system-status-meta {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

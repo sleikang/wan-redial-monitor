@@ -205,6 +205,12 @@ watch(
 }
 
 @media (max-width: 720px) {
+  .editor-section__summary {
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 420px) {
   .editor-section__grid {
     grid-template-columns: 1fr;
   }

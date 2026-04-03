@@ -208,4 +208,15 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 720px) {
+  .log-filters {
+    padding: 14px;
+    border-radius: 22px;
+  }
+
+  .log-filters h2 {
+    font-size: 1rem;
+  }
+}
 </style>

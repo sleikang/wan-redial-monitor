@@ -12,7 +12,10 @@
           :key="wan.id"
           :data-settings-wan="wan.id"
           class="wan-settings-workspace__wan"
-          :class="{ 'wan-settings-workspace__wan--active': selectedWanId === wan.id && !creatingWan }"
+          :class="{
+            'wan-settings-workspace__wan--active':
+              selectedSettingsTab === 'wan' && selectedWanId === wan.id && !creatingWan,
+          }"
           type="button"
           @click="selectWan(wan.id)"
         >
