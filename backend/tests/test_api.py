@@ -747,7 +747,7 @@ def test_manual_recovery_happy_path_invokes_runner_and_records_events(tmp_path: 
     assert events[1]["wan_display_name"] == "Main WAN"
 
 
-def test_manual_recovery_reboot_device_uses_mode_aware_commands_and_details(tmp_path: Path):
+def test_manual_recovery_host_reboot_device_is_normalized_to_restart_interface(tmp_path: Path):
     config_path = tmp_path / "config.yaml"
     config_path.write_text(
         """
@@ -782,18 +782,16 @@ wans:
     request, response = SanicTestClient(app).post("/api/wans/wan-main/actions/run-recovery")
 
     assert response.status_code == 200
-    assert response.json["commands"] == [[
-        "sh",
-        "-c",
-        "test -x /host/bin/sh || { echo 'host root not mounted at /host; mount /:/host and run privileged' >&2; exit 1; }; exec chroot /host /bin/sh -c reboot",
-    ]]
+    assert response.json["commands"] == [
+        ["ubus", "call", "network.interface.wan", "down"],
+        ["sleep", "3"],
+        ["ubus", "call", "network.interface.wan", "up"],
+    ]
     assert response.json["recovery_details"] == {
         "connection_mode": "host",
-        "recovery_scope": "device",
-        "reboot_strategy": "host_chroot_reboot",
-        "host_root_mount_required": True,
-        "host_root_mount_path": "/host",
-        "privileged_required": True,
+        "recovery_scope": "logical_wan",
+        "logical_interface_name": "wan",
+        "recovery_tool": "ubus",
     }
 
 

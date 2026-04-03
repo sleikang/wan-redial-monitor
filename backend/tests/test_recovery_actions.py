@@ -25,18 +25,17 @@ def test_build_recovery_plan_includes_reboot_details_for_host_mode():
         connection_mode="host",
     )
 
-    assert commands == [[
-        "sh",
-        "-c",
-        "test -x /host/bin/sh || { echo 'host root not mounted at /host; mount /:/host and run privileged' >&2; exit 1; }; exec chroot /host /bin/sh -c reboot",
-    ]]
+    assert commands == [
+        ["ubus", "call", "network.interface.wan", "down"],
+        ["sleep", "3"],
+        ["ubus", "call", "network.interface.wan", "up"],
+    ]
     assert details == {
         "connection_mode": "host",
-        "recovery_scope": "device",
-        "reboot_strategy": "host_chroot_reboot",
-        "host_root_mount_required": True,
-        "host_root_mount_path": "/host",
-        "privileged_required": True,
+        "recovery_scope": "logical_wan",
+        "normalized_from_recovery_type": "reboot_device",
+        "logical_interface_name": "wan",
+        "recovery_tool": "ubus",
     }
 
 

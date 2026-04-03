@@ -425,7 +425,7 @@ test("keeps unsaved draft edits when the same wan receives runtime-only refreshe
   expect((wrapper.get('[name="display_name"]').element as HTMLInputElement).value).toBe("Edited WAN");
 });
 
-test("host mode hides redial recovery and ssh mode allows it", async () => {
+test("host mode hides redial and reboot-device recovery while ssh mode allows both", async () => {
   const pinia = createPinia();
   setActivePinia(pinia);
 
@@ -447,6 +447,7 @@ test("host mode hides redial recovery and ssh mode allows it", async () => {
   const recoverySelect = wrapper.findComponent({ name: "RecoveryEditor" }).findComponent({ name: "GlassSelect" });
   const hostOptions = recoverySelect.props("options").map((option: { value: string }) => option.value);
   expect(hostOptions).not.toContain("redial");
+  expect(hostOptions).not.toContain("reboot_device");
 
   await wrapper.setProps({ connectionMode: "ssh" });
   await nextTick();
@@ -455,4 +456,5 @@ test("host mode hides redial recovery and ssh mode allows it", async () => {
     (option: { value: string }) => option.value,
   );
   expect(sshOptions).toContain("redial");
+  expect(sshOptions).toContain("reboot_device");
 });

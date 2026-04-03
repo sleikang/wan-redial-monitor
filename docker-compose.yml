@@ -22,5 +22,3 @@ services:
       - /opt/wan-redial-monitor/data:/app/data
       # Optional for host mode with OpenWrt ubus:
       # - /var/run/ubus:/var/run/ubus
-      # Required for host-mode reboot_device recovery:
-      # - /:/host

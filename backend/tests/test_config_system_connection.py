@@ -1,4 +1,4 @@
-from wan_monitor.config.models import AppConfig, ConfigValidationError
+from wan_monitor.config.models import AppConfig, ConfigValidationError, normalize_app_config_for_runtime
 
 
 def test_app_config_accepts_ssh_password_connection():
@@ -83,3 +83,42 @@ def test_app_config_accepts_ssh_only_recovery_tools():
 
     assert config.global_settings.tooling.restart_interface.value == "ifdown_ifup"
     assert config.global_settings.tooling.redial.value == "ifup"
+
+
+def test_host_mode_normalizes_reboot_device_to_restart_interface():
+    config = AppConfig.from_dict(
+        {
+            "global": {
+                "system_connection": {
+                    "mode": "host",
+                },
+            },
+            "wans": [
+                {
+                    "id": "wan-main",
+                    "enabled": True,
+                    "display_name": "Main WAN",
+                    "interface_name": "wan",
+                    "check_interval_seconds": 10,
+                    "failure_threshold": 3,
+                    "cooldown_seconds": 60,
+                    "checks": [
+                        {
+                            "type": "ping",
+                            "enabled": True,
+                            "targets": ["223.5.5.5"],
+                            "timeout_seconds": 3,
+                        }
+                    ],
+                    "recovery": {
+                        "type": "reboot_device",
+                        "delay_seconds": 3,
+                    },
+                }
+            ],
+        }
+    )
+
+    normalized = normalize_app_config_for_runtime(config)
+
+    assert normalized.wans[0].recovery.type.value == "restart_interface"

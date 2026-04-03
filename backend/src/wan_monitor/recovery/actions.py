@@ -4,12 +4,8 @@ import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
-from wan_monitor.config.models import RecoveryType, SystemConnectionMode
-from wan_monitor.system.tooling import (
-    DEFAULT_HOST_ROOT_MOUNT_PATH,
-    build_redial_command_sequence,
-    build_reboot_device_command_sequence,
-)
+from wan_monitor.config.models import RecoveryTool, RecoveryType, SystemConnectionMode
+from wan_monitor.system.tooling import build_redial_command_sequence
 
 
 def _decode_output(output: bytes) -> str:
@@ -37,7 +33,6 @@ def build_recovery_plan(
     connection_mode: str | SystemConnectionMode = SystemConnectionMode.HOST,
     tool: str = "ubus",
     command: str | None = None,
-    host_root_mount_path: str = DEFAULT_HOST_ROOT_MOUNT_PATH,
 ) -> tuple[list[list[str]], dict[str, Any]]:
     normalized_recovery_type = (
         recovery_type if isinstance(recovery_type, RecoveryType) else RecoveryType(recovery_type)
@@ -87,17 +82,14 @@ def build_recovery_plan(
             return [["reboot"]], details
         details.update(
             {
-                "reboot_strategy": "host_chroot_reboot",
-                "host_root_mount_required": True,
-                "host_root_mount_path": host_root_mount_path,
-                "privileged_required": True,
+                "normalized_from_recovery_type": RecoveryType.REBOOT_DEVICE.value,
+                "recovery_scope": "logical_wan",
+                "logical_interface_name": interface_name,
+                "recovery_tool": RecoveryTool.UBUS.value,
             }
         )
         return (
-            build_reboot_device_command_sequence(
-                connection_mode=normalized_connection_mode,
-                host_root_mount_path=host_root_mount_path,
-            ),
+            build_redial_commands(interface_name, delay_seconds, tool=RecoveryTool.UBUS.value),
             details,
         )
 

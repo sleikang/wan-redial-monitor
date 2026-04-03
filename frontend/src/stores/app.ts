@@ -252,7 +252,7 @@ function normalizeRecoveryForMode(
   recovery: RecoveryConfig,
   mode: SystemConnectionMode,
 ): RecoveryConfig {
-  if (mode === "host" && recovery.type === "redial") {
+  if (mode === "host" && (recovery.type === "redial" || recovery.type === "reboot_device")) {
     return {
       type: "restart_interface",
       delay_seconds: recovery.delay_seconds,

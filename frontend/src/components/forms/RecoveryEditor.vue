@@ -78,9 +78,9 @@ const recoveryTypeOptions = computed(() => {
   const options = [
     { value: "restart_interface", label: t(resolvedLocale.value, "recovery.type.restart_interface") },
     { value: "custom_command", label: t(resolvedLocale.value, "recovery.type.custom_command") },
-    { value: "reboot_device", label: t(resolvedLocale.value, "recovery.type.reboot_device") },
   ];
   if ((props.connectionMode ?? "host") === "ssh") {
+    options.unshift({ value: "reboot_device", label: t(resolvedLocale.value, "recovery.type.reboot_device") });
     options.unshift({ value: "redial", label: t(resolvedLocale.value, "recovery.type.redial") });
   }
   return options;
@@ -100,7 +100,7 @@ const recoverySummary = computed(() =>
 );
 
 function syncDraft(value: RecoveryConfig) {
-  draft.type = (props.connectionMode ?? "host") === "host" && value.type === "redial"
+  draft.type = (props.connectionMode ?? "host") === "host" && (value.type === "redial" || value.type === "reboot_device")
     ? "restart_interface"
     : value.type;
   draft.delay_seconds = value.delay_seconds;
@@ -122,7 +122,7 @@ watch(
 watch(
   () => props.connectionMode,
   (mode) => {
-    if ((mode ?? "host") === "host" && draft.type === "redial") {
+    if ((mode ?? "host") === "host" && (draft.type === "redial" || draft.type === "reboot_device")) {
       draft.type = "restart_interface";
     }
   },

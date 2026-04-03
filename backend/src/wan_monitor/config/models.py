@@ -669,7 +669,11 @@ def normalize_app_config_for_runtime(config: "AppConfig") -> "AppConfig":
                 cooldown_seconds=wan.cooldown_seconds,
                 checks=list(wan.checks),
                 recovery=RecoveryConfig(
-                    type=RecoveryType.RESTART_INTERFACE if wan.recovery.type is RecoveryType.REDIAL else wan.recovery.type,
+                    type=(
+                        RecoveryType.RESTART_INTERFACE
+                        if wan.recovery.type in {RecoveryType.REDIAL, RecoveryType.REBOOT_DEVICE}
+                        else wan.recovery.type
+                    ),
                     delay_seconds=wan.recovery.delay_seconds,
                     command=wan.recovery.command,
                 ),

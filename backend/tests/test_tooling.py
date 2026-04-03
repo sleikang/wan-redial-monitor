@@ -65,11 +65,10 @@ def test_build_reboot_device_command_sequence_uses_plain_reboot_for_ssh():
     assert commands == [["reboot"]]
 
 
-def test_build_reboot_device_command_sequence_uses_host_chroot_reboot_for_host_mode():
-    commands = build_reboot_device_command_sequence(connection_mode="host")
-
-    assert commands == [[
-        "sh",
-        "-c",
-        "test -x /host/bin/sh || { echo 'host root not mounted at /host; mount /:/host and run privileged' >&2; exit 1; }; exec chroot /host /bin/sh -c reboot",
-    ]]
+def test_build_reboot_device_command_sequence_rejects_host_mode():
+    try:
+        build_reboot_device_command_sequence(connection_mode="host")
+    except ValueError as exc:
+        assert "unsupported" in str(exc)
+    else:
+        raise AssertionError("expected host reboot_device to be rejected")

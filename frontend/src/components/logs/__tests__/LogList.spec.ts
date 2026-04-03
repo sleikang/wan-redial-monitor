@@ -92,4 +92,5 @@ test("keeps a reserved footer slot so list height stays aligned with the detail 
 
   expect(wrapper.find(".log-list--fixed-height").exists()).toBe(true);
   expect(wrapper.find(".log-list__footer-slot").exists()).toBe(true);
+  expect(wrapper.find(".log-list").attributes("class")).toContain("log-list");
 });

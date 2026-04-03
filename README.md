@@ -50,7 +50,6 @@ That means:
 - for `ssh` mode, `ubus`, `ip`, `ping`, and `curl` run on the remote OpenWrt host
 - for `host` mode, `ip`, `ping`, `curl`, and `ubus` are the supported local tools
 - for `host` mode with `ubus`, the image already contains the `ubus` client, but you must share the host's ubus socket into the container
-- `reboot_device` in `host` mode uses `chroot /host /bin/sh -c reboot`, so the host root filesystem must be mounted at `/host`
 
 The System page in the web console shows the active connection mode, selected tools, and command discovery diagnostics so you can verify the deployment matches your expectations.
 
@@ -85,8 +84,8 @@ Use this profile when Docker runs on the router itself.
 - recommended HTTP tool: `curl`
 - supported restart tool: `ubus`
 - redial is not supported in host mode
+- `reboot_device` is not supported in host mode; if an older config still contains it, runtime normalization downgrades it to `restart_interface`
 - note: checks bind to the real device behind the logical WAN, while restart targets `ubus call network.interface.<wan> down/up`
-- if a WAN uses `reboot_device`, add `-v /:/host` so the container can chroot into the host OS before rebooting
 
 ### Profile B: Remote OpenWrt Over SSH
 
@@ -129,7 +128,6 @@ Requirements:
 - container mode: `host`
 - `privileged: true`
 - mount the host ubus socket directory: `/var/run/ubus:/var/run/ubus`
-- to support `reboot_device`, also mount the host root filesystem: `/:/host`
 - recommended discovery tool: `ubus`
 - recommended HTTP tool: `curl`
 - supported restart tool: `ubus`
@@ -188,7 +186,6 @@ docker run -d \
   -e WAN_MONITOR_PORT=8080 \
   -e WAN_MONITOR_VERSION=v0.1.0 \
   -v /opt/wan-redial-monitor/data:/app/data \
-  -v /:/host \
   -v /var/run/ubus:/var/run/ubus \
   wan-redial-monitor:v0.1.0
 ```
@@ -259,7 +256,6 @@ You can also confirm the running version from the web UI in the `System` page.
 - `SSH` mode is still the recommended production mode because it executes the full command chain in OpenWrt itself.
 - If you intentionally use `host` mode with `ubus`, mount `/var/run/ubus` from the host into the container and verify `/var/run/ubus/ubus.sock` exists inside the container.
 - In `host` mode, logical WAN discovery and recovery still rely on `ubus`, while `ping` and `curl` bind to the resolved real device name.
-- If you enable `reboot_device` in `host` mode, also verify `/host/bin/sh` exists inside the container. Otherwise the event log will report the missing `/:/host` mount or insufficient privileges.
 
 ## Post-Deployment Checklist
 
@@ -270,8 +266,7 @@ After deployment or upgrades, verify:
 3. the `System` page reports the intended connection mode
 4. the selected discovery / HTTP / recovery tools match the target environment
 5. if using host-mode `ubus`, `/var/run/ubus/ubus.sock` is mounted and usable inside the container
-6. if using host-mode `reboot_device`, the host root filesystem is mounted at `/host`
-7. no command capability or discovery errors appear unexpectedly
+6. no command capability or discovery errors appear unexpectedly
 
 ## Release Tagging
 

@@ -1077,3 +1077,42 @@ test("loadEventsPage forwards server-side log filters and stores filtered totals
   expect(store.eventsTotal).toBe(1000);
   expect(store.eventsFilteredTotal).toBe(400);
 });
+
+test("setConfig normalizes host reboot-device recovery to restart-interface", () => {
+  const store = useAppStore();
+
+  store.setConfig({
+    global: createGlobalConfig({
+      system_connection: {
+        mode: "host",
+        ssh: {
+          host: "",
+          port: 22,
+          username: "",
+          auth_type: "password",
+          password: null,
+          private_key: null,
+          passphrase: null,
+        },
+      },
+    }),
+    wans: [
+      {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: {
+          type: "reboot_device",
+          delay_seconds: 3,
+        },
+      },
+    ],
+  });
+
+  expect(store.wans[0]?.recovery.type).toBe("restart_interface");
+});

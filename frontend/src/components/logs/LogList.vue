@@ -98,6 +98,7 @@ function onScroll(event: Event) {
   border: 1px solid var(--surface-border);
   background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(16px) saturate(150%);
+  overflow: hidden;
 }
 
 .log-list--fixed-height {
@@ -200,6 +201,7 @@ function onScroll(event: Event) {
   min-height: 2.5rem;
   display: flex;
   align-items: flex-end;
+  padding-bottom: 0.25rem;
 }
 
 .log-list__items::-webkit-scrollbar {

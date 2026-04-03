@@ -5,8 +5,6 @@ from typing import cast
 
 from wan_monitor.config.models import HttpTool, PingTool, RecoveryTool, SystemConnectionMode
 
-DEFAULT_HOST_ROOT_MOUNT_PATH = "/host"
-
 
 def build_redial_command_sequence(
     *,
@@ -66,7 +64,6 @@ def build_http_command(
 def build_reboot_device_command_sequence(
     *,
     connection_mode: str | SystemConnectionMode,
-    host_root_mount_path: str = DEFAULT_HOST_ROOT_MOUNT_PATH,
 ) -> list[list[str]]:
     normalized_connection_mode = (
         connection_mode
@@ -75,10 +72,4 @@ def build_reboot_device_command_sequence(
     )
     if normalized_connection_mode is SystemConnectionMode.SSH:
         return [["reboot"]]
-
-    guard = (
-        f"test -x {host_root_mount_path}/bin/sh || "
-        f"{{ echo 'host root not mounted at {host_root_mount_path}; mount /:{host_root_mount_path} and run privileged' >&2; exit 1; }}; "
-        f"exec chroot {host_root_mount_path} /bin/sh -c reboot"
-    )
-    return [["sh", "-c", guard]]
+    raise ValueError("host mode reboot_device is unsupported")
