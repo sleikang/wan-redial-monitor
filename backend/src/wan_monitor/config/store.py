@@ -11,6 +11,7 @@ from wan_monitor.config.models import (
     SystemConnectionConfig,
     ToolingConfig,
     default_app_config_payload,
+    normalize_app_config_for_runtime,
     default_system_connection_payload,
     default_tooling_payload,
 )
@@ -61,7 +62,7 @@ class ConfigStore:
         with config_path.open("r", encoding="utf-8") as handle:
             raw_config: Any = yaml.safe_load(handle) or {}
         normalized_payload = normalize_config_payload(raw_config)
-        config = AppConfig.from_dict(normalized_payload)
+        config = normalize_app_config_for_runtime(AppConfig.from_dict(normalized_payload))
         if raw_config != config.to_dict():
             ConfigStore.save(config, config_path)
         return config
@@ -69,7 +70,7 @@ class ConfigStore:
     @staticmethod
     def save(config: AppConfig, path: str | Path) -> None:
         config_path = Path(path)
-        validated_config = AppConfig.from_dict(config.to_dict())
+        validated_config = normalize_app_config_for_runtime(AppConfig.from_dict(config.to_dict()))
         config_path.parent.mkdir(parents=True, exist_ok=True)
         with config_path.open("w", encoding="utf-8", newline="\n") as handle:
             yaml.safe_dump(validated_config.to_dict(), handle, sort_keys=False)

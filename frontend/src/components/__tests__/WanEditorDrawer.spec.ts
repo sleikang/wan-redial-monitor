@@ -50,7 +50,7 @@ function createGlobalConfig() {
       ping: "ping" as const,
       http: "curl" as const,
       restart_interface: "ubus" as const,
-      redial: "ubus" as const,
+      redial: "ifup" as const,
     },
   };
 }
@@ -422,4 +422,36 @@ test("keeps unsaved draft edits when the same wan receives runtime-only refreshe
   await nextTick();
 
   expect((wrapper.get('[name="display_name"]').element as HTMLInputElement).value).toBe("Edited WAN");
+});
+
+test("host mode hides redial recovery and ssh mode allows it", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const wrapper = mount(WanEditorDrawer, {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        teleport: true,
+      },
+    },
+    props: {
+      open: true,
+      wan: createWan({ recovery: { type: "redial", delay_seconds: 3 } }),
+      availableInterfaces,
+      connectionMode: "host",
+    },
+  });
+
+  const recoverySelect = wrapper.findComponent({ name: "RecoveryEditor" }).findComponent({ name: "GlassSelect" });
+  const hostOptions = recoverySelect.props("options").map((option: { value: string }) => option.value);
+  expect(hostOptions).not.toContain("redial");
+
+  await wrapper.setProps({ connectionMode: "ssh" });
+  await nextTick();
+
+  const sshOptions = wrapper.findComponent({ name: "RecoveryEditor" }).findComponent({ name: "GlassSelect" }).props("options").map(
+    (option: { value: string }) => option.value,
+  );
+  expect(sshOptions).toContain("redial");
 });

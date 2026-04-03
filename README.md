@@ -82,8 +82,9 @@ Use this profile when Docker runs on the router itself.
 - recommended discovery tool: `ip`
 - recommended ping tool: `ping`
 - recommended HTTP tool: `curl`
-- recommended redial / restart tool: `ubus`
-- note: checks bind to the real device behind the logical WAN, while recovery targets `ubus network.interface.<wan>`
+- supported restart tool: `ubus`
+- redial is not supported in host mode
+- note: checks bind to the real device behind the logical WAN, while restart targets `ubus call network.interface.<wan> down/up`
 
 ### Profile B: Remote OpenWrt Over SSH
 
@@ -93,7 +94,8 @@ Use this profile when the app runs on another machine and manages the router rem
 - recommended discovery tool: `ubus` or `ip`
 - recommended ping tool: `ping`
 - recommended HTTP tool: `curl`
-- recommended redial / restart tool: `ubus`
+- supported redial tool: `ifup`
+- supported restart tools: `ubus`, `ifdown_ifup`
 
 Example global config fragment for SSH mode:
 
@@ -111,8 +113,8 @@ global:
     interface_discovery: ubus
     ping: ping
     http: curl
-    restart_interface: ubus
-    redial: ubus
+    restart_interface: ifdown_ifup
+    redial: ifup
 ```
 
 ### Profile C: Local OpenWrt Container With Shared `ubus`
@@ -126,13 +128,17 @@ Requirements:
 - mount the host ubus socket directory: `/var/run/ubus:/var/run/ubus`
 - recommended discovery tool: `ubus`
 - recommended HTTP tool: `curl`
-- recommended redial / restart tool: `ubus`
+- supported restart tool: `ubus`
+- redial is not supported in host mode
 
 Notes:
 
 - this works because the Alpine image already includes the `ubus` client binary
 - the container still depends on the host OpenWrt runtime exposing a working ubus socket
 - if `ubus` calls fail unexpectedly, switch back to `ssh` mode before debugging container internals
+- when connection mode changes from `ssh` to `host`, incompatible WAN recovery settings are normalized automatically:
+  - `redial` WAN actions become `restart_interface`
+  - global restart tooling becomes `ubus`
 
 ## Quick Start
 

@@ -120,16 +120,16 @@
         <GlassSelect
           :label="t(resolvedLocale, 'settings.global.restartTool')"
           :model-value="draft.tooling.restart_interface"
-          :options="recoveryToolOptions"
+          :options="restartToolOptions"
           @update:model-value="draft.tooling.restart_interface = $event as typeof draft.tooling.restart_interface"
         />
       </BaseField>
 
-      <BaseField :label="t(resolvedLocale, 'settings.global.redialTool')" required>
+      <BaseField v-if="draft.system_connection.mode === 'ssh'" :label="t(resolvedLocale, 'settings.global.redialTool')" required>
         <GlassSelect
           :label="t(resolvedLocale, 'settings.global.redialTool')"
           :model-value="draft.tooling.redial"
-          :options="recoveryToolOptions"
+          :options="redialToolOptions"
           @update:model-value="draft.tooling.redial = $event as typeof draft.tooling.redial"
         />
       </BaseField>
@@ -192,9 +192,16 @@ const httpToolOptions = computed(() => [
   { value: "curl", label: "curl" },
 ]);
 
-const recoveryToolOptions = computed(() => [
-  { value: "ubus", label: "ubus" },
-]);
+const restartToolOptions = computed(() =>
+  draft.system_connection.mode === "ssh"
+    ? [
+        { value: "ubus", label: "ubus" },
+        { value: "ifdown_ifup", label: "ifdown / ifup" },
+      ]
+    : [{ value: "ubus", label: "ubus" }],
+);
+
+const redialToolOptions = computed(() => [{ value: "ifup", label: "ifup" }]);
 
 const draft = reactive<GlobalConfig>(cloneGlobal(props.global));
 
@@ -250,6 +257,22 @@ watch(
     applyGlobal(draft, cloneGlobal(value));
   },
   { immediate: true, deep: true },
+);
+
+watch(
+  () => draft.system_connection.mode,
+  (mode) => {
+    if (mode === "host") {
+      draft.tooling.restart_interface = "ubus";
+      draft.tooling.redial = "ifup";
+      return;
+    }
+
+    if (draft.tooling.restart_interface !== "ubus" && draft.tooling.restart_interface !== "ifdown_ifup") {
+      draft.tooling.restart_interface = "ubus";
+    }
+    draft.tooling.redial = "ifup";
+  },
 );
 
 function reset() {

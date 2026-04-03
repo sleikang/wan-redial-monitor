@@ -11,17 +11,7 @@ from wan_monitor.config.models import AppConfig, WanConfig
 
 
 def serialize_config(config: AppConfig) -> dict[str, Any]:
-    payload = config.to_dict()
-    ssh_config = (
-        payload.get("global", {})
-        .get("system_connection", {})
-        .get("ssh")
-    )
-    if isinstance(ssh_config, dict):
-        for secret_field in ("password", "private_key", "passphrase"):
-            if secret_field in ssh_config:
-                ssh_config[secret_field] = None
-    return payload
+    return config.to_dict()
 
 
 def serialize_events(events: Iterable[Mapping[str, Any]]) -> dict[str, list[dict[str, Any]]]:

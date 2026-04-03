@@ -8,7 +8,7 @@ export type SshAuthType = "password" | "key";
 export type InterfaceDiscoveryTool = "ubus" | "ip";
 export type PingTool = "ping";
 export type HttpTool = "curl";
-export type RecoveryTool = "ubus";
+export type RecoveryTool = "ubus" | "ifup" | "ifdown_ifup";
 
 export const WAN_EVENT_KEY = Symbol("wan-event-key");
 export type EventOutcomeFilter = "all" | "ok" | "error";

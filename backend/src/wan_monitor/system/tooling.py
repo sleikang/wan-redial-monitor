@@ -13,6 +13,14 @@ def build_redial_command_sequence(
     delay_seconds: int,
 ) -> list[list[str]]:
     selected_tool = tool if isinstance(tool, RecoveryTool) else RecoveryTool(tool)
+    if selected_tool is RecoveryTool.IFUP:
+        return [["ifup", interface_name]]
+    if selected_tool is RecoveryTool.IFDOWN_IFUP:
+        return [
+            ["ifdown", interface_name],
+            ["sleep", str(delay_seconds)],
+            ["ifup", interface_name],
+        ]
     return [
         ["ubus", "call", f"network.interface.{interface_name}", "down"],
         ["sleep", str(delay_seconds)],

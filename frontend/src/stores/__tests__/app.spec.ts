@@ -56,7 +56,7 @@ function createGlobalConfig(overrides: Partial<GlobalConfig> = {}): GlobalConfig
       ping: "ping",
       http: "curl",
       restart_interface: "ubus",
-      redial: "ubus",
+      redial: "ifup",
     },
     ...overrides,
   };
@@ -74,6 +74,23 @@ beforeEach(() => {
   api.fetchStatus.mockReset();
   api.patchWan.mockReset();
   api.saveConfig.mockReset();
+  api.fetchSystemInterfaces.mockResolvedValue({
+    items: [],
+    source: "none",
+    errors: [],
+    capabilities: {},
+  });
+  api.fetchSystemRuntime.mockResolvedValue(null);
+  api.fetchSystemConfigFile.mockResolvedValue(null);
+  api.fetchSystemMaintenance.mockResolvedValue({ actions: [] });
+  api.fetchEvents.mockResolvedValue({
+    items: [],
+    next_cursor: null,
+    has_more: false,
+    total: 0,
+    filtered_total: 0,
+  });
+  api.fetchStatus.mockResolvedValue({ running_wan_ids: [], wans: [] });
 });
 
 afterEach(() => {
@@ -268,6 +285,7 @@ test("loads discovered interfaces into app state and runtime summary", async () 
       id: "wan-main",
       display_name: "Main WAN",
       interface_name: "wan",
+      recovery: { type: "restart_interface", delay_seconds: 3 },
       running: true,
       current_ip: "192.0.2.10",
     }),
@@ -276,6 +294,7 @@ test("loads discovered interfaces into app state and runtime summary", async () 
       display_name: "Backup WAN",
       interface_name: "wwan",
       enabled: false,
+      recovery: { type: "restart_interface", delay_seconds: 3 },
       running: false,
       interface_present: true,
     }),
@@ -474,6 +493,19 @@ test("applies a WAN patch before the server responds", async () => {
         ),
       ),
   );
+  api.fetchStatus.mockResolvedValueOnce({
+    running_wan_ids: ["wan-main"],
+    wans: [
+      createWan({
+        id: "wan-main",
+        display_name: "Primary WAN",
+        current_ip: "198.51.100.9",
+        consecutive_failures: 2,
+        last_result: "stale",
+        running: true,
+      }),
+    ],
+  });
 
   const savePromise = store.saveWanPatch("wan-main", {
     display_name: "Primary WAN",
@@ -584,6 +616,18 @@ test("saveWholeConfig strips runtime and nested WAN fields before saving", async
   api.saveConfig.mockResolvedValueOnce({
     global: store.global,
     wans: [createWan()],
+  });
+  api.fetchStatus.mockResolvedValueOnce({
+    running_wan_ids: ["wan-main"],
+    wans: [
+      createWan({
+        id: "wan-main",
+        current_ip: "198.51.100.9",
+        consecutive_failures: 2,
+        last_result: "stale",
+        running: true,
+      }),
+    ],
   });
 
   await store.saveWholeConfig(config);
@@ -795,6 +839,95 @@ test("records a success toast after saving global settings", async () => {
 
   expect(store.feedback?.kind).toBe("success");
   expect(store.feedback?.message).toBeTruthy();
+});
+
+test("saveWholeConfig refreshes interfaces and runtime details immediately after a mode change", async () => {
+  const store = useAppStore();
+  api.saveConfig.mockResolvedValueOnce({
+    global: createGlobalConfig({
+      system_connection: {
+        mode: "ssh",
+        ssh: {
+          host: "192.168.1.1",
+          port: 22,
+          username: "root",
+          auth_type: "password",
+          password: "secret",
+          private_key: "PRIVATE KEY",
+          passphrase: "phrase",
+        },
+      },
+    }),
+    wans: [createWan()],
+  });
+  api.fetchSystemInterfaces.mockResolvedValueOnce({
+    items: [
+      {
+        interface_name: "wan",
+        device_name: "eth0",
+        is_up: true,
+        ipv4: ["192.0.2.10"],
+        configured: true,
+        configured_wan_id: "wan-main",
+      },
+    ],
+    source: "ubus",
+    errors: [],
+    connection_mode: "ssh",
+    tooling: {
+      interface_discovery: "ubus",
+      ping: "ping",
+      http: "curl",
+      restart_interface: "ifdown_ifup",
+      redial: "ifup",
+    },
+  });
+  api.fetchEvents.mockResolvedValueOnce({ items: [], total: 0, filtered_total: 0, next_cursor: null, has_more: false });
+  api.fetchStatus.mockResolvedValueOnce({ running_wan_ids: [], wans: [] });
+  api.fetchSystemRuntime.mockResolvedValueOnce({
+    app_name: "wan-redial-monitor",
+    version: "0.1.0",
+    config_path: "/app/data/config.yaml",
+  });
+  api.fetchSystemConfigFile.mockResolvedValueOnce({
+    path: "/app/data/config.yaml",
+    exists: true,
+    size_bytes: 24,
+    modified_at: "2026-04-03T04:00:00+00:00",
+    sha256: "abc123",
+  });
+  api.fetchSystemMaintenance.mockResolvedValueOnce({ actions: [] });
+
+  await store.saveWholeConfig({
+    global: createGlobalConfig({
+      system_connection: {
+        mode: "ssh",
+        ssh: {
+          host: "192.168.1.1",
+          port: 22,
+          username: "root",
+          auth_type: "password",
+          password: "secret",
+          private_key: "PRIVATE KEY",
+          passphrase: "phrase",
+        },
+      },
+      tooling: {
+        interface_discovery: "ubus",
+        ping: "ping",
+        http: "curl",
+        restart_interface: "ifdown_ifup" as never,
+        redial: "ifup" as never,
+      },
+    }),
+    wans: [createWan()],
+  });
+
+  expect(api.fetchSystemInterfaces).toHaveBeenCalledTimes(1);
+  expect(store.systemConnectionMode).toBe("ssh");
+  expect(store.global.system_connection.ssh.password).toBe("secret");
+  expect(store.global.system_connection.ssh.private_key).toBe("PRIVATE KEY");
+  expect(store.global.system_connection.ssh.passphrase).toBe("phrase");
 });
 
 test("applies check_result stream events to WAN runtime state immediately", () => {

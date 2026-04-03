@@ -47,8 +47,8 @@ def build_api_blueprint() -> Blueprint:
             config = _coerce_app_config(request.json, current_config=_get_config(request))
         except ValueError:
             return error_response(request, status=400, code="request.invalid_body")
-        await _save_config(request, config)
-        return json(serialize_config(config))
+        saved_config = await _save_config(request, config)
+        return json(serialize_config(saved_config))
 
     @blueprint.get("/events")
     async def get_events(request: Request):
@@ -219,8 +219,8 @@ def build_api_blueprint() -> Blueprint:
         updated_config = AppConfig.from_dict(
             {**config.to_dict(), "wans": [updated_item.to_dict() for updated_item in updated_wans]}
         )
-        await _save_config(request, updated_config)
-        return json(serialize_config(updated_config))
+        saved_config = await _save_config(request, updated_config)
+        return json(serialize_config(saved_config))
 
     @blueprint.post("/wans/<wan_id:str>/actions/run-recovery")
     async def run_manual_recovery(request: Request, wan_id: str):
@@ -308,7 +308,7 @@ def _coerce_wan_config(raw: Mapping[str, Any]) -> WanConfig:
         raise ValueError(str(exc)) from exc
 
 
-async def _save_config(request: Request, config: AppConfig) -> None:
+async def _save_config(request: Request, config: AppConfig) -> AppConfig:
     from wan_monitor.app import rebuild_runtime_context
 
     config_store = request.app.ctx.config_store
@@ -318,6 +318,7 @@ async def _save_config(request: Request, config: AppConfig) -> None:
     event_bus.resize_buffer(config.global_settings.event_buffer_size)
     reconciled_config = await rebuild_runtime_context(request.app, config)
     await event_bus.publish({"type": "config_saved", "wan_count": len(reconciled_config.wans)})
+    return reconciled_config
 
 
 async def _reload_runtime(request: Request) -> dict[str, Any]:

@@ -15,6 +15,24 @@ def test_build_redial_command_sequence_for_ubus():
     assert commands == [["ubus", "call", "network.interface.wan", "down"], ["sleep", "3"], ["ubus", "call", "network.interface.wan", "up"]]
 
 
+def test_build_redial_command_sequence_for_ifup():
+    commands = build_redial_command_sequence(
+        interface_name="wan",
+        tool="ifup",
+        delay_seconds=3,
+    )
+    assert commands == [["ifup", "wan"]]
+
+
+def test_build_redial_command_sequence_for_ifdown_ifup():
+    commands = build_redial_command_sequence(
+        interface_name="wan",
+        tool="ifdown_ifup",
+        delay_seconds=3,
+    )
+    assert commands == [["ifdown", "wan"], ["sleep", "3"], ["ifup", "wan"]]
+
+
 def test_build_ping_command_binds_interface():
     command = build_ping_command(
         tool="ping",

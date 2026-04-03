@@ -643,7 +643,7 @@ def test_put_config_accepts_global_only_payload_and_preserves_wans(tmp_path: Pat
     assert response.json["wans"][0]["id"] == "wan-main"
 
 
-def test_config_api_redacts_ssh_secrets_on_get_and_put(tmp_path: Path):
+def test_config_api_echoes_ssh_secrets_on_get_and_put(tmp_path: Path):
     app = _create_empty_config_app(tmp_path)
     payload = {
         "global": {
@@ -665,8 +665,8 @@ def test_config_api_redacts_ssh_secrets_on_get_and_put(tmp_path: Path):
     request, put_response = SanicTestClient(app).put("/api/config", json=payload)
 
     assert put_response.status_code == 200
-    assert put_response.json["global"]["system_connection"]["ssh"]["private_key"] is None
-    assert put_response.json["global"]["system_connection"]["ssh"]["passphrase"] is None
+    assert put_response.json["global"]["system_connection"]["ssh"]["private_key"] == "PRIVATE KEY DATA"
+    assert put_response.json["global"]["system_connection"]["ssh"]["passphrase"] == "secret-passphrase"
 
     reloaded_app = create_app(
         config_path=app.ctx.config_path,
@@ -676,8 +676,8 @@ def test_config_api_redacts_ssh_secrets_on_get_and_put(tmp_path: Path):
     request, get_response = SanicTestClient(reloaded_app).get("/api/config")
 
     assert get_response.status_code == 200
-    assert get_response.json["global"]["system_connection"]["ssh"]["private_key"] is None
-    assert get_response.json["global"]["system_connection"]["ssh"]["passphrase"] is None
+    assert get_response.json["global"]["system_connection"]["ssh"]["private_key"] == "PRIVATE KEY DATA"
+    assert get_response.json["global"]["system_connection"]["ssh"]["passphrase"] == "secret-passphrase"
 
 
 def test_events_persist_across_app_restarts(tmp_path: Path):
@@ -971,6 +971,60 @@ def test_read_managed_wan_snapshot_prefers_ubus_for_logical_wans_even_when_ip_is
     ]
     assert snapshot["source"] == "ubus-wan"
     assert [item["interface"] for item in snapshot["dump"]["interface"]] == ["wan1", "wan2"]
+
+
+def test_put_config_returns_echoed_ssh_credentials_and_host_normalized_recovery():
+    app = create_app(enable_monitoring=False)
+    client = SanicTestClient(app)
+
+    payload = {
+        "global": {
+            "system_connection": {
+                "mode": "host",
+                "ssh": {
+                    "host": "192.168.1.1",
+                    "port": 22,
+                    "username": "root",
+                    "auth_type": "password",
+                    "password": "secret",
+                    "private_key": "PRIVATE KEY",
+                    "passphrase": "phrase",
+                },
+            },
+            "tooling": {
+                "interface_discovery": "ubus",
+                "ping": "ping",
+                "http": "curl",
+                "restart_interface": "ifdown_ifup",
+                "redial": "ifup",
+            },
+        },
+        "wans": [
+            {
+                "id": "wan-main",
+                "enabled": True,
+                "display_name": "Main WAN",
+                "interface_name": "wan",
+                "check_mode": "all",
+                "check_interval_seconds": 10,
+                "failure_threshold": 3,
+                "cooldown_seconds": 60,
+                "checks": [{"type": "ping", "enabled": True, "targets": ["223.5.5.5"], "timeout_seconds": 3}],
+                "recovery": {"type": "redial", "delay_seconds": 3},
+            }
+        ],
+    }
+
+    request, response = client.put("/api/config", json=payload)
+
+    assert request.method == "PUT"
+    assert response.status == 200
+    body = response.json
+    assert body["global"]["system_connection"]["ssh"]["password"] == "secret"
+    assert body["global"]["system_connection"]["ssh"]["private_key"] == "PRIVATE KEY"
+    assert body["global"]["system_connection"]["ssh"]["passphrase"] == "phrase"
+    assert body["global"]["tooling"]["restart_interface"] == "ubus"
+    assert body["wans"][0]["recovery"]["type"] == "restart_interface"
 
 
 def test_detect_command_capabilities_reports_known_commands(monkeypatch):

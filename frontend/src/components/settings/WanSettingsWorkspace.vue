@@ -79,6 +79,7 @@
         :allow-remove="Boolean(activeWan && !creatingWan)"
         :wan="activeWan"
         :available-interfaces="availableInterfaces"
+        :connection-mode="global.system_connection.mode"
         @close="showGlobalSettings"
         @remove="handleWanRemove"
         @save="handleWanSave"
@@ -123,6 +124,7 @@ const availableNewInterfaces = computed(() =>
 );
 
 function createDraftWan(interfaceName: string): WanConfig {
+  const connectionMode = global.value.system_connection.mode;
   return {
     id: `wan-${interfaceName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`,
     enabled: false,
@@ -140,7 +142,10 @@ function createDraftWan(interfaceName: string): WanConfig {
         timeout_seconds: 3,
       },
     ],
-    recovery: { type: "redial", delay_seconds: 3 },
+    recovery: {
+      type: connectionMode === "ssh" ? "redial" : "restart_interface",
+      delay_seconds: 3,
+    },
     running: false,
     interface_present: true,
   };

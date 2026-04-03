@@ -28,7 +28,7 @@ const baseGlobalConfig: GlobalConfig = {
     ping: "ping",
     http: "curl",
     restart_interface: "ubus",
-    redial: "ubus",
+    redial: "ifup",
   },
 };
 
@@ -51,7 +51,7 @@ test("shows ssh fields only in ssh mode", async () => {
   expect(wrapper.text()).not.toContain("SSH host");
 
   expect(wrapper.find("select").exists()).toBe(false);
-  expect(wrapper.findAllComponents(GlassSelect)).toHaveLength(6);
+  expect(wrapper.findAllComponents(GlassSelect)).toHaveLength(5);
 
   await wrapper.findAllComponents(GlassSelect)[0]!.vm.$emit("update:modelValue", "ssh");
   await wrapper.vm.$nextTick();
@@ -90,7 +90,7 @@ test("submits the full tooling selection", async () => {
   await selects[3]!.vm.$emit("update:modelValue", "ping");
   await selects[4]!.vm.$emit("update:modelValue", "curl");
   await selects[5]!.vm.$emit("update:modelValue", "ubus");
-  await selects[6]!.vm.$emit("update:modelValue", "ubus");
+  await selects[6]!.vm.$emit("update:modelValue", "ifup");
 
   await wrapper.get("form").trigger("submit.prevent");
 
@@ -105,7 +105,7 @@ test("submits the full tooling selection", async () => {
       ping: "ping",
       http: "curl",
       restart_interface: "ubus",
-      redial: "ubus",
+      redial: "ifup",
     },
   });
 });
@@ -135,4 +135,36 @@ test("reset preserves a full nested global config object", async () => {
 
   const emitted = wrapper.emitted("save");
   expect(emitted?.[0]?.[0]).toEqual(baseGlobalConfig);
+});
+
+test("host mode constrains recovery tooling and ssh mode exposes ifup options", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const wrapper = mount(GlobalSettingsCard, {
+    global: {
+      plugins: [pinia],
+    },
+    props: {
+      global: baseGlobalConfig,
+    },
+  });
+
+  const hostSelects = wrapper.findAllComponents(GlassSelect);
+  expect(hostSelects).toHaveLength(5);
+  expect(hostSelects[4]!.props("options")).toEqual([{ value: "ubus", label: "ubus" }]);
+
+  await hostSelects[0]!.vm.$emit("update:modelValue", "ssh");
+  await wrapper.vm.$nextTick();
+
+  const sshSelects = wrapper.findAllComponents(GlassSelect);
+  expect(sshSelects).toHaveLength(7);
+  expect(sshSelects[5]!.props("options")).toEqual([
+    { value: "ubus", label: "ubus" },
+    { value: "ifdown_ifup", label: "ifdown / ifup" },
+  ]);
+  expect(sshSelects[6]!.props("options")).toEqual([{ value: "ifup", label: "ifup" }]);
 });

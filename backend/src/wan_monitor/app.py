@@ -10,7 +10,7 @@ from sanic import Sanic, json
 from sanic.response import file
 
 from wan_monitor.api.routes import build_api_blueprint
-from wan_monitor.config.models import AppConfig, RecoveryType, default_app_config_payload
+from wan_monitor.config.models import AppConfig, RecoveryType, default_app_config_payload, normalize_app_config_for_runtime
 from wan_monitor.config.store import ConfigStore
 from wan_monitor.device.openwrt import (
     detect_command_capabilities,
@@ -167,6 +167,7 @@ def build_runtime_context(
     *,
     interface_dump_provider_override: Callable[[], object] | None = None,
 ) -> dict[str, Any]:
+    config = normalize_app_config_for_runtime(config)
     system_executor = _build_system_executor(config)
     command_runner = _build_system_command_runner(config)
     discovery_tool = config.global_settings.tooling.interface_discovery.value
@@ -205,6 +206,7 @@ def build_runtime_context(
 
 
 async def rebuild_runtime_context(app: Sanic, config: AppConfig) -> AppConfig:
+    config = normalize_app_config_for_runtime(config)
     runtime = build_runtime_context(
         config,
         interface_dump_provider_override=getattr(app.ctx, "interface_dump_provider_override", None),

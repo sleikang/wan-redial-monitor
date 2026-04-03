@@ -63,7 +63,7 @@ const DEFAULT_GLOBAL: GlobalConfig = {
     ping: "ping",
     http: "curl",
     restart_interface: "ubus",
-    redial: "ubus",
+    redial: "ifup",
   },
 };
 
@@ -226,6 +226,54 @@ function normalizeEventsPage(payload: Partial<PaginatedEventsResponse> | { items
     has_more: hasMore,
     total,
     filtered_total: filteredTotal,
+  };
+}
+
+function normalizeGlobalForMode(global: GlobalConfig): GlobalConfig {
+  const cloned = normalizeGlobalConfig(global);
+
+  if (cloned.system_connection.mode === "host") {
+    cloned.tooling.restart_interface = "ubus";
+    cloned.tooling.redial = "ifup";
+    return cloned;
+  }
+
+  if (cloned.tooling.restart_interface !== "ubus" && cloned.tooling.restart_interface !== "ifdown_ifup") {
+    cloned.tooling.restart_interface = "ubus";
+  }
+  cloned.tooling.redial = "ifup";
+  return cloned;
+}
+
+function normalizeRecoveryForMode(
+  recovery: RecoveryConfig,
+  mode: SystemConnectionMode,
+): RecoveryConfig {
+  if (mode === "host" && recovery.type === "redial") {
+    return {
+      type: "restart_interface",
+      delay_seconds: recovery.delay_seconds,
+      command: recovery.command ?? null,
+    };
+  }
+  return toRecoveryPayload(recovery);
+}
+
+function normalizeWanForMode(
+  wan: WanConfigPayload | WanConfig,
+  mode: SystemConnectionMode,
+): WanConfigPayload {
+  return {
+    id: wan.id,
+    enabled: wan.enabled,
+    display_name: wan.display_name,
+    interface_name: wan.interface_name,
+    check_mode: wan.check_mode ?? "all",
+    check_interval_seconds: wan.check_interval_seconds,
+    failure_threshold: wan.failure_threshold,
+    cooldown_seconds: wan.cooldown_seconds,
+    checks: wan.checks.map((check) => toWanCheckPayload(check)),
+    recovery: normalizeRecoveryForMode(wan.recovery, mode),
   };
 }
 
@@ -643,8 +691,11 @@ export const useAppStore = defineStore("app", {
   },
   actions: {
     setConfig(config: AppConfigPayload) {
-      this.global = normalizeGlobalConfig(config.global);
-      this.wans = mergeWanRuntimeState(this.wans, config.wans);
+      this.global = normalizeGlobalForMode(config.global);
+      this.wans = mergeWanRuntimeState(
+        this.wans,
+        config.wans.map((wan) => normalizeWanForMode(wan, this.global.system_connection.mode)),
+      );
     },
     setDiscoveredInterfaces(
       items: SystemInterface[],
@@ -813,7 +864,12 @@ export const useAppStore = defineStore("app", {
 
       const snapshot = cloneWan(currentWan);
       this.error = null;
-      const sanitizedPatch = toWanConfigPatchPayload(currentWan, patch);
+      const mode = this.global.system_connection.mode;
+      const normalizedPatch = {
+        ...patch,
+        recovery: patch.recovery ? normalizeRecoveryForMode(patch.recovery, mode) : patch.recovery,
+      };
+      const sanitizedPatch = toWanConfigPatchPayload(currentWan, normalizedPatch);
       if (Object.keys(sanitizedPatch).length === 0) {
         this.showFeedback({
           kind: "success",
@@ -828,6 +884,16 @@ export const useAppStore = defineStore("app", {
       try {
         const nextConfig = await patchWan(wanId, sanitizedPatch);
         this.setConfig(nextConfig);
+        const interfaces = await fetchSystemInterfaces();
+        this.setDiscoveredInterfaces(
+          interfaces.items,
+          interfaces.source,
+          interfaces.errors,
+          interfaces.capabilities ?? {},
+          interfaces.connection_mode ?? this.global.system_connection.mode,
+          interfaces.tooling ?? this.global.tooling,
+        );
+        await this.refreshSystemDetails();
         this.error = null;
         this.showFeedback({
           kind: "success",
@@ -848,11 +914,16 @@ export const useAppStore = defineStore("app", {
 
       this.error = null;
       this.savingGlobalConfig = true;
+      const normalizedGlobal = normalizeGlobalForMode(config.global);
+      const normalizedConfig = {
+        global: normalizedGlobal,
+        wans: config.wans.map((wan) => normalizeWanForMode(wan, normalizedGlobal.system_connection.mode)),
+      };
       if (
         configFingerprint({
           global: this.global,
           wans: this.wans,
-        }) === configFingerprint(config)
+        }) === configFingerprint(normalizedConfig)
       ) {
         this.savingGlobalConfig = false;
         this.showFeedback({
@@ -862,9 +933,22 @@ export const useAppStore = defineStore("app", {
         return;
       }
 
-      const promise = saveConfig(toAppConfigPayload(config))
+      const promise = saveConfig(toAppConfigPayload(normalizedConfig))
         .then((nextConfig) => {
           this.setConfig(nextConfig);
+          return fetchSystemInterfaces().then(async (interfaces) => {
+            this.setDiscoveredInterfaces(
+              interfaces.items,
+              interfaces.source,
+              interfaces.errors,
+              interfaces.capabilities ?? {},
+              interfaces.connection_mode ?? this.global.system_connection.mode,
+              interfaces.tooling ?? this.global.tooling,
+            );
+            await this.refreshSystemDetails();
+          });
+        })
+        .then(() => {
           this.error = null;
           this.showFeedback({
             kind: "success",

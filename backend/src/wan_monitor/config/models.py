@@ -51,6 +51,8 @@ class HttpTool(StrEnum):
 
 class RecoveryTool(StrEnum):
     UBUS = "ubus"
+    IFUP = "ifup"
+    IFDOWN_IFUP = "ifdown_ifup"
 
 
 def default_ssh_connection_payload() -> dict[str, Any]:
@@ -78,7 +80,7 @@ def default_tooling_payload() -> dict[str, Any]:
         "ping": "ping",
         "http": "curl",
         "restart_interface": "ubus",
-        "redial": "ubus",
+        "redial": "ifup",
     }
 
 
@@ -307,11 +309,26 @@ class ToolingConfig:
     ping: PingTool = PingTool.PING
     http: HttpTool = HttpTool.CURL
     restart_interface: RecoveryTool = RecoveryTool.UBUS
-    redial: RecoveryTool = RecoveryTool.UBUS
+    redial: RecoveryTool = RecoveryTool.IFUP
 
     @classmethod
-    def from_dict(cls, data: Any) -> "ToolingConfig":
+    def from_dict(
+        cls,
+        data: Any,
+        *,
+        connection_mode: SystemConnectionMode = SystemConnectionMode.HOST,
+    ) -> "ToolingConfig":
         mapping = _require_mapping(data, "global.tooling")
+        restart_interface = _require_enum(
+            mapping.get("restart_interface", "ubus"),
+            "global.tooling.restart_interface",
+            RecoveryTool,
+        )
+        redial = _require_enum(
+            mapping.get("redial", "ifup"),
+            "global.tooling.redial",
+            RecoveryTool,
+        )
         return cls(
             interface_discovery=_require_enum(
                 mapping.get("interface_discovery", "ubus"),
@@ -328,16 +345,8 @@ class ToolingConfig:
                 "global.tooling.http",
                 HttpTool,
             ),
-            restart_interface=_require_enum(
-                mapping.get("restart_interface", "ubus"),
-                "global.tooling.restart_interface",
-                RecoveryTool,
-            ),
-            redial=_require_enum(
-                mapping.get("redial", "ubus"),
-                "global.tooling.redial",
-                RecoveryTool,
-            ),
+            restart_interface=restart_interface,
+            redial=redial,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -361,6 +370,9 @@ class GlobalSettings:
     @classmethod
     def from_dict(cls, data: Any) -> "GlobalSettings":
         mapping = _require_mapping(data, "global")
+        system_connection = SystemConnectionConfig.from_dict(
+            mapping.get("system_connection", {})
+        )
         return cls(
             event_buffer_size=_require_positive_int(
                 mapping.get("event_buffer_size", 200),
@@ -374,10 +386,11 @@ class GlobalSettings:
                 mapping.get("default_cooldown_seconds", 60),
                 "global.default_cooldown_seconds",
             ),
-            system_connection=SystemConnectionConfig.from_dict(
-                mapping.get("system_connection", {})
+            system_connection=system_connection,
+            tooling=ToolingConfig.from_dict(
+                mapping.get("tooling", {}),
+                connection_mode=system_connection.mode,
             ),
-            tooling=ToolingConfig.from_dict(mapping.get("tooling", {})),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -615,6 +628,66 @@ def build_default_wan_config(interface_name: str) -> WanConfig:
                 "delay_seconds": 3,
             },
         }
+    )
+
+
+def normalize_app_config_for_runtime(config: "AppConfig") -> "AppConfig":
+    mode = config.global_settings.system_connection.mode
+    tooling = config.global_settings.tooling
+
+    if mode is SystemConnectionMode.HOST:
+        normalized_tooling = ToolingConfig(
+            interface_discovery=tooling.interface_discovery,
+            ping=tooling.ping,
+            http=tooling.http,
+            restart_interface=RecoveryTool.UBUS,
+            redial=RecoveryTool.IFUP,
+        )
+        normalized_wans = [
+            WanConfig(
+                id=wan.id,
+                enabled=wan.enabled,
+                display_name=wan.display_name,
+                interface_name=wan.interface_name,
+                check_mode=wan.check_mode,
+                check_interval_seconds=wan.check_interval_seconds,
+                failure_threshold=wan.failure_threshold,
+                cooldown_seconds=wan.cooldown_seconds,
+                checks=list(wan.checks),
+                recovery=RecoveryConfig(
+                    type=RecoveryType.RESTART_INTERFACE if wan.recovery.type is RecoveryType.REDIAL else wan.recovery.type,
+                    delay_seconds=wan.recovery.delay_seconds,
+                    command=wan.recovery.command,
+                ),
+            )
+            for wan in config.wans
+        ]
+    else:
+        normalized_tooling = ToolingConfig(
+            interface_discovery=tooling.interface_discovery,
+            ping=tooling.ping,
+            http=tooling.http,
+            restart_interface=(
+                tooling.restart_interface
+                if tooling.restart_interface in {RecoveryTool.UBUS, RecoveryTool.IFDOWN_IFUP}
+                else RecoveryTool.UBUS
+            ),
+            redial=RecoveryTool.IFUP,
+        )
+        normalized_wans = list(config.wans)
+
+    if normalized_tooling == tooling and normalized_wans == config.wans:
+        return config
+
+    return AppConfig(
+        global_settings=GlobalSettings(
+            event_buffer_size=config.global_settings.event_buffer_size,
+            command_timeout_seconds=config.global_settings.command_timeout_seconds,
+            default_cooldown_seconds=config.global_settings.default_cooldown_seconds,
+            system_connection=config.global_settings.system_connection,
+            tooling=normalized_tooling,
+        ),
+        wans=normalized_wans,
     )
 
 

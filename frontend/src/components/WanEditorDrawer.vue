@@ -26,7 +26,7 @@ import { ref, watch, defineComponent, h } from "vue";
 
 import { t } from "../i18n";
 import { useLocaleStore } from "../stores/locale";
-import type { SystemInterface, WanConfig } from "../types";
+import type { SystemConnectionMode, SystemInterface, WanConfig } from "../types";
 import ChecksEditor from "./forms/ChecksEditor.vue";
 import RecoveryEditor from "./forms/RecoveryEditor.vue";
 import BaseField from "./ui/BaseField.vue";
@@ -36,6 +36,7 @@ const props = defineProps<{
   open: boolean;
   wan: WanConfig | null;
   availableInterfaces?: SystemInterface[];
+  connectionMode?: SystemConnectionMode;
   saving?: boolean;
   inline?: boolean;
   allowRemove?: boolean;
@@ -247,6 +248,7 @@ const DrawerContent = defineComponent({
             }),
             h(RecoveryEditor, {
               modelValue: draft.value!.recovery,
+              connectionMode: props.connectionMode ?? "host",
               "onUpdate:modelValue": (recovery) => {
                 if (draft.value) {
                   draft.value.recovery = recovery;

@@ -85,8 +85,9 @@ Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及
 - 推荐发现工具：`ip`
 - 推荐 Ping 工具：`ping`
 - 推荐 HTTP 工具：`curl`
-- 推荐重拨 / 重启工具：`ubus`
-- 说明：检查会绑定逻辑 WAN 反推得到的真实设备名，恢复仍然使用 `ubus network.interface.<wan>`
+- 支持的重启工具：`ubus`
+- `host` 模式不支持重拨
+- 说明：检查会绑定逻辑 WAN 反推得到的真实设备名，重启仍然使用 `ubus call network.interface.<wan> down/up`
 
 ### 方案 B：通过 SSH 远程管理 OpenWrt
 
@@ -96,7 +97,8 @@ Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及
 - 推荐发现工具：`ubus` 或 `ip`
 - 推荐 Ping 工具：`ping`
 - 推荐 HTTP 工具：`curl`
-- 推荐重拨 / 重启工具：`ubus`
+- 支持的重拨工具：`ifup`
+- 支持的重启工具：`ubus`、`ifdown_ifup`
 
 SSH 模式下的全局配置片段示例：
 
@@ -114,8 +116,8 @@ global:
     interface_discovery: ubus
     ping: ping
     http: curl
-    restart_interface: ubus
-    redial: ubus
+    restart_interface: ifdown_ifup
+    redial: ifup
 ```
 
 ### 方案 C：本机容器 + 共享 `ubus`
@@ -129,13 +131,17 @@ global:
 - 把宿主机 ubus socket 目录挂进容器：`/var/run/ubus:/var/run/ubus`
 - 推荐发现工具：`ubus`
 - 推荐 HTTP 工具：`curl`
-- 推荐重拨 / 重启工具：`ubus`
+- 支持的重启工具：`ubus`
+- `host` 模式不支持重拨
 
 说明：
 
 - 这个方案可行，是因为 Alpine 镜像里已经安装了 `ubus` 客户端
 - 容器仍然依赖宿主 OpenWrt 提供可用的 ubus socket
 - 如果 `ubus` 调用异常，建议优先切回 `ssh` 模式，而不是继续深入排查容器与宿主的兼容细节
+- 当连接模式从 `ssh` 切换到 `host` 时，系统会自动收敛不兼容的恢复配置：
+  - WAN 的 `redial` 会自动改成 `restart_interface`
+  - 全局重启工具会自动改成 `ubus`
 
 ## 快速开始
 

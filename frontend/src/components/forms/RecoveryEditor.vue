@@ -65,6 +65,7 @@ import GlassSelect from "../ui/GlassSelect.vue";
 
 const props = defineProps<{
   modelValue: RecoveryConfig;
+  connectionMode?: "host" | "ssh";
 }>();
 
 const emit = defineEmits<{
@@ -73,12 +74,17 @@ const emit = defineEmits<{
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
-const recoveryTypeOptions = computed(() => [
-  { value: "redial", label: t(resolvedLocale.value, "recovery.type.redial") },
-  { value: "restart_interface", label: t(resolvedLocale.value, "recovery.type.restart_interface") },
-  { value: "custom_command", label: t(resolvedLocale.value, "recovery.type.custom_command") },
-  { value: "reboot_device", label: t(resolvedLocale.value, "recovery.type.reboot_device") },
-]);
+const recoveryTypeOptions = computed(() => {
+  const options = [
+    { value: "restart_interface", label: t(resolvedLocale.value, "recovery.type.restart_interface") },
+    { value: "custom_command", label: t(resolvedLocale.value, "recovery.type.custom_command") },
+    { value: "reboot_device", label: t(resolvedLocale.value, "recovery.type.reboot_device") },
+  ];
+  if ((props.connectionMode ?? "host") === "ssh") {
+    options.unshift({ value: "redial", label: t(resolvedLocale.value, "recovery.type.redial") });
+  }
+  return options;
+});
 
 const draft = reactive<RecoveryConfig>({
   type: "redial",
@@ -94,7 +100,9 @@ const recoverySummary = computed(() =>
 );
 
 function syncDraft(value: RecoveryConfig) {
-  draft.type = value.type;
+  draft.type = (props.connectionMode ?? "host") === "host" && value.type === "redial"
+    ? "restart_interface"
+    : value.type;
   draft.delay_seconds = value.delay_seconds;
   draft.command = value.command ?? null;
 }
@@ -107,6 +115,16 @@ watch(
   () => props.modelValue,
   (value) => {
     syncDraft(value);
+  },
+  { immediate: true },
+);
+
+watch(
+  () => props.connectionMode,
+  (mode) => {
+    if ((mode ?? "host") === "host" && draft.type === "redial") {
+      draft.type = "restart_interface";
+    }
   },
   { immediate: true },
 );
