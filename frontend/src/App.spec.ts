@@ -44,11 +44,11 @@ function createGlobalConfig(overrides: Record<string, unknown> = {}) {
       },
     },
     tooling: {
-      interface_discovery: "ip",
+      interface_discovery: "ubus",
       ping: "ping",
-      http: "uclient-fetch",
-      restart_interface: "ifupdown",
-      redial: "ifupdown",
+      http: "curl",
+      restart_interface: "ubus",
+      redial: "ubus",
     },
     ...overrides,
   };
@@ -66,11 +66,11 @@ beforeEach(() => {
     errors: [],
     connection_mode: "host",
     tooling: {
-      interface_discovery: "ip",
+      interface_discovery: "ubus",
       ping: "ping",
-      http: "uclient-fetch",
-      restart_interface: "ifupdown",
-      redial: "ifupdown",
+      http: "curl",
+      restart_interface: "ubus",
+      redial: "ubus",
     },
   });
   api.fetchEvents.mockResolvedValue({ items: [] });

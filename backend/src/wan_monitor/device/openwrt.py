@@ -97,7 +97,9 @@ def read_managed_wan_snapshot(
     runner = command_runner or _run_command
     errors: list[str] = []
 
-    discovery_order = _ordered_discovery_tools(preferred_tool, include_ifstatus=True)
+    # Logical WAN discovery should always prefer OpenWrt's logical interface APIs.
+    # The generic `ip` fallback is only for environments where `ubus` is unavailable.
+    discovery_order = _ordered_discovery_tools("ubus")
     for tool_name in discovery_order:
         if tool_name == "ubus":
             logical_names: list[str] = []
@@ -123,14 +125,6 @@ def read_managed_wan_snapshot(
                     return {"dump": {"interface": [normalized]}, "source": "ubus-wan", "errors": errors}
             except (RuntimeError, json.JSONDecodeError, AssertionError) as exc:
                 errors.append(f"ubus wan unavailable: {exc}")
-        elif tool_name == "ifstatus":
-            try:
-                payload = json.loads(runner(["ifstatus", "wan"]))
-                normalized = _normalize_single_interface_status(payload, interface_name="wan")
-                if normalized is not None:
-                    return {"dump": {"interface": [normalized]}, "source": "ifstatus-wan", "errors": errors}
-            except (RuntimeError, json.JSONDecodeError) as exc:
-                errors.append(f"ifstatus wan unavailable: {exc}")
         elif tool_name == "ip":
             try:
                 routes = json.loads(runner(["ip", "-json", "route", "show", "default"]))
@@ -157,7 +151,7 @@ def read_interface_discovery_snapshot(
     root = sysfs_root or Path("/sys/class/net")
     errors: list[str] = []
 
-    discovery_order = _ordered_discovery_tools(preferred_tool, include_ifstatus=False)
+    discovery_order = _ordered_discovery_tools(preferred_tool)
     for tool_name in discovery_order:
         if tool_name == "ubus":
             try:
@@ -201,10 +195,8 @@ def read_interface_discovery_snapshot(
     }
 
 
-def _ordered_discovery_tools(preferred_tool: str | None, *, include_ifstatus: bool) -> list[str]:
+def _ordered_discovery_tools(preferred_tool: str | None) -> list[str]:
     tools = ["ubus", "ip"]
-    if include_ifstatus:
-        tools.insert(1, "ifstatus")
     if preferred_tool in tools:
         tools.remove(preferred_tool)
         tools.insert(0, preferred_tool)
@@ -246,9 +238,63 @@ def _run_command(command: list[str]) -> str:
 def detect_command_capabilities() -> dict[str, bool]:
     return {
         "ubus": shutil.which("ubus") is not None,
-        "ifstatus": shutil.which("ifstatus") is not None,
         "ip": shutil.which("ip") is not None,
         "ping": shutil.which("ping") is not None or shutil.which("busybox") is not None,
+        "curl": shutil.which("curl") is not None,
+    }
+
+
+def merge_interface_discovery_snapshots(
+    primary_snapshot: dict[str, Any],
+    managed_wan_snapshot: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    primary_items = parse_interface_dump(primary_snapshot.get("dump"))
+    managed_items = parse_interface_dump((managed_wan_snapshot or {}).get("dump"))
+    if not managed_items:
+        return primary_snapshot
+
+    hidden_device_names = {
+        str(item.get("device_name"))
+        for item in managed_items
+        if item.get("device_name")
+    }
+
+    merged_items: list[dict[str, Any]] = []
+    seen_names: set[str] = set()
+
+    for item in sorted(managed_items, key=lambda value: value["interface_name"]):
+        seen_names.add(item["interface_name"])
+        merged_items.append(
+            {
+                "interface": item["interface_name"],
+                "device": item.get("device_name") or item["interface_name"],
+                "up": item.get("is_up", False),
+                "ipv4-address": [{"address": address} for address in item.get("ipv4", [])],
+            }
+        )
+
+    for item in primary_items:
+        interface_name = item["interface_name"]
+        if interface_name in seen_names:
+            continue
+        if interface_name in hidden_device_names:
+            continue
+        merged_items.append(
+            {
+                "interface": interface_name,
+                "device": item.get("device_name") or interface_name,
+                "up": item.get("is_up", False),
+                "ipv4-address": [{"address": address} for address in item.get("ipv4", [])],
+            }
+        )
+
+    return {
+        "dump": {"interface": merged_items},
+        "source": primary_snapshot.get("source", "none"),
+        "errors": [
+            *(primary_snapshot.get("errors", []) if isinstance(primary_snapshot.get("errors"), list) else []),
+            *((managed_wan_snapshot or {}).get("errors", []) if isinstance((managed_wan_snapshot or {}).get("errors"), list) else []),
+        ],
     }
 
 

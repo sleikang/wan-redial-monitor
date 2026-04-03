@@ -5,10 +5,10 @@ export type RecoveryType =
   | "reboot_device";
 export type SystemConnectionMode = "host" | "ssh";
 export type SshAuthType = "password" | "key";
-export type InterfaceDiscoveryTool = "ubus" | "ifstatus" | "ip";
+export type InterfaceDiscoveryTool = "ubus" | "ip";
 export type PingTool = "ping";
-export type HttpTool = "uclient-fetch" | "wget" | "curl";
-export type RecoveryTool = "ifupdown" | "ubus";
+export type HttpTool = "curl";
+export type RecoveryTool = "ubus";
 
 export const WAN_EVENT_KEY = Symbol("wan-event-key");
 export type EventOutcomeFilter = "all" | "ok" | "error";
@@ -149,6 +149,7 @@ export interface WanStatus extends WanConfig {
 export interface SystemInterface {
   interface_name: string;
   device_name?: string | null;
+  physical_device_name?: string | null;
   is_up: boolean;
   ipv4: string[];
   configured: boolean;
@@ -164,16 +165,6 @@ export interface SystemInterfacesResponse {
   capabilities?: Record<string, boolean>;
   connection_mode?: SystemConnectionMode;
   tooling?: Partial<ToolingConfig>;
-  managed_wan?: {
-    detected: boolean;
-    source: string;
-    errors: string[];
-    interface_name?: string | null;
-    device_name?: string | null;
-    current_ip?: string | null;
-    configured_wan_id?: string | null;
-    configured_display_name?: string | null;
-  };
 }
 
 export interface SystemRuntimeMetadata {

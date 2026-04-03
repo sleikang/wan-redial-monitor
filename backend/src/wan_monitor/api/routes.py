@@ -12,11 +12,9 @@ from sanic import Blueprint, Request, json
 from sanic.response import ResponseStream
 
 from wan_monitor.config.models import AppConfig, WanConfig
-from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.device.openwrt import (
     normalize_interface_discovery_snapshot,
     parse_interface_dump,
-    read_managed_wan_snapshot,
 )
 from wan_monitor.recovery.actions import run_command_sequence
 
@@ -122,17 +120,12 @@ def build_api_blueprint() -> Blueprint:
             for item in interfaces
             if isinstance(item.get("interface_name"), str)
         }
-        managed_wan_snapshot = getattr(request.app.ctx, "managed_wan_snapshot", None)
-        managed_items = parse_interface_dump(managed_wan_snapshot["dump"]) if isinstance(managed_wan_snapshot, Mapping) else []
-        if managed_items:
-            present_interfaces.add("wan")
         return json(
             serialize_status(
                 config,
                 getattr(supervisor, "tasks", {}),
                 present_interfaces,
                 interfaces,
-                managed_wan_snapshot,
                 request.app.ctx.event_bus.snapshot(),
             )
         )
@@ -148,7 +141,6 @@ def build_api_blueprint() -> Blueprint:
                 source=snapshot["source"],
                 errors=snapshot["errors"],
                 capabilities=getattr(request.app.ctx, "command_capabilities", {}),
-                managed_wan_snapshot=getattr(request.app.ctx, "managed_wan_snapshot", None),
                 connection_mode=config.global_settings.system_connection.mode.value,
                 tooling=config.global_settings.tooling.to_dict(),
             )

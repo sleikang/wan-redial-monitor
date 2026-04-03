@@ -38,7 +38,6 @@ class SshAuthType(StrEnum):
 
 class InterfaceDiscoveryTool(StrEnum):
     UBUS = "ubus"
-    IFSTATUS = "ifstatus"
     IP = "ip"
 
 
@@ -47,13 +46,10 @@ class PingTool(StrEnum):
 
 
 class HttpTool(StrEnum):
-    UCLIENT_FETCH = "uclient-fetch"
-    WGET = "wget"
     CURL = "curl"
 
 
 class RecoveryTool(StrEnum):
-    IFUPDOWN = "ifupdown"
     UBUS = "ubus"
 
 

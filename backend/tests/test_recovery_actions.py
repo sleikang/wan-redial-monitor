@@ -33,30 +33,37 @@ async def test_run_command_sequence_executes_sleep_and_stops_on_failure():
 
     async def fake_create_subprocess_exec(*command, stdout=None, stderr=None):
         calls.append(tuple(command))
-        if command[0] == "ifup":
-            return FakeProcess(returncode=1, stderr=b"boom")
-        return FakeProcess(returncode=0)
+        if command[:3] == ("ubus", "call", "network.interface.wan"):
+            if command[3] == "up":
+                return FakeProcess(returncode=1, stderr=b"boom")
+            return FakeProcess(returncode=0)
+        if command[0] == "sleep":
+            raise AssertionError("sleep should be handled without spawning a subprocess")
+        raise AssertionError(f"unexpected command start: {command}")
 
     async def fake_sleep(seconds: float) -> None:
         sleeps.append(seconds)
 
     ok, results = await run_command_sequence(
         [
-            ["ifdown", "wan"],
+            ["ubus", "call", "network.interface.wan", "down"],
             ["sleep", "3"],
-            ["ifup", "wan"],
+            ["ubus", "call", "network.interface.wan", "up"],
         ],
         sleep=fake_sleep,
         create_subprocess_exec=fake_create_subprocess_exec,
     )
 
     assert ok is False
-    assert calls == [("ifdown", "wan"), ("ifup", "wan")]
+    assert calls == [
+        ("ubus", "call", "network.interface.wan", "down"),
+        ("ubus", "call", "network.interface.wan", "up"),
+    ]
     assert sleeps == [3.0]
     assert results == [
-        {"command": ["ifdown", "wan"], "returncode": 0, "stdout": "", "stderr": ""},
+        {"command": ["ubus", "call", "network.interface.wan", "down"], "returncode": 0, "stdout": "", "stderr": ""},
         {"command": ["sleep", "3"], "returncode": 0, "stdout": "", "stderr": ""},
-        {"command": ["ifup", "wan"], "returncode": 1, "stdout": "", "stderr": "boom"},
+        {"command": ["ubus", "call", "network.interface.wan", "up"], "returncode": 1, "stdout": "", "stderr": "boom"},
     ]
 
 
@@ -66,23 +73,23 @@ async def test_run_command_sequence_returns_failure_record_when_subprocess_canno
 
     async def fake_create_subprocess_exec(*command, stdout=None, stderr=None):
         started_commands.append(tuple(command))
-        if command[0] == "ifdown":
-            raise FileNotFoundError("ifdown not available")
+        if command[:3] == ("ubus", "call", "network.interface.wan"):
+            raise FileNotFoundError("ubus not available")
         raise AssertionError("unexpected command start")
 
     ok, results = await run_command_sequence(
-        [["ifdown", "wan"], ["ifup", "wan"]],
+        [["ubus", "call", "network.interface.wan", "down"], ["ubus", "call", "network.interface.wan", "up"]],
         create_subprocess_exec=fake_create_subprocess_exec,
     )
 
     assert ok is False
-    assert started_commands == [("ifdown", "wan")]
+    assert started_commands == [("ubus", "call", "network.interface.wan", "down")]
     assert results == [
         {
-            "command": ["ifdown", "wan"],
+            "command": ["ubus", "call", "network.interface.wan", "down"],
             "returncode": None,
             "stdout": "",
-            "stderr": "FileNotFoundError: ifdown not available",
+            "stderr": "FileNotFoundError: ubus not available",
         }
     ]
 
@@ -99,14 +106,14 @@ async def test_run_command_sequence_decodes_non_utf8_output_without_crashing():
         return FakeProcess()
 
     ok, results = await run_command_sequence(
-        [["ifdown", "wan"]],
+        [["ubus", "call", "network.interface.wan", "down"]],
         create_subprocess_exec=fake_create_subprocess_exec,
     )
 
     assert ok is True
     assert results == [
         {
-            "command": ["ifdown", "wan"],
+            "command": ["ubus", "call", "network.interface.wan", "down"],
             "returncode": 0,
             "stdout": "\ufffd\ufffdok",
             "stderr": "\ufffd\ufffdbad",

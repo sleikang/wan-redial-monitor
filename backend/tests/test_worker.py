@@ -538,7 +538,7 @@ async def test_build_wan_checker_passes_interface_binding_to_ping_and_http(monke
     assert captured["ping"]["tool"] == "ping"
     assert captured["ping"]["executor"] is executor
     assert captured["http"]["interface_name"] == "wan"
-    assert captured["http"]["tool"] == "uclient-fetch"
+    assert captured["http"]["tool"] == "curl"
     assert captured["http"]["executor"] is executor
 
 

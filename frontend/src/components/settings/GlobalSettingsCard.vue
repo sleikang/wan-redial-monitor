@@ -40,10 +40,13 @@
       </BaseField>
 
       <BaseField :label="t(resolvedLocale, 'settings.global.connectionMode')" required>
-        <select v-model="draft.system_connection.mode" data-test="connection-mode" class="field-control">
-          <option value="host">{{ t(resolvedLocale, "settings.global.connectionMode.host") }}</option>
-          <option value="ssh">{{ t(resolvedLocale, "settings.global.connectionMode.ssh") }}</option>
-        </select>
+        <GlassSelect
+          data-test="connection-mode"
+          :label="t(resolvedLocale, 'settings.global.connectionMode')"
+          :model-value="draft.system_connection.mode"
+          :options="connectionModeOptions"
+          @update:model-value="draft.system_connection.mode = $event as typeof draft.system_connection.mode"
+        />
       </BaseField>
 
       <template v-if="draft.system_connection.mode === 'ssh'">
@@ -60,10 +63,12 @@
         </BaseField>
 
         <BaseField :label="t(resolvedLocale, 'settings.global.sshAuthType')" required>
-          <select v-model="draft.system_connection.ssh.auth_type" class="field-control">
-            <option value="password">{{ t(resolvedLocale, "settings.global.sshAuthType.password") }}</option>
-            <option value="key">{{ t(resolvedLocale, "settings.global.sshAuthType.key") }}</option>
-          </select>
+          <GlassSelect
+            :label="t(resolvedLocale, 'settings.global.sshAuthType')"
+            :model-value="draft.system_connection.ssh.auth_type"
+            :options="sshAuthTypeOptions"
+            @update:model-value="draft.system_connection.ssh.auth_type = $event as typeof draft.system_connection.ssh.auth_type"
+          />
         </BaseField>
 
         <BaseField
@@ -85,39 +90,48 @@
       </template>
 
       <BaseField :label="t(resolvedLocale, 'settings.global.discoveryTool')" required>
-        <select v-model="draft.tooling.interface_discovery" class="field-control">
-          <option value="ip">ip</option>
-          <option value="ubus">ubus</option>
-          <option value="ifstatus">ifstatus</option>
-        </select>
+        <GlassSelect
+          :label="t(resolvedLocale, 'settings.global.discoveryTool')"
+          :model-value="draft.tooling.interface_discovery"
+          :options="discoveryToolOptions"
+          @update:model-value="draft.tooling.interface_discovery = $event as typeof draft.tooling.interface_discovery"
+        />
       </BaseField>
 
       <BaseField :label="t(resolvedLocale, 'settings.global.pingTool')" required>
-        <select v-model="draft.tooling.ping" class="field-control">
-          <option value="ping">ping</option>
-        </select>
+        <GlassSelect
+          :label="t(resolvedLocale, 'settings.global.pingTool')"
+          :model-value="draft.tooling.ping"
+          :options="pingToolOptions"
+          @update:model-value="draft.tooling.ping = $event as typeof draft.tooling.ping"
+        />
       </BaseField>
 
       <BaseField :label="t(resolvedLocale, 'settings.global.httpTool')" required>
-        <select v-model="draft.tooling.http" class="field-control">
-          <option value="uclient-fetch">uclient-fetch</option>
-          <option value="wget">wget</option>
-          <option value="curl">curl</option>
-        </select>
+        <GlassSelect
+          :label="t(resolvedLocale, 'settings.global.httpTool')"
+          :model-value="draft.tooling.http"
+          :options="httpToolOptions"
+          @update:model-value="draft.tooling.http = $event as typeof draft.tooling.http"
+        />
       </BaseField>
 
       <BaseField :label="t(resolvedLocale, 'settings.global.restartTool')" required>
-        <select v-model="draft.tooling.restart_interface" class="field-control">
-          <option value="ifupdown">ifupdown</option>
-          <option value="ubus">ubus</option>
-        </select>
+        <GlassSelect
+          :label="t(resolvedLocale, 'settings.global.restartTool')"
+          :model-value="draft.tooling.restart_interface"
+          :options="recoveryToolOptions"
+          @update:model-value="draft.tooling.restart_interface = $event as typeof draft.tooling.restart_interface"
+        />
       </BaseField>
 
       <BaseField :label="t(resolvedLocale, 'settings.global.redialTool')" required>
-        <select v-model="draft.tooling.redial" class="field-control">
-          <option value="ifupdown">ifupdown</option>
-          <option value="ubus">ubus</option>
-        </select>
+        <GlassSelect
+          :label="t(resolvedLocale, 'settings.global.redialTool')"
+          :model-value="draft.tooling.redial"
+          :options="recoveryToolOptions"
+          @update:model-value="draft.tooling.redial = $event as typeof draft.tooling.redial"
+        />
       </BaseField>
 
       <footer class="global-settings-card__footer">
@@ -134,12 +148,13 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { reactive, watch } from "vue";
+import { computed, reactive, watch } from "vue";
 
 import { t } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale";
 import type { GlobalConfig } from "../../types";
 import BaseField from "../ui/BaseField.vue";
+import GlassSelect from "../ui/GlassSelect.vue";
 
 const props = defineProps<{
   global: GlobalConfig;
@@ -154,30 +169,53 @@ const emit = defineEmits<{
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
-const draft = reactive<GlobalConfig>({
-  event_buffer_size: props.global.event_buffer_size,
-  command_timeout_seconds: props.global.command_timeout_seconds,
-  default_cooldown_seconds: props.global.default_cooldown_seconds,
-  system_connection: {
-    mode: props.global.system_connection.mode,
-    ssh: {
-      host: props.global.system_connection.ssh.host,
-      port: props.global.system_connection.ssh.port,
-      username: props.global.system_connection.ssh.username,
-      auth_type: props.global.system_connection.ssh.auth_type,
-      password: props.global.system_connection.ssh.password ?? null,
-      private_key: props.global.system_connection.ssh.private_key ?? null,
-      passphrase: props.global.system_connection.ssh.passphrase ?? null,
-    },
-  },
-  tooling: {
-    interface_discovery: props.global.tooling.interface_discovery,
-    ping: props.global.tooling.ping,
-    http: props.global.tooling.http,
-    restart_interface: props.global.tooling.restart_interface,
-    redial: props.global.tooling.redial,
-  },
-});
+const connectionModeOptions = computed(() => [
+  { value: "host", label: t(resolvedLocale.value, "settings.global.connectionMode.host") },
+  { value: "ssh", label: t(resolvedLocale.value, "settings.global.connectionMode.ssh") },
+]);
+
+const sshAuthTypeOptions = computed(() => [
+  { value: "password", label: t(resolvedLocale.value, "settings.global.sshAuthType.password") },
+  { value: "key", label: t(resolvedLocale.value, "settings.global.sshAuthType.key") },
+]);
+
+const discoveryToolOptions = computed(() => [
+  { value: "ubus", label: "ubus" },
+  { value: "ip", label: "ip" },
+]);
+
+const pingToolOptions = computed(() => [
+  { value: "ping", label: "ping" },
+]);
+
+const httpToolOptions = computed(() => [
+  { value: "curl", label: "curl" },
+]);
+
+const recoveryToolOptions = computed(() => [
+  { value: "ubus", label: "ubus" },
+]);
+
+const draft = reactive<GlobalConfig>(cloneGlobal(props.global));
+
+function applyGlobal(target: GlobalConfig, value: GlobalConfig) {
+  target.event_buffer_size = value.event_buffer_size;
+  target.command_timeout_seconds = value.command_timeout_seconds;
+  target.default_cooldown_seconds = value.default_cooldown_seconds;
+  target.system_connection.mode = value.system_connection.mode;
+  target.system_connection.ssh.host = value.system_connection.ssh.host;
+  target.system_connection.ssh.port = value.system_connection.ssh.port;
+  target.system_connection.ssh.username = value.system_connection.ssh.username;
+  target.system_connection.ssh.auth_type = value.system_connection.ssh.auth_type;
+  target.system_connection.ssh.password = value.system_connection.ssh.password ?? null;
+  target.system_connection.ssh.private_key = value.system_connection.ssh.private_key ?? null;
+  target.system_connection.ssh.passphrase = value.system_connection.ssh.passphrase ?? null;
+  target.tooling.interface_discovery = value.tooling.interface_discovery;
+  target.tooling.ping = value.tooling.ping;
+  target.tooling.http = value.tooling.http;
+  target.tooling.restart_interface = value.tooling.restart_interface;
+  target.tooling.redial = value.tooling.redial;
+}
 
 function cloneGlobal(value: GlobalConfig): GlobalConfig {
   return {
@@ -209,13 +247,13 @@ function cloneGlobal(value: GlobalConfig): GlobalConfig {
 watch(
   () => props.global,
   (value) => {
-    Object.assign(draft, cloneGlobal(value));
+    applyGlobal(draft, cloneGlobal(value));
   },
   { immediate: true, deep: true },
 );
 
 function reset() {
-  Object.assign(draft, cloneGlobal(props.global));
+  applyGlobal(draft, cloneGlobal(props.global));
 }
 
 function submit() {

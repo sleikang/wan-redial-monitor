@@ -103,6 +103,14 @@ function buildInterfaceOptions() {
   ];
 }
 
+function resolveSelectedInterface(): SystemInterface | null {
+  const interfaceName = draft.value?.interface_name;
+  if (!interfaceName) {
+    return null;
+  }
+  return (props.availableInterfaces ?? []).find((item) => item.interface_name === interfaceName) ?? null;
+}
+
 const DrawerContent = defineComponent({
   name: "DrawerContent",
   setup() {
@@ -165,6 +173,19 @@ const DrawerContent = defineComponent({
                         draft.value.interface_name = value;
                       }
                     },
+                  }),
+              }),
+              h(BaseField, { label: t(resolvedLocale.value, "system.interfaces.realInterfaceName") }, {
+                default: () =>
+                  h("input", {
+                    class: "field-control",
+                    type: "text",
+                    value:
+                      resolveSelectedInterface()?.physical_device_name ??
+                      resolveSelectedInterface()?.device_name ??
+                      "-",
+                    disabled: true,
+                    readonly: true,
                   }),
               }),
               h(BaseField, { label: t(resolvedLocale.value, "form.checkIntervalSeconds"), required: true }, {

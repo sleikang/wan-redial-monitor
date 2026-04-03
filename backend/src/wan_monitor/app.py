@@ -11,12 +11,11 @@ from sanic.response import file
 
 from wan_monitor.api.routes import build_api_blueprint
 from wan_monitor.config.models import AppConfig, RecoveryType, default_app_config_payload
-from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.config.store import ConfigStore
 from wan_monitor.device.openwrt import (
     detect_command_capabilities,
+    merge_interface_discovery_snapshots,
     normalize_interface_discovery_snapshot,
-    parse_interface_dump,
     read_interface_discovery_snapshot,
     read_managed_wan_snapshot,
 )
@@ -171,37 +170,34 @@ def build_runtime_context(
     system_executor = _build_system_executor(config)
     command_runner = _build_system_command_runner(config)
     discovery_tool = config.global_settings.tooling.interface_discovery.value
-    provider = (
-        interface_dump_provider_override
-        if interface_dump_provider_override is not None
-        else lambda: read_interface_discovery_snapshot(
-            command_runner=command_runner,
-            preferred_tool=discovery_tool,
-        )
-    )
-    discovery_snapshot = normalize_interface_discovery_snapshot(provider())
-    managed_wan_snapshot = (
-        read_managed_wan_snapshot(
-            command_runner=command_runner,
-            preferred_tool=discovery_tool,
-        )
-        if interface_dump_provider_override is None
-        else {"dump": {"interface": []}, "source": "custom", "errors": []}
-    )
-    discovered_interfaces = parse_interface_dump(discovery_snapshot["dump"])
-    managed_wan_interfaces = [item for item in discovered_interfaces if item.get("interface_name") in {wan.interface_name for wan in config.wans}]
-    if interface_dump_provider_override is None:
-        managed_wan_interfaces = parse_interface_dump(managed_wan_snapshot["dump"]) or managed_wan_interfaces
 
-    reconciled_config, config_changed = reconcile_config_with_interfaces(config, managed_wan_interfaces)
+    def build_snapshot() -> dict[str, Any]:
+        discovery_snapshot = normalize_interface_discovery_snapshot(
+            interface_dump_provider_override()
+            if interface_dump_provider_override is not None
+            else read_interface_discovery_snapshot(
+                command_runner=command_runner,
+                preferred_tool=discovery_tool,
+            )
+        )
+        managed_wan_snapshot = (
+            read_managed_wan_snapshot(
+                command_runner=command_runner,
+                preferred_tool=discovery_tool,
+            )
+            if interface_dump_provider_override is None
+            else {"dump": {"interface": []}, "source": "custom", "errors": []}
+        )
+        return merge_interface_discovery_snapshots(discovery_snapshot, managed_wan_snapshot)
+
+    merged_snapshot = build_snapshot()
     return {
-        "config": reconciled_config,
-        "config_changed": config_changed,
+        "config": config,
+        "config_changed": False,
         "system_executor": system_executor,
         "system_command_runner": command_runner,
-        "interface_dump_provider": provider,
-        "interface_discovery_snapshot": discovery_snapshot,
-        "managed_wan_snapshot": managed_wan_snapshot,
+        "interface_dump_provider": build_snapshot,
+        "interface_discovery_snapshot": merged_snapshot,
         "command_capabilities": (
             detect_command_capabilities() if interface_dump_provider_override is None else {}
         ),
@@ -221,7 +217,6 @@ async def rebuild_runtime_context(app: Sanic, config: AppConfig) -> AppConfig:
     app.ctx.system_command_runner = _build_system_command_runner(reconciled_config)
     app.ctx.interface_dump_provider = runtime["interface_dump_provider"]
     app.ctx.interface_discovery_snapshot = runtime["interface_discovery_snapshot"]
-    app.ctx.managed_wan_snapshot = runtime["managed_wan_snapshot"]
     app.ctx.command_capabilities = runtime["command_capabilities"]
     app.ctx.recovery_runner = _build_recovery_runner(reconciled_config, app.ctx.system_executor)
     app.ctx.monitor_supervisor._task_factory = build_monitor_task_factory(
@@ -276,7 +271,6 @@ def create_app(
     app.ctx.interface_dump_provider_override = interface_dump_provider
     app.ctx.interface_dump_provider = runtime["interface_dump_provider"]
     app.ctx.interface_discovery_snapshot = runtime["interface_discovery_snapshot"]
-    app.ctx.managed_wan_snapshot = runtime["managed_wan_snapshot"]
     app.ctx.command_capabilities = runtime["command_capabilities"]
     app.ctx.monitor_supervisor = MonitorSupervisor(
         task_factory=(

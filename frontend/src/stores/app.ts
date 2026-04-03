@@ -59,11 +59,11 @@ const DEFAULT_GLOBAL: GlobalConfig = {
     },
   },
   tooling: {
-    interface_discovery: "ip",
+    interface_discovery: "ubus",
     ping: "ping",
-    http: "uclient-fetch",
-    restart_interface: "ifupdown",
-    redial: "ifupdown",
+    http: "curl",
+    restart_interface: "ubus",
+    redial: "ubus",
   },
 };
 
@@ -502,7 +502,6 @@ export const useAppStore = defineStore("app", {
     interfaceDiscoverySource: "none" as InterfaceDiscoverySource,
     interfaceDiscoveryErrors: [] as string[],
     interfaceCommandCapabilities: {} as Record<string, boolean>,
-    managedWanDiscovery: null as SystemInterfacesResponse["managed_wan"] | null,
     systemConnectionMode: "host" as SystemConnectionMode,
     systemTooling: {} as Partial<ToolingConfig>,
     runtimeMetadata: null as SystemRuntimeMetadata | null,
@@ -543,6 +542,7 @@ export const useAppStore = defineStore("app", {
         {
           interfaceName: string;
           deviceName: string | null;
+          physicalDeviceName: string | null;
           isUp: boolean;
           ipv4: string[];
           configured: boolean;
@@ -559,6 +559,7 @@ export const useAppStore = defineStore("app", {
         interfaces.set(item.interface_name, {
           interfaceName: item.interface_name,
           deviceName: item.device_name ?? null,
+          physicalDeviceName: item.physical_device_name ?? null,
           isUp: item.is_up,
           ipv4: [...item.ipv4],
           configured: item.configured,
@@ -587,6 +588,7 @@ export const useAppStore = defineStore("app", {
         interfaces.set(wan.interface_name, {
           interfaceName: wan.interface_name,
           deviceName: null,
+          physicalDeviceName: null,
           isUp: wan.interface_present ?? false,
           ipv4: [],
           configured: true,
@@ -599,9 +601,14 @@ export const useAppStore = defineStore("app", {
         });
       }
 
-      return [...interfaces.values()].sort((left, right) =>
-        left.interfaceName.localeCompare(right.interfaceName),
-      );
+      return [...interfaces.values()].sort((left, right) => {
+        const leftIsWan = /^wan\d*$/.test(left.interfaceName);
+        const rightIsWan = /^wan\d*$/.test(right.interfaceName);
+        if (leftIsWan !== rightIsWan) {
+          return leftIsWan ? -1 : 1;
+        }
+        return left.interfaceName.localeCompare(right.interfaceName);
+      });
     },
     systemRuntimeSummary(state): {
       totalWanCount: number;
@@ -644,17 +651,13 @@ export const useAppStore = defineStore("app", {
       source: InterfaceDiscoverySource = "none",
       errors: string[] = [],
       capabilities: Record<string, boolean> = {},
-      managedWan: SystemInterfacesResponse["managed_wan"] | null = null,
       connectionMode?: SystemConnectionMode,
       tooling?: Partial<ToolingConfig>,
     ) {
-      this.discoveredInterfaceItems = [...items].sort((left, right) =>
-        left.interface_name.localeCompare(right.interface_name),
-      );
+      this.discoveredInterfaceItems = [...items];
       this.interfaceDiscoverySource = source;
       this.interfaceDiscoveryErrors = [...errors];
       this.interfaceCommandCapabilities = { ...capabilities };
-      this.managedWanDiscovery = managedWan ? { ...managedWan } : null;
       this.systemConnectionMode = connectionMode ?? this.global.system_connection.mode;
       this.systemTooling = { ...(tooling ?? this.global.tooling) };
     },
@@ -789,7 +792,6 @@ export const useAppStore = defineStore("app", {
           interfaces.source,
           interfaces.errors,
           interfaces.capabilities ?? {},
-          interfaces.managed_wan ?? null,
           interfaces.connection_mode ?? this.global.system_connection.mode,
           interfaces.tooling ?? this.global.tooling,
         );
@@ -967,7 +969,6 @@ export const useAppStore = defineStore("app", {
           interfaces.source,
           interfaces.errors,
           interfaces.capabilities ?? {},
-          interfaces.managed_wan ?? null,
           interfaces.connection_mode ?? this.global.system_connection.mode,
           interfaces.tooling ?? this.global.tooling,
         );

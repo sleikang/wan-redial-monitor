@@ -46,11 +46,11 @@ function createGlobalConfig() {
       },
     },
     tooling: {
-      interface_discovery: "ip" as const,
+      interface_discovery: "ubus" as const,
       ping: "ping" as const,
-      http: "uclient-fetch" as const,
-      restart_interface: "ifupdown" as const,
-      redial: "ifupdown" as const,
+      http: "curl" as const,
+      restart_interface: "ubus" as const,
+      redial: "ubus" as const,
     },
   };
 }

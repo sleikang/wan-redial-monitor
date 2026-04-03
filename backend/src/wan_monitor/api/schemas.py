@@ -91,12 +91,10 @@ def serialize_interfaces(
     source: str = "none",
     errors: Iterable[str] | None = None,
     capabilities: Mapping[str, Any] | None = None,
-    managed_wan_snapshot: Mapping[str, Any] | None = None,
     connection_mode: str = "host",
     tooling: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     configured_by_interface = {wan.interface_name: wan.id for wan in configured_wans}
-    configured_name_by_id = {wan.id: wan.display_name for wan in configured_wans}
     items: list[dict[str, Any]] = []
     for interface in interfaces:
         payload = dict(interface)
@@ -104,11 +102,6 @@ def serialize_interfaces(
         payload["configured_wan_id"] = configured_by_interface.get(interface_name)
         payload["configured"] = interface_name in configured_by_interface
         items.append(payload)
-
-    managed_snapshot = dict(managed_wan_snapshot or {})
-    managed_items = parse_interface_dump_from_mapping(managed_snapshot.get("dump"))
-    managed_item = managed_items[0] if managed_items else None
-    managed_wan_id = configured_by_interface.get("wan")
     return {
         "items": items,
         "source": source,
@@ -116,16 +109,6 @@ def serialize_interfaces(
         "capabilities": dict(capabilities or {}),
         "connection_mode": connection_mode,
         "tooling": dict(tooling or {}),
-        "managed_wan": {
-            "detected": managed_item is not None,
-            "source": managed_snapshot.get("source", "none"),
-            "errors": list(managed_snapshot.get("errors", [])) if isinstance(managed_snapshot.get("errors"), list) else [],
-            "interface_name": managed_item.get("interface_name") if managed_item else None,
-            "device_name": managed_item.get("device_name") if managed_item else None,
-            "current_ip": (managed_item.get("ipv4") or [None])[0] if managed_item else None,
-            "configured_wan_id": managed_wan_id,
-            "configured_display_name": configured_name_by_id.get(managed_wan_id) if managed_wan_id else None,
-        },
     }
 
 
@@ -142,7 +125,6 @@ def serialize_status(
     running_tasks: Mapping[str, Any],
     present_interfaces: set[str] | None = None,
     interface_items: Iterable[Mapping[str, Any]] | None = None,
-    managed_wan_snapshot: Mapping[str, Any] | None = None,
     buffered_events: Iterable[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     resolved_present_interfaces = set() if present_interfaces is None else present_interfaces
@@ -153,9 +135,6 @@ def serialize_status(
         for item in (interface_items or [])
         if isinstance(item.get("interface_name"), str)
     }
-    managed_snapshot = dict(managed_wan_snapshot or {})
-    managed_items = parse_interface_dump_from_mapping(managed_snapshot.get("dump"))
-    managed_item = managed_items[0] if managed_items else None
     return {
         "running_wan_ids": sorted(running_wan_ids),
         "wans": [
@@ -165,7 +144,6 @@ def serialize_status(
                 resolved_present_interfaces,
                 running_tasks.get(wan.id),
                 interface_by_name.get(wan.interface_name),
-                managed_item if wan.interface_name == "wan" else None,
                 recovery_attempts_in_window=recovery_attempt_counts.get(wan.id, 0),
             )
             for wan in config.wans
@@ -216,14 +194,11 @@ def serialize_wan_status(
     present_interfaces: set[str],
     running_task: Any = None,
     interface_item: Mapping[str, Any] | None = None,
-    managed_wan_item: Mapping[str, Any] | None = None,
     recovery_attempts_in_window: int = 0,
 ) -> dict[str, Any]:
     payload = wan.to_dict()
     payload["running"] = running
     runtime_item = dict(interface_item or {})
-    if managed_wan_item is not None:
-        runtime_item = dict(managed_wan_item)
 
     payload["interface_present"] = wan.interface_name in present_interfaces or bool(runtime_item)
     payload["consecutive_failures"] = getattr(running_task, "consecutive_failures", 0)

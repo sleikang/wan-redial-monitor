@@ -12,5 +12,7 @@ def test_example_config_matches_current_schema():
     config = AppConfig.from_dict(payload)
 
     assert config.global_settings.system_connection.mode.value == "host"
-    assert config.global_settings.tooling.interface_discovery.value == "ip"
+    assert config.global_settings.tooling.interface_discovery.value == "ubus"
+    assert config.global_settings.tooling.http.value == "curl"
+    assert config.global_settings.tooling.restart_interface.value == "ubus"
     assert config.global_settings.command_timeout_seconds == 20

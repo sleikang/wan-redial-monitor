@@ -18,9 +18,9 @@ def test_app_config_accepts_ssh_password_connection():
                 "tooling": {
                     "interface_discovery": "ubus",
                     "ping": "ping",
-                    "http": "uclient-fetch",
+                    "http": "curl",
                     "restart_interface": "ubus",
-                    "redial": "ifupdown",
+                    "redial": "ubus",
                 },
             },
             "wans": [],

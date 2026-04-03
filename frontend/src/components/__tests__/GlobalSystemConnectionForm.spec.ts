@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { expect, test } from "vitest";
 
 import GlobalSettingsCard from "../settings/GlobalSettingsCard.vue";
+import GlassSelect from "../ui/GlassSelect.vue";
 import { useLocaleStore } from "../../stores/locale";
 import type { GlobalConfig } from "../../types";
 
@@ -23,11 +24,11 @@ const baseGlobalConfig: GlobalConfig = {
     },
   },
   tooling: {
-    interface_discovery: "ip",
+    interface_discovery: "ubus",
     ping: "ping",
-    http: "uclient-fetch",
-    restart_interface: "ifupdown",
-    redial: "ifupdown",
+    http: "curl",
+    restart_interface: "ubus",
+    redial: "ubus",
   },
 };
 
@@ -49,9 +50,18 @@ test("shows ssh fields only in ssh mode", async () => {
 
   expect(wrapper.text()).not.toContain("SSH host");
 
-  await wrapper.get('[data-test="connection-mode"]').setValue("ssh");
+  expect(wrapper.find("select").exists()).toBe(false);
+  expect(wrapper.findAllComponents(GlassSelect)).toHaveLength(6);
+
+  await wrapper.findAllComponents(GlassSelect)[0]!.vm.$emit("update:modelValue", "ssh");
+  await wrapper.vm.$nextTick();
 
   expect(wrapper.text()).toContain("SSH host");
+  expect(wrapper.findAllComponents(GlassSelect)).toHaveLength(7);
+
+  await wrapper.findAllComponents(GlassSelect)[1]!.vm.$emit("update:modelValue", "key");
+  await wrapper.vm.$nextTick();
+
   expect(wrapper.text()).toContain("Private key");
 });
 
@@ -71,13 +81,16 @@ test("submits the full tooling selection", async () => {
     },
   });
 
-  await wrapper.get('select[data-test="connection-mode"]').setValue("ssh");
-  const selects = wrapper.findAll("select");
-  await selects[2]?.setValue("ifstatus");
-  await selects[3]?.setValue("ping");
-  await selects[4]?.setValue("curl");
-  await selects[5]?.setValue("ubus");
-  await selects[6]?.setValue("ubus");
+  const selectsBeforeSsh = wrapper.findAllComponents(GlassSelect);
+  await selectsBeforeSsh[0]!.vm.$emit("update:modelValue", "ssh");
+  await wrapper.vm.$nextTick();
+
+  const selects = wrapper.findAllComponents(GlassSelect);
+  await selects[2]!.vm.$emit("update:modelValue", "ip");
+  await selects[3]!.vm.$emit("update:modelValue", "ping");
+  await selects[4]!.vm.$emit("update:modelValue", "curl");
+  await selects[5]!.vm.$emit("update:modelValue", "ubus");
+  await selects[6]!.vm.$emit("update:modelValue", "ubus");
 
   await wrapper.get("form").trigger("submit.prevent");
 
@@ -88,7 +101,7 @@ test("submits the full tooling selection", async () => {
       mode: "ssh",
     },
     tooling: {
-      interface_discovery: "ifstatus",
+      interface_discovery: "ip",
       ping: "ping",
       http: "curl",
       restart_interface: "ubus",
@@ -114,8 +127,10 @@ test("reset preserves a full nested global config object", async () => {
   });
 
   await wrapper.get('input[type="number"]').setValue("300");
-  await wrapper.get('select[data-test="connection-mode"]').setValue("ssh");
-  await wrapper.get('button[type="button"]').trigger("click");
+  await wrapper.findAllComponents(GlassSelect)[0]!.vm.$emit("update:modelValue", "ssh");
+  await wrapper.vm.$nextTick();
+  await wrapper.get(".secondary-button").trigger("click");
+  await wrapper.vm.$nextTick();
   await wrapper.get("form").trigger("submit.prevent");
 
   const emitted = wrapper.emitted("save");

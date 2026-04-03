@@ -26,11 +26,11 @@ function createGlobalConfig(): GlobalConfig {
       },
     },
     tooling: {
-      interface_discovery: "ip",
+      interface_discovery: "ubus",
       ping: "ping",
-      http: "uclient-fetch",
-      restart_interface: "ifupdown",
-      redial: "ifupdown",
+      http: "curl",
+      restart_interface: "ubus",
+      redial: "ubus",
     },
   };
 }

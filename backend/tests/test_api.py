@@ -382,7 +382,6 @@ def test_get_system_interfaces_returns_items():
     assert "source" in response.json
     assert "errors" in response.json
     assert "capabilities" in response.json
-    assert "managed_wan" in response.json
 
 
 def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
@@ -427,8 +426,7 @@ def test_system_interfaces_endpoint_marks_configured_interfaces(tmp_path: Path):
     ]
     assert response.json["source"] == "custom"
     assert response.json["errors"] == []
-    assert response.json["managed_wan"]["detected"] is False
-
+    
 
 def test_system_interfaces_reports_connection_mode_and_selected_tool(tmp_path: Path):
     app = _create_empty_config_app(tmp_path)
@@ -495,48 +493,6 @@ def test_create_app_replaces_legacy_demo_config_with_empty_runtime_config(tmp_pa
 
     assert config_path.read_text(encoding="utf-8") == default_bootstrap_config_text()
     assert app.ctx.config.wans == []
-
-
-def test_create_app_only_auto_adds_logical_wan_without_overwriting_existing_wans(
-    tmp_path: Path,
-    monkeypatch,
-):
-    config_path = tmp_path / "config.yaml"
-    config_path.write_text(
-        """
-global: {}
-wans:
-  - id: wan-main
-    enabled: true
-    display_name: Main WAN
-    interface_name: wan
-    check_interval_seconds: 10
-    failure_threshold: 3
-    cooldown_seconds: 60
-    checks:
-      - type: ping
-        enabled: true
-        targets: [223.5.5.5]
-        timeout_seconds: 3
-    recovery:
-      type: redial
-      delay_seconds: 3
-""".strip(),
-        encoding="utf-8",
-    )
-    monkeypatch.setenv("WAN_MONITOR_CONFIG", str(config_path))
-
-    app = create_app(
-        interface_dump_provider=lambda: {
-            "interface": [
-                {"interface": "wan", "up": True},
-                {"interface": "fiber_primary", "up": True},
-            ]
-        }
-    )
-
-    assert [wan.id for wan in app.ctx.config.wans] == ["wan-main"]
-
 
 def test_create_app_keeps_configured_missing_interfaces_in_place(tmp_path: Path):
     app = _create_sample_config_app(tmp_path)
@@ -933,42 +889,6 @@ def test_read_managed_wan_dump_prefers_explicit_wan_status_commands():
     }
 
 
-def test_read_managed_wan_dump_falls_back_to_ifstatus_wan():
-    calls: list[list[str]] = []
-
-    def fake_runner(command: list[str]) -> str:
-        calls.append(command)
-        if command == ["ubus", "call", "network.interface.wan", "status"]:
-            raise RuntimeError("ubus unavailable")
-        if command == ["ifstatus", "wan"]:
-            return json_module.dumps(
-                {
-                    "up": False,
-                    "l3_device": "pppoe-wan",
-                    "ipv4-address": [],
-                }
-            )
-        raise AssertionError(f"unexpected command: {command}")
-
-    dump = read_managed_wan_dump(command_runner=fake_runner)
-
-    assert calls == [
-        ["ubus", "list", "network.interface.*"],
-        ["ubus", "call", "network.interface.wan", "status"],
-        ["ifstatus", "wan"],
-    ]
-    assert dump == {
-        "interface": [
-            {
-                "interface": "wan",
-                "device": "pppoe-wan",
-                "up": False,
-                "ipv4-address": [],
-            }
-        ]
-    }
-
-
 def test_read_managed_wan_snapshot_falls_back_to_ip_default_route():
     calls: list[list[str]] = []
 
@@ -976,8 +896,6 @@ def test_read_managed_wan_snapshot_falls_back_to_ip_default_route():
         calls.append(command)
         if command == ["ubus", "call", "network.interface.wan", "status"]:
             raise RuntimeError("ubus not found")
-        if command == ["ifstatus", "wan"]:
-            raise RuntimeError("ifstatus not found")
         if command == ["ip", "-json", "route", "show", "default"]:
             return json_module.dumps([{"dst": "default", "dev": "eth0"}])
         if command == ["ip", "-json", "addr", "show"]:
@@ -997,7 +915,6 @@ def test_read_managed_wan_snapshot_falls_back_to_ip_default_route():
     assert calls == [
         ["ubus", "list", "network.interface.*"],
         ["ubus", "call", "network.interface.wan", "status"],
-        ["ifstatus", "wan"],
         ["ip", "-json", "route", "show", "default"],
         ["ip", "-json", "addr", "show"],
     ]
@@ -1013,32 +930,7 @@ def test_read_managed_wan_snapshot_falls_back_to_ip_default_route():
         ]
     }
 
-
-def test_read_managed_wan_snapshot_prefers_selected_ifstatus_tool():
-    calls: list[list[str]] = []
-
-    def fake_runner(command: list[str]) -> str:
-        calls.append(command)
-        if command == ["ifstatus", "wan"]:
-            return json_module.dumps(
-                {
-                    "up": True,
-                    "device": "pppoe-wan",
-                    "ipv4-address": [{"address": "198.51.100.10"}],
-                }
-            )
-        raise AssertionError(f"unexpected command: {command}")
-
-    snapshot = read_managed_wan_snapshot(
-        command_runner=fake_runner,
-        preferred_tool="ifstatus",
-    )
-
-    assert calls == [["ifstatus", "wan"]]
-    assert snapshot["source"] == "ifstatus-wan"
-
-
-def test_read_managed_wan_snapshot_discovers_logical_wan_names_from_ubus_list():
+def test_read_managed_wan_snapshot_prefers_ubus_for_logical_wans_even_when_ip_is_selected():
     calls: list[list[str]] = []
 
     def fake_runner(command: list[str]) -> str:
@@ -1070,7 +962,7 @@ def test_read_managed_wan_snapshot_discovers_logical_wan_names_from_ubus_list():
             )
         raise AssertionError(f"unexpected command: {command}")
 
-    snapshot = read_managed_wan_snapshot(command_runner=fake_runner, preferred_tool="ubus")
+    snapshot = read_managed_wan_snapshot(command_runner=fake_runner, preferred_tool="ip")
 
     assert calls == [
         ["ubus", "list", "network.interface.*"],
@@ -1084,18 +976,18 @@ def test_read_managed_wan_snapshot_discovers_logical_wan_names_from_ubus_list():
 def test_detect_command_capabilities_reports_known_commands(monkeypatch):
     command_paths = {
         "ubus": "/usr/bin/ubus",
-        "ifstatus": None,
         "ip": "/usr/sbin/ip",
         "ping": "/bin/ping",
+        "curl": "/usr/bin/curl",
     }
 
     monkeypatch.setattr("shutil.which", lambda command: command_paths.get(command))
 
     assert detect_command_capabilities() == {
         "ubus": True,
-        "ifstatus": False,
         "ip": True,
         "ping": True,
+        "curl": True,
     }
 
 

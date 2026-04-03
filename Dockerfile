@@ -25,18 +25,15 @@ RUN set -eux; \
     apk add --no-cache \
         ca-certificates \
         curl \
-        wget \
         iproute2 \
         iputils-ping \
-        ifupdown-ng \
         openssh-client-default \
         sshpass; \
     apk add --no-cache \
         --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main \
         --repository=https://dl-cdn.alpinelinux.org/alpine/edge/community \
         --repository=https://dl-cdn.alpinelinux.org/alpine/edge/testing \
-        ubus \
-        uclient-fetch; \
+        ubus; \
     apk add --no-cache --virtual .build-deps \
         build-base \
         linux-headers \

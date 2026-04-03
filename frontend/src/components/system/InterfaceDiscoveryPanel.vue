@@ -10,30 +10,6 @@
       </p>
     </header>
 
-    <section class="system-panel__managed">
-      <div class="system-panel__managed-copy">
-        <p class="system-panel__meta-label">{{ t(resolvedLocale, "system.interfaces.managedWan") }}</p>
-        <strong>
-          {{
-            managedWanDiscovery?.detected
-              ? managedWanDiscovery.configured_display_name ?? managedWanDiscovery.interface_name ?? "wan"
-              : t(resolvedLocale, "system.interfaces.managedWanMissing")
-          }}
-        </strong>
-        <span class="system-panel__managed-hint">
-          {{
-            t(resolvedLocale, "system.interfaces.managedWanSource", {
-              source: managedWanSourceLabel,
-            })
-          }}
-        </span>
-      </div>
-      <div class="system-panel__managed-stats">
-        <span class="system-panel__managed-pill">{{ managedWanDiscovery?.device_name ?? "-" }}</span>
-        <span class="system-panel__managed-pill">{{ managedWanDiscovery?.current_ip ?? "-" }}</span>
-      </div>
-    </section>
-
     <dl class="system-panel__capabilities">
       <div v-for="item in capabilityItems" :key="item.key">
         <dt>{{ item.label }}</dt>
@@ -83,6 +59,10 @@
             <dd>{{ item.wanNames.join(", ") || "-" }}</dd>
           </div>
           <div>
+            <dt>{{ t(resolvedLocale, "system.interfaces.realInterfaceName") }}</dt>
+            <dd>{{ item.physicalDeviceName ?? item.deviceName ?? "-" }}</dd>
+          </div>
+          <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.currentIp") }}</dt>
             <dd>{{ item.currentIp ?? t(resolvedLocale, "system.interfaces.unavailable") }}</dd>
           </div>
@@ -119,10 +99,6 @@
         <dt>{{ t(resolvedLocale, "system.interfaces.discoveryErrors") }}</dt>
         <dd>{{ interfaceDiscoveryErrorLabel }}</dd>
       </div>
-      <div>
-        <dt>{{ t(resolvedLocale, "system.interfaces.managedWanDiagnostics") }}</dt>
-        <dd>{{ managedWanErrorLabel }}</dd>
-      </div>
     </dl>
   </section>
 </template>
@@ -145,7 +121,6 @@ const {
   interfaceCommandCapabilities,
   interfaceDiscoveryErrors,
   interfaceDiscoverySource,
-  managedWanDiscovery,
   global,
   systemConnectionMode,
   systemTooling,
@@ -164,12 +139,6 @@ const interfaceDiscoverySourceLabel = computed(() => {
   return t(resolvedLocale.value, key);
 });
 
-const managedWanSourceLabel = computed(() => {
-  const source = managedWanDiscovery.value?.source ?? "none";
-  const key = `system.interfaces.source.${source}` as MessageKey;
-  return t(resolvedLocale.value, key);
-});
-
 const connectionModeLabel = computed(() =>
   t(resolvedLocale.value, `settings.global.connectionMode.${systemConnectionMode.value}` as MessageKey),
 );
@@ -180,17 +149,11 @@ const interfaceDiscoveryErrorLabel = computed(() =>
     : t(resolvedLocale.value, "system.interfaces.discoveryErrorsNone"),
 );
 
-const managedWanErrorLabel = computed(() =>
-  managedWanDiscovery.value?.errors && managedWanDiscovery.value.errors.length > 0
-    ? managedWanDiscovery.value.errors.join(" | ")
-    : t(resolvedLocale.value, "system.interfaces.discoveryErrorsNone"),
-);
-
 const capabilityItems = computed(() => [
   { key: "ubus", label: "ubus", available: Boolean(interfaceCommandCapabilities.value.ubus) },
-  { key: "ifstatus", label: "ifstatus", available: Boolean(interfaceCommandCapabilities.value.ifstatus) },
   { key: "ip", label: "ip", available: Boolean(interfaceCommandCapabilities.value.ip) },
   { key: "ping", label: "ping", available: Boolean(interfaceCommandCapabilities.value.ping) },
+  { key: "curl", label: "curl", available: Boolean(interfaceCommandCapabilities.value.curl) },
 ]);
 
 function toolLabel(tool: string): string {
@@ -252,48 +215,6 @@ watch(
   margin: 0;
   color: var(--muted);
   font-size: 0.84rem;
-}
-
-.system-panel__managed {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.system-panel__managed-copy,
-.system-panel__managed-stats {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-}
-
-.system-panel__managed-copy strong {
-  font-size: 0.92rem;
-}
-
-.system-panel__meta-label,
-.system-panel__managed-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-
-.system-panel__managed-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.16);
-  font-size: 0.78rem;
-  font-weight: 700;
 }
 
 .system-panel__capabilities {

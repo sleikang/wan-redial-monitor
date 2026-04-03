@@ -13,12 +13,6 @@ def build_redial_command_sequence(
     delay_seconds: int,
 ) -> list[list[str]]:
     selected_tool = tool if isinstance(tool, RecoveryTool) else RecoveryTool(tool)
-    if selected_tool is RecoveryTool.IFUPDOWN:
-        return [
-            ["ifdown", interface_name],
-            ["sleep", str(delay_seconds)],
-            ["ifup", interface_name],
-        ]
     return [
         ["ubus", "call", f"network.interface.{interface_name}", "down"],
         ["sleep", str(delay_seconds)],
@@ -47,25 +41,6 @@ def build_http_command(
     timeout_seconds: int,
 ) -> list[str]:
     selected_tool = tool if isinstance(tool, HttpTool) else HttpTool(tool)
-    if selected_tool is HttpTool.UCLIENT_FETCH:
-        return [
-            "uclient-fetch",
-            "--timeout",
-            str(timeout_seconds),
-            "-O",
-            "-",
-            url,
-        ]
-    if selected_tool is HttpTool.WGET:
-        return [
-            "wget",
-            "--bind-address",
-            interface_name,
-            "--timeout",
-            str(timeout_seconds),
-            "-qO-",
-            url,
-        ]
     return [
         "curl",
         "--interface",

@@ -27,7 +27,7 @@ WAN Redial Monitor 是一个面向 OpenWrt 设备的 `Sanic + Vue` 应用，用�
 以下场景更适合使用 `ssh`：
 
 - 应用部署在另一台 Linux 主机上，但需要远程管理 OpenWrt 路由器
-- 你希望使用 OpenWrt 原生命令，比如 `ubus`、`ifstatus`、`uclient-fetch`
+- 你希望让 OpenWrt 原生的逻辑 WAN 发现和 `ubus` 恢复都在路由器本机执行
 - 你希望容器镜像保持通用，而设备相关命令仍在路由器本机执行
 
 SSH 认证支持：
@@ -43,24 +43,16 @@ SSH 认证支持：
 
 - `ip`
 - `ping`
-- `ifup` / `ifdown`
 - `curl`
-- `wget`
 - `ssh`
 - `sshpass`
 - `ubus`
-- `uclient-fetch`
-
-默认镜像并**不保证**所有 OpenWrt 专属工具都可用，尤其是：
-
-- `ifstatus`
 
 所以建议这样理解：
 
-- `ssh` 模式下，只要远端 OpenWrt 设备本身具备命令，就可以安全选择 `ubus`、`ifstatus`、`uclient-fetch`
-- `host` 模式优先选 `ip`、`ping`、`curl` 或 `wget`、`ifupdown`
+- `ssh` 模式下，`ubus`、`ip`、`ping`、`curl` 都在远端 OpenWrt 上执行
+- `host` 模式下，当前支持的本地工具是 `ip`、`ping`、`curl`、`ubus`
 - `host` 模式如果要使用 `ubus`，镜像里虽然已经带了 `ubus` 客户端，但必须额外挂载宿主机的 ubus socket
-- `ifstatus` 仍然不是镜像默认保证项；如果你明确依赖 `ifstatus`，优先使用 `ssh` 模式，不要把 host 容器环境当成 OpenWrt 用户态替代品
 
 Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及命令发现诊断，可用来确认部署是否和预期一致。
 
@@ -77,7 +69,7 @@ Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及
 
 监听端口默认为 `8080`，也可以通过 `WAN_MONITOR_PORT` 环境变量覆盖。
 
-运行时后端会自动发现设备当前接口，并把新发现但尚未配置的接口追加为默认禁用的 WAN 条目。已有 WAN 配置不会被覆盖，前端新增/编辑 WAN 时也会改为从已发现接口列表中选择，而不是手工输入接口名。
+运行时后端会自动发现设备当前接口，但不会再自动把新接口写回 WAN 配置。WAN 条目只会在你明确保存时更新，前端新增/编辑 WAN 时会从已发现接口列表中选择，而不是手工输入接口名。
 
 推荐的 OpenWrt 宿主目录：
 
@@ -92,19 +84,19 @@ Web 控制台的 `系统` 页面会显示当前连接模式、所选工具以及
 - 连接模式：`host`
 - 推荐发现工具：`ip`
 - 推荐 Ping 工具：`ping`
-- 推荐 HTTP 工具：`curl` 或 `wget`
-- 推荐重拨 / 重启工具：`ifupdown`
-- 可选 OpenWrt 原生方案：在挂载 `/var/run/ubus` 的前提下，使用 `ubus` + `uclient-fetch`
+- 推荐 HTTP 工具：`curl`
+- 推荐重拨 / 重启工具：`ubus`
+- 说明：检查会绑定逻辑 WAN 反推得到的真实设备名，恢复仍然使用 `ubus network.interface.<wan>`
 
 ### 方案 B：通过 SSH 远程管理 OpenWrt
 
 适用于应用部署在其他主机，但需要远程控制路由器的场景。
 
 - 连接模式：`ssh`
-- 推荐发现工具：`ubus` 或 `ifstatus`
+- 推荐发现工具：`ubus` 或 `ip`
 - 推荐 Ping 工具：`ping`
-- 推荐 HTTP 工具：`uclient-fetch`
-- 推荐重拨 / 重启工具：`ubus` 或 `ifupdown`
+- 推荐 HTTP 工具：`curl`
+- 推荐重拨 / 重启工具：`ubus`
 
 SSH 模式下的全局配置片段示例：
 
@@ -121,7 +113,7 @@ global:
   tooling:
     interface_discovery: ubus
     ping: ping
-    http: uclient-fetch
+    http: curl
     restart_interface: ubus
     redial: ubus
 ```
@@ -136,7 +128,7 @@ global:
 - `privileged: true`
 - 把宿主机 ubus socket 目录挂进容器：`/var/run/ubus:/var/run/ubus`
 - 推荐发现工具：`ubus`
-- 推荐 HTTP 工具：`uclient-fetch`
+- 推荐 HTTP 工具：`curl`
 - 推荐重拨 / 重启工具：`ubus`
 
 说明：
@@ -256,9 +248,9 @@ curl http://127.0.0.1:8080/api/health
 - 如果使用 `ssh` 模式，请确认远端 OpenWrt 设备允许来自该容器所在主机的 SSH 访问。
 - 密码认证在运行时通过 `sshpass` 实现非交互登录。
 - 私钥认证既可以使用配置中的文件路径，也可以直接在界面中粘贴私钥内容。
-- `SSH` 模式仍然是使用 `ubus`、`ifstatus`、`uclient-fetch` 的首选方案。
+- `SSH` 模式仍然是生产环境首选，因为整条命令链都在 OpenWrt 本机执行。
 - 如果你明确选择 `host` 模式使用 `ubus`，请把宿主机的 `/var/run/ubus` 挂载进容器，并确认容器内可见 `/var/run/ubus/ubus.sock`。
-- 在 `host` 模式下，`ubus` 可以通过共享 socket 工作，但 `ifstatus` 仍然不是镜像默认保证项。
+- 在 `host` 模式下，逻辑 WAN 发现和恢复依赖 `ubus`，`ping` 与 `curl` 会绑定到解析出的真实接口名。
 
 ## 部署后检查清单
 

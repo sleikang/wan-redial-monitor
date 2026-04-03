@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 
 from wan_monitor.config.models import AppConfig, IpRegexMode, RecoveryType, build_default_wan_config
-from wan_monitor.config.reconcile import reconcile_config_with_interfaces
 from wan_monitor.config.store import ConfigStore
 
 
@@ -144,27 +143,6 @@ def test_build_default_wan_config_creates_disabled_valid_entry():
     assert wan.checks[0].type == "ping"
 
 
-def test_reconcile_config_with_interfaces_only_auto_adds_logical_wans():
-    config = AppConfig.from_dict(
-        {
-            "global": {},
-            "wans": [],
-        }
-    )
-
-    updated, changed = reconcile_config_with_interfaces(
-        config,
-        [
-            {"interface_name": "lan"},
-            {"interface_name": "fiber_primary"},
-            {"interface_name": "wan1"},
-            {"interface_name": "wan1_6"},
-            {"interface_name": "wan2"},
-        ],
-    )
-
-    assert changed is True
-    assert [wan.interface_name for wan in updated.wans] == ["wan1", "wan2"]
 
 
 @pytest.mark.parametrize(

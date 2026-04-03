@@ -22,7 +22,7 @@ def build_wan_checker(
     interface_dump_provider: Callable[[], object],
     executor: Any | None = None,
     ping_tool: str = "ping",
-    http_tool: str = "uclient-fetch",
+    http_tool: str = "curl",
 ) -> Callable[[object], asyncio.Future[CheckResult]]:
     async def checker(wan_config: object) -> CheckResult:
         interface_name = getattr(wan_config, "interface_name")
@@ -169,7 +169,7 @@ def build_monitor_task_factory(
     fingerprint_value: Callable[[object], object],
     system_executor: Any | None = None,
     ping_tool: str = "ping",
-    http_tool: str = "uclient-fetch",
+    http_tool: str = "curl",
     redial_tool: str = "ubus",
     restart_interface_tool: str = "ubus",
 ) -> Callable[[object], RunningMonitorTask]:
