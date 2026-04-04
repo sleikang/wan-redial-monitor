@@ -471,6 +471,7 @@ const DrawerContent = defineComponent({
   min-height: 0;
   overflow: auto;
   align-content: start;
+  padding-left: 3px;
   padding-right: 4px;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

@@ -101,10 +101,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .monitor-overview {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
   min-height: 100%;
+  height: 100%;
 }
 
 .monitor-overview__pager {
@@ -146,20 +147,24 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   align-items: stretch;
-  align-content: start;
+  align-content: stretch;
+  grid-auto-rows: minmax(0, 1fr);
+  min-height: 100%;
 }
 
 .monitor-overview__grid-shell {
-  height: clamp(320px, 46vh, 540px);
+  min-height: 0;
+  height: 100%;
   padding-right: 4px;
 }
 
 .monitor-overview__grid > * {
   min-width: 0;
+  height: 100%;
 }
 
 .monitor-overview :deep(.event-stream) {
-  margin-top: auto;
+  min-height: 0;
 }
 
 @media (max-width: 1260px) {
@@ -170,7 +175,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 920px) {
   .monitor-overview {
-    gap: 14px;
+    gap: 12px;
   }
 
   .monitor-overview__pager {
@@ -191,18 +196,15 @@ onBeforeUnmount(() => {
     gap: 8px;
   }
 
-  .monitor-overview__grid-shell {
-    height: clamp(300px, 40vh, 420px);
-  }
 }
 
 @media (max-width: 560px) {
-  .monitor-overview__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .monitor-overview {
+    gap: 10px;
   }
 
-  .monitor-overview__grid-shell {
-    height: clamp(280px, 36vh, 380px);
+  .monitor-overview__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

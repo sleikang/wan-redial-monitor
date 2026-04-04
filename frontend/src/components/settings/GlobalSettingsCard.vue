@@ -383,6 +383,7 @@ function submit() {
   min-height: 0;
   overflow: auto;
   align-content: start;
+  padding-left: 3px;
   padding-right: 4px;
   overscroll-behavior: contain;
   scrollbar-width: thin;

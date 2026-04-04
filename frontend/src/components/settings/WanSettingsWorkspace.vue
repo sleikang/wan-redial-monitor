@@ -480,6 +480,7 @@ onBeforeUnmount(() => {
 
 .wan-settings-workspace__tab--active {
   color: var(--text);
+  border: 1px solid var(--panel-selected-border);
   background: var(--panel-selected-bg);
   box-shadow: var(--panel-selected-shadow);
 }

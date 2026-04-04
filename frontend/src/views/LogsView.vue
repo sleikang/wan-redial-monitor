@@ -216,8 +216,9 @@ watch(selectedEventKey, (value) => {
 
   .logs-mobile-switcher__tab--active {
     color: var(--text);
-    background: color-mix(in srgb, var(--glass-panel-bg-strong) 78%, var(--accent-soft));
-    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    background: var(--panel-selected-bg);
+    border-color: var(--panel-selected-border);
+    box-shadow: var(--panel-selected-shadow);
   }
 
   .logs-mobile-switcher__label {

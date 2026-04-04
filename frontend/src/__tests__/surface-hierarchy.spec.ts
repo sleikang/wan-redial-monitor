@@ -54,6 +54,8 @@ describe("surface hierarchy", () => {
     const checksEditor = readSource("components/forms/ChecksEditor.vue");
     const glassSelect = readSource("components/ui/GlassSelect.vue");
     const baseField = readSource("components/ui/BaseField.vue");
+    const globalSettingsCard = readSource("components/settings/GlobalSettingsCard.vue");
+    const drawerPanel = readSource("components/WanEditorDrawer.vue");
 
     expect(settingsWorkspace).toMatch(
       /\.wan-settings-workspace__tabs\s*\{[\s\S]*position:\s*relative;[\s\S]*z-index:\s*4;/,
@@ -74,8 +76,24 @@ describe("surface hierarchy", () => {
     expect(settingsWorkspace).toMatch(
       /\.wan-settings-workspace__tab\s*\{[\s\S]*border:\s*0;/,
     );
-    expect(baseField).toContain("inset 4px 0 0 color-mix(in srgb, var(--accent) 62%, white)");
-    expect(baseField).toContain("font-weight: 700;");
+    expect(settingsWorkspace).toMatch(
+      /\.wan-settings-workspace__tab--active\s*\{[\s\S]*border:\s*1px solid var\(--panel-selected-border\);/,
+    );
+    expect(baseField).toMatch(
+      /\.base-field\s*:deep\(\.field-control:focus-visible\)\s*\{[\s\S]*box-shadow:[\s\S]*0 0 0 3px color-mix\(in srgb, var\(--accent\) 18%, transparent\);[\s\S]*\}/,
+    );
+    expect(baseField).not.toMatch(
+      /\.base-field\s*:deep\(\.field-control:focus-visible\)\s*\{[\s\S]*inset 4px 0 0 color-mix\(in srgb, var\(--accent\) 62%, white\)/,
+    );
+    expect(baseField).not.toMatch(
+      /\.base-field\s*:deep\(\.field-control:focus-visible\)\s*\{[\s\S]*font-weight:\s*700;/,
+    );
+    expect(globalSettingsCard).toMatch(
+      /\.global-settings-card__form\s*\{[\s\S]*padding-left:\s*3px;[\s\S]*padding-right:\s*4px;/,
+    );
+    expect(drawerPanel).toContain(":deep(.drawer-panel__body)");
+    expect(drawerPanel).toContain("padding-left: 3px;");
+    expect(drawerPanel).toContain("padding-right: 4px;");
   });
 
   it("keeps long system values scrollable on desktop and limits the dashboard stream to four columns", () => {
@@ -95,10 +113,10 @@ describe("surface hierarchy", () => {
       /\.system-panel__value-scroll\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;[\s\S]*scrollbar-width:\s*none;/,
     );
     expect(eventStream).toMatch(
-      /@media\s*\(min-width:\s*1200px\)\s*\{[\s\S]*\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/,
+      /\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,\s*minmax\(240px,\s*1fr\)\);[\s\S]*overflow-x:\s*auto;/,
     );
     expect(eventStream).toMatch(
-      /@media\s*\(max-width:\s*720px\)\s*\{[\s\S]*\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/,
+      /@media\s*\(max-width:\s*720px\)\s*\{[\s\S]*\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(180px,\s*1fr\)\);/,
     );
     expect(eventStream).toMatch(
       /\.event-stream__message\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;/,
@@ -108,10 +126,27 @@ describe("surface hierarchy", () => {
     );
     expect(monitorOverview).toContain('class="monitor-overview__grid-shell panel-scroll-y"');
     expect(monitorOverview).toMatch(
-      /\.monitor-overview__grid-shell\s*\{[\s\S]*height:\s*clamp\(320px,\s*46vh,\s*540px\);[\s\S]*padding-right:\s*4px;/,
+      /\.monitor-overview__grid-shell\s*\{[\s\S]*min-height:\s*0;[\s\S]*height:\s*100%;[\s\S]*padding-right:\s*4px;/,
     );
     expect(monitorOverview).toMatch(
-      /@media\s*\(max-width:\s*560px\)\s*\{[\s\S]*\.monitor-overview__grid-shell\s*\{[\s\S]*height:\s*clamp\(280px,\s*36vh,\s*380px\);/,
+      /\.monitor-overview__grid\s*\{[\s\S]*align-content:\s*stretch;[\s\S]*grid-auto-rows:\s*minmax\(0,\s*1fr\);/,
+    );
+    expect(monitorOverview).toMatch(
+      /\.monitor-overview\s*\{[\s\S]*grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto;[\s\S]*height:\s*100%;/,
+    );
+  });
+
+  it("keeps the mobile logs tab active state visibly selected", () => {
+    const logsView = readSource("views/LogsView.vue");
+
+    expect(logsView).toMatch(
+      /\.logs-mobile-switcher__tab--active\s*\{[\s\S]*background:\s*var\(--panel-selected-bg\);/,
+    );
+    expect(logsView).toMatch(
+      /\.logs-mobile-switcher__tab--active\s*\{[\s\S]*border-color:\s*var\(--panel-selected-border\);/,
+    );
+    expect(logsView).toMatch(
+      /\.logs-mobile-switcher__tab--active\s*\{[\s\S]*box-shadow:\s*var\(--panel-selected-shadow\);/,
     );
   });
 });
