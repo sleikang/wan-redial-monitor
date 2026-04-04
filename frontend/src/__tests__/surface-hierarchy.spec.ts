@@ -86,5 +86,20 @@ describe("surface hierarchy", () => {
     expect(eventStream).toMatch(
       /\.event-stream__meta\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;/,
     );
+    expect(configFilePanel).toMatch(
+      /\.config-list__value-scroll\s*\{[\s\S]*mask-image:\s*linear-gradient\(to right,\s*transparent,\s*black 18px,\s*black calc\(100% - 18px\),\s*transparent\);/,
+    );
+    expect(systemStatusPanel).toMatch(
+      /\.system-status-meta__value-scroll\s*\{[\s\S]*mask-image:\s*linear-gradient\(to right,\s*transparent,\s*black 18px,\s*black calc\(100% - 18px\),\s*transparent\);/,
+    );
+    expect(interfaceDiscoveryPanel).toMatch(
+      /\.system-panel__value-scroll\s*\{[\s\S]*mask-image:\s*linear-gradient\(to right,\s*transparent,\s*black 18px,\s*black calc\(100% - 18px\),\s*transparent\);/,
+    );
+    expect(eventStream).toMatch(
+      /\.event-stream__message\s*\{[\s\S]*mask-image:\s*linear-gradient\(to right,\s*transparent,\s*black 18px,\s*black calc\(100% - 18px\),\s*transparent\);/,
+    );
+    expect(eventStream).toMatch(
+      /\.event-stream__meta\s*\{[\s\S]*mask-image:\s*linear-gradient\(to right,\s*transparent,\s*black 18px,\s*black calc\(100% - 18px\),\s*transparent\);/,
+    );
   });
 });

@@ -231,6 +231,8 @@ function toolLabel(tool: string): string {
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
 }
 
 .system-status-meta__value-scroll::-webkit-scrollbar {

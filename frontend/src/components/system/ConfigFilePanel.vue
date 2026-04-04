@@ -156,6 +156,8 @@ const checksumLabel = computed(() => configFileMetadata.value?.sha256 ?? t(resol
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
 }
 
 .config-list__value-scroll::-webkit-scrollbar {
