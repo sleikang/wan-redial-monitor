@@ -57,7 +57,7 @@ const statusLabel = computed(() => {
   min-height: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1180px) {
   .route-view--settings {
     contain: layout paint;
     transform: translateZ(0);

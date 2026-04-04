@@ -586,7 +586,7 @@ onBeforeUnmount(() => {
   background-clip: padding-box;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .wan-settings-workspace {
     grid-template-columns: 1fr;
   }

@@ -88,7 +88,7 @@ const statusLabel = computed(() => {
   height: 100%;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 920px) {
   .system-view__row {
     grid-template-columns: 1fr;
   }

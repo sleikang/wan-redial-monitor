@@ -513,7 +513,7 @@ const DrawerContent = defineComponent({
   background-clip: padding-box;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1180px) {
   .drawer-backdrop {
     justify-items: stretch;
   }

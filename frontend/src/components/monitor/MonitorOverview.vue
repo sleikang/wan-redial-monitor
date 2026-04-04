@@ -94,7 +94,7 @@
             return;
         }
 
-        mobileStreamMediaQuery = window.matchMedia("(max-width: 720px)");
+        mobileStreamMediaQuery = window.matchMedia("(max-width: 1180px)");
         syncMobileStreamLayout();
         mobileStreamMediaQuery.addEventListener("change", handleMobileStreamChange);
     });
@@ -158,7 +158,9 @@
     .monitor-overview__wan-region {
         flex: 1 1 auto;
         min-height: 0;
+        padding-top: 4px;
         padding-right: 4px;
+        margin-top: -4px;
     }
 
     .monitor-overview__event-region {
@@ -180,7 +182,7 @@
         }
     }
 
-    @media (max-width: 920px) {
+    @media (max-width: 1180px) {
         .monitor-overview {
             gap: 12px;
         }

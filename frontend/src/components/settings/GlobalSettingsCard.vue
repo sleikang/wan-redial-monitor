@@ -447,7 +447,7 @@ function submit() {
   resize: vertical;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1180px) {
   .global-settings-card__footer {
     flex-direction: column;
   }

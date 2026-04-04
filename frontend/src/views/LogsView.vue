@@ -177,7 +177,7 @@ watch(selectedEventKey, (value) => {
   min-height: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1260px) {
   .route-view--logs {
     contain: layout paint;
     transform: translateZ(0);

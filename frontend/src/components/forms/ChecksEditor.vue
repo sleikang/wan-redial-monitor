@@ -476,7 +476,7 @@ watch(
   font-weight: 600;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1180px) {
   .editor-section__header,
   .check-card__header {
     flex-direction: column;

@@ -210,7 +210,7 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1260px) {
   .log-filters {
     height: 100%;
     padding: 14px;

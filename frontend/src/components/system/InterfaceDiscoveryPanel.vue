@@ -397,7 +397,7 @@ watch(
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 920px) {
   .system-panel {
     gap: 12px;
     padding: 14px;

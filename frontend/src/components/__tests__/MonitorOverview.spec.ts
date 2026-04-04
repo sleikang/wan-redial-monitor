@@ -30,7 +30,7 @@ test("shows the latest four events in monitor overview and computes the remainin
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: query === "(max-width: 720px)" ? false : false,
+      matches: query === "(max-width: 1180px)" ? false : false,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })),
@@ -73,7 +73,7 @@ test("shows the latest two events in monitor overview on mobile and computes the
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: query === "(max-width: 720px)",
+      matches: query === "(max-width: 1180px)",
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })),
@@ -116,7 +116,7 @@ test("keeps the WAN cards in a dedicated scroll region while anchoring the event
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: query === "(max-width: 720px)" ? false : false,
+      matches: query === "(max-width: 1180px)" ? false : false,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })),
@@ -152,4 +152,7 @@ test("does not use a three-row grid layout that can squeeze the WAN region into 
   const source = readFileSync(resolve(process.cwd(), "src/components/monitor/MonitorOverview.vue"), "utf8");
 
   expect(source).not.toMatch(/grid-template-rows:\s*auto\s+minmax\(0,\s*1fr\)\s+auto;/);
+  expect(source).toMatch(
+    /\.monitor-overview__wan-region\s*\{[\s\S]*padding-top:\s*4px;[\s\S]*margin-top:\s*-4px;/,
+  );
 });

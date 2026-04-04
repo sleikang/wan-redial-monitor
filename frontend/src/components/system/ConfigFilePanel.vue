@@ -167,7 +167,7 @@ const checksumLabel = computed(() => configFileMetadata.value?.sha256 ?? t(resol
   min-width: 100%;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 920px) {
   .system-panel {
     padding: 14px;
     border-radius: 22px;

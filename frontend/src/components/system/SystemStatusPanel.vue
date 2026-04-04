@@ -242,7 +242,7 @@ function toolLabel(tool: string): string {
   min-width: 100%;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 920px) {
   .system-panel {
     gap: 14px;
     padding: 14px;

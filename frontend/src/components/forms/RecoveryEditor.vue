@@ -204,7 +204,7 @@ watch(
   line-height: 1.45;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1180px) {
   .editor-section__summary {
     font-size: 0.82rem;
   }
