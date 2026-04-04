@@ -1,65 +1,64 @@
 <template>
-  <section class="route-view route-view--monitor">
-    <PageHeader
-      :eyebrow="t(resolvedLocale, 'nav.monitor')"
-      :title="t(resolvedLocale, 'app.title')"
-      :subtitle="t(resolvedLocale, 'app.subtitle')"
-      :status="statusLabel"
-    />
-    <div class="route-workspace route-workspace--fill">
-      <MonitorOverview />
-    </div>
-  </section>
+    <section class="route-view route-view--monitor">
+        <PageHeader
+            :eyebrow="t(resolvedLocale, 'nav.monitor')"
+            :title="t(resolvedLocale, 'app.title')"
+            :subtitle="t(resolvedLocale, 'app.subtitle')"
+            :status="statusLabel" />
+        <div class="route-workspace route-workspace--fill">
+            <MonitorOverview />
+        </div>
+    </section>
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from "pinia";
-import { computed, onMounted } from "vue";
+    import { storeToRefs } from "pinia";
+    import { computed, onMounted } from "vue";
 
-import { t } from "../i18n";
-import PageHeader from "../components/PageHeader.vue";
-import MonitorOverview from "../components/monitor/MonitorOverview.vue";
-import { useAppStore } from "../stores/app";
-import { useLocaleStore } from "../stores/locale";
+    import { t } from "../i18n";
+    import PageHeader from "../components/PageHeader.vue";
+    import MonitorOverview from "../components/monitor/MonitorOverview.vue";
+    import { useAppStore } from "../stores/app";
+    import { useLocaleStore } from "../stores/locale";
 
-const appStore = useAppStore();
-const localeStore = useLocaleStore();
-const { resolvedLocale } = storeToRefs(localeStore);
-const { error, loading, systemRuntimeSummary } = storeToRefs(appStore);
+    const appStore = useAppStore();
+    const localeStore = useLocaleStore();
+    const { resolvedLocale } = storeToRefs(localeStore);
+    const { error, loading, systemRuntimeSummary } = storeToRefs(appStore);
 
-onMounted(() => {
-  void appStore.ensureDashboardLoaded();
-});
+    onMounted(() => {
+        void appStore.ensureDashboardLoaded();
+    });
 
-const statusLabel = computed(() => {
-  if (loading.value) {
-    return t(resolvedLocale.value, "status.syncing");
-  }
+    const statusLabel = computed(() => {
+        if (loading.value) {
+            return t(resolvedLocale.value, "status.syncing");
+        }
 
-  if (systemRuntimeSummary.value.streamStatus === "connected") {
-    return t(resolvedLocale.value, "status.live");
-  }
+        if (systemRuntimeSummary.value.streamStatus === "connected") {
+            return t(resolvedLocale.value, "status.live");
+        }
 
-  if (systemRuntimeSummary.value.streamStatus === "connecting") {
-    return t(resolvedLocale.value, "status.connecting");
-  }
+        if (systemRuntimeSummary.value.streamStatus === "connecting") {
+            return t(resolvedLocale.value, "status.connecting");
+        }
 
-  if (systemRuntimeSummary.value.streamStatus === "error" || error.value) {
-    return t(resolvedLocale.value, "status.streamError");
-  }
+        if (systemRuntimeSummary.value.streamStatus === "error" || error.value) {
+            return t(resolvedLocale.value, "status.streamError");
+        }
 
-  return t(resolvedLocale.value, "page.monitorStatus");
-});
+        return t(resolvedLocale.value, "page.monitorStatus");
+    });
 </script>
 
 <style scoped>
-.route-view--monitor {
-  grid-template-rows: auto minmax(0, 1fr);
-}
+    .route-view--monitor {
+        grid-template-rows: auto minmax(0, 1fr);
+    }
 
-.route-workspace--fill {
-  min-height: 0;
-  height: 100%;
-  align-content: start;
-}
+    .route-workspace--fill {
+        min-height: 0;
+        height: 100%;
+        align-content: stretch;
+    }
 </style>
