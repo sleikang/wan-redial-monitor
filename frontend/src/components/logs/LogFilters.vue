@@ -114,8 +114,8 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
   padding: 16px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg);
-  backdrop-filter: blur(16px) saturate(150%);
+  background: transparent;
+  backdrop-filter: none;
   box-shadow: var(--glass-surface-shadow);
 }
 
@@ -215,7 +215,7 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
     height: 100%;
     padding: 14px;
     border-radius: 22px;
-    backdrop-filter: blur(14px) saturate(150%);
+    backdrop-filter: none;
   }
 
   .log-filters h2 {

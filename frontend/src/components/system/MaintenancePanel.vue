@@ -80,8 +80,8 @@ async function runAction(actionId: SystemMaintenanceActionId) {
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg);
-  backdrop-filter: blur(18px) saturate(160%);
+  background: transparent;
+  backdrop-filter: none;
   box-shadow: var(--glass-surface-shadow);
 }
 

@@ -326,6 +326,13 @@ a {
   min-height: 0;
 }
 
+.route-view--settings,
+.route-view--logs,
+.route-view--system {
+  background: transparent;
+  backdrop-filter: none;
+}
+
 .route-view::after {
   display: none;
 }

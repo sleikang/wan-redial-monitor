@@ -164,8 +164,8 @@ const selectedEventRecoveryDetailsText = computed(() => {
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg);
-  backdrop-filter: blur(16px) saturate(150%);
+  background: transparent;
+  backdrop-filter: none;
   box-shadow: var(--glass-surface-shadow);
 }
 

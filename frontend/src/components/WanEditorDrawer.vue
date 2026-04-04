@@ -370,8 +370,8 @@ const DrawerContent = defineComponent({
   padding: 16px;
   border: 1px solid var(--surface-border);
   border-radius: 28px;
-  background: var(--glass-panel-bg);
-  backdrop-filter: blur(22px) saturate(165%);
+  background: transparent;
+  backdrop-filter: none;
   box-shadow: var(--glass-surface-shadow);
   isolation: isolate;
   contain: layout paint;
@@ -524,7 +524,7 @@ const DrawerContent = defineComponent({
     padding: 14px;
     border-radius: 22px;
     backdrop-filter: none;
-    background: var(--glass-panel-bg-soft);
+    background: transparent;
     box-shadow: var(--glass-floating-shadow);
     transform: translateZ(0);
     backface-visibility: hidden;
