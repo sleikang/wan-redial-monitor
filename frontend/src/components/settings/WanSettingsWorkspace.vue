@@ -384,14 +384,17 @@ onBeforeUnmount(() => {
   grid-auto-rows: max-content;
   min-height: 0;
   overflow: auto;
+  padding: 10px;
   padding-right: 4px;
+  border: 1px solid color-mix(in srgb, var(--panel-item-border) 72%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--panel-inner-bg) 78%, transparent);
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
 
 .wan-settings-workspace__wan,
 .wan-settings-workspace__tab {
-  border: 1px solid transparent;
   border-radius: 18px;
   cursor: pointer;
 }
@@ -402,8 +405,10 @@ onBeforeUnmount(() => {
   padding: 14px;
   text-align: left;
   color: var(--text);
+  border: 1px solid var(--panel-item-border);
   background: var(--panel-inner-bg);
-  box-shadow: none;
+  box-shadow: var(--panel-item-shadow);
+  backdrop-filter: blur(22px) saturate(170%);
   transition:
     border-color 180ms ease,
     background-color 180ms ease,
@@ -466,7 +471,9 @@ onBeforeUnmount(() => {
   padding: 10px 16px;
   font-weight: 700;
   color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--panel-item-border) 66%, transparent);
   background: transparent;
+  box-shadow: var(--panel-item-shadow);
   transition:
     border-color 180ms ease,
     background-color 180ms ease,
@@ -523,10 +530,10 @@ onBeforeUnmount(() => {
   gap: 6px;
   padding: 8px;
   border-radius: 18px;
-  border: 1px solid var(--surface-border);
+  border: 1px solid var(--panel-item-border);
   background: var(--panel-inner-bg);
   backdrop-filter: blur(20px) saturate(165%);
-  box-shadow: none;
+  box-shadow: var(--panel-item-shadow);
 }
 
 .wan-settings-workspace__tab-menu-item {
@@ -534,12 +541,13 @@ onBeforeUnmount(() => {
   gap: 3px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid transparent;
+  border: 1px solid var(--panel-item-border);
   border-radius: 14px;
   background: transparent;
   color: var(--text);
   text-align: left;
   cursor: pointer;
+  box-shadow: var(--panel-item-shadow);
   transition:
     border-color 180ms ease,
     background-color 180ms ease,

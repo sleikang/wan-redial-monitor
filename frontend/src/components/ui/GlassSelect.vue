@@ -253,10 +253,10 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: var(--control-height);
   padding: 0 42px 0 14px;
-  border: 1px solid color-mix(in srgb, var(--surface-border) 88%, rgba(255, 255, 255, 0.2));
+  border: 1px solid var(--panel-item-border);
   border-radius: 14px;
   background: var(--panel-control-bg);
-  box-shadow: none;
+  box-shadow: var(--panel-item-shadow);
   color: var(--text);
   backdrop-filter: blur(22px) saturate(165%);
   cursor: pointer;
@@ -314,10 +314,10 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 8px;
   list-style: none;
-  border: 1px solid color-mix(in srgb, var(--surface-border) 86%, rgba(255, 255, 255, 0.18));
+  border: 1px solid var(--panel-item-border);
   border-radius: 16px;
   background: var(--panel-control-bg);
-  box-shadow: none;
+  box-shadow: var(--panel-item-shadow);
   backdrop-filter: blur(24px) saturate(170%);
   display: grid;
   gap: 6px;
@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
 .glass-select__option {
   width: 100%;
   padding: 10px 12px;
-  border: 0;
+  border: 1px solid var(--panel-item-border);
   border-radius: 12px;
   background: transparent;
   color: var(--text);
@@ -339,7 +339,7 @@ onBeforeUnmount(() => {
     box-shadow 160ms ease,
     transform 160ms ease,
     border-color 160ms ease;
-  border: 1px solid transparent;
+  box-shadow: var(--panel-item-shadow);
 }
 
 .glass-select__option:hover,

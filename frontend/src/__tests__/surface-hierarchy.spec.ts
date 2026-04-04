@@ -12,8 +12,11 @@ describe("surface hierarchy", () => {
     const styles = readSource("styles.css");
 
     expect(styles).toMatch(/--panel-outer-bg:\s*var\(--glass-shell-bg\);/);
-    expect(styles).toMatch(/--panel-inner-bg:\s*color-mix\(in srgb, var\(--panel-outer-bg\) 90%, black 10%\);/);
-    expect(styles).toMatch(/--panel-control-bg:\s*color-mix\(in srgb, var\(--panel-inner-bg\) 90%, white 10%\);/);
+    expect(styles).toMatch(/--glass-shell-bg:\s*linear-gradient\(180deg, rgba\(255, 255, 255, 0\.72\), rgba\(239, 246, 255, 0\.58\)\);/);
+    expect(styles).toMatch(/--panel-inner-bg:\s*linear-gradient\(180deg, rgba\(255, 255, 255, 0\.82\), rgba\(229, 239, 255, 0\.64\)\);/);
+    expect(styles).toMatch(/--panel-control-bg:\s*linear-gradient\(180deg, rgba\(255, 255, 255, 0\.92\), rgba\(235, 244, 255, 0\.76\)\);/);
+    expect(styles).toMatch(/--panel-item-border:\s*rgba\(158, 191, 255, 0\.76\);/);
+    expect(styles).toMatch(/--panel-item-shadow:\s*inset 0 1px 0 rgba\(255, 255, 255, 0\.86\);/);
     expect(styles).toMatch(/--panel-hover-bg:\s*linear-gradient\(180deg, rgba\(223, 236, 255, 0\.46\), rgba\(205, 225, 255, 0\.3\)\);/);
     expect(styles).toMatch(/--panel-hover-border:\s*rgba\(151, 186, 255, 0\.68\);/);
     expect(styles).toMatch(/--panel-selected-bg:\s*linear-gradient\(180deg, rgba\(213, 230, 255, 0\.58\), rgba\(190, 217, 255, 0\.4\)\);/);
@@ -49,6 +52,7 @@ describe("surface hierarchy", () => {
   it("keeps the wan tab menu above the editor content and avoids hard-coded gray check cards", () => {
     const settingsWorkspace = readSource("components/settings/WanSettingsWorkspace.vue");
     const checksEditor = readSource("components/forms/ChecksEditor.vue");
+    const glassSelect = readSource("components/ui/GlassSelect.vue");
 
     expect(settingsWorkspace).toMatch(
       /\.wan-settings-workspace__tabs\s*\{[\s\S]*position:\s*relative;[\s\S]*z-index:\s*4;/,
@@ -60,6 +64,12 @@ describe("surface hierarchy", () => {
       /\.check-card\s*\{[\s\S]*background:\s*var\(--panel-inner-bg\);/,
     );
     expect(checksEditor).not.toContain("background: rgba(255, 255, 255, 0.14);");
+    expect(settingsWorkspace).toMatch(
+      /\.wan-settings-workspace__wan\s*\{[\s\S]*border:\s*1px solid var\(--panel-item-border\);[\s\S]*box-shadow:\s*var\(--panel-item-shadow\);/,
+    );
+    expect(glassSelect).toMatch(
+      /\.glass-select__option\s*\{[\s\S]*border:\s*1px solid var\(--panel-item-border\);[\s\S]*box-shadow:\s*var\(--panel-item-shadow\);/,
+    );
   });
 
   it("keeps long system values scrollable on desktop and limits the dashboard stream to four columns", () => {
