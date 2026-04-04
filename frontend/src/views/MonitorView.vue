@@ -54,12 +54,12 @@ const statusLabel = computed(() => {
 
 <style scoped>
 .route-view--monitor {
-  grid-template-rows: auto auto;
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .route-workspace--fill {
   min-height: 0;
-  height: auto;
+  height: 100%;
   align-content: start;
 }
 </style>

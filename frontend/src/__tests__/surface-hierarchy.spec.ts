@@ -119,7 +119,7 @@ describe("surface hierarchy", () => {
     );
     expect(eventStream).not.toMatch(/grid-auto-flow:\s*column;/);
     expect(eventStream).toMatch(
-      /\.event-stream--compact\s*\{[\s\S]*height:\s*136px;/,
+      /\.event-stream--compact\s*\{[\s\S]*height:\s*168px;/,
     );
     expect(eventStream).toMatch(
       /@media\s*\(max-width:\s*720px\)\s*\{[\s\S]*\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(180px,\s*1fr\)\);/,
@@ -132,16 +132,19 @@ describe("surface hierarchy", () => {
     );
     expect(monitorOverview).toContain('class="monitor-overview__grid-shell panel-scroll-y"');
     expect(monitorOverview).toMatch(
-      /\.monitor-overview__grid-shell\s*\{[\s\S]*min-height:\s*0;[\s\S]*padding-right:\s*4px;/,
+      /\.monitor-overview__grid-shell\s*\{[\s\S]*min-height:\s*0;[\s\S]*height:\s*100%;[\s\S]*padding-right:\s*4px;/,
     );
     expect(monitorOverview).toMatch(
       /\.monitor-overview__grid\s*\{[\s\S]*align-content:\s*start;/,
     );
     expect(monitorOverview).toMatch(
-      /\.monitor-overview\s*\{[\s\S]*align-self:\s*start;[\s\S]*grid-template-rows:\s*auto auto auto;/,
+      /\.monitor-overview\s*\{[\s\S]*grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto;[\s\S]*height:\s*100%;/,
     );
     expect(monitorView).toMatch(
-      /\.route-view--monitor\s*\{[\s\S]*grid-template-rows:\s*auto auto;/,
+      /\.route-view--monitor\s*\{[\s\S]*grid-template-rows:\s*auto minmax\(0,\s*1fr\);/,
+    );
+    expect(monitorView).toMatch(
+      /\.route-workspace--fill\s*\{[\s\S]*height:\s*100%;/,
     );
     expect(wanCard).not.toMatch(/\.wan-card\s*\{[\s\S]*height:\s*100%;/);
   });

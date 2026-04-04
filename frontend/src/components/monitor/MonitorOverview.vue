@@ -101,11 +101,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .monitor-overview {
-  align-self: start;
   display: grid;
-  grid-template-rows: auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 12px;
   min-height: 0;
+  height: 100%;
 }
 
 .monitor-overview__pager {
@@ -152,6 +152,7 @@ onBeforeUnmount(() => {
 
 .monitor-overview__grid-shell {
   min-height: 0;
+  height: 100%;
   padding-right: 4px;
 }
 
