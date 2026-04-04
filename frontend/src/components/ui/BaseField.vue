@@ -100,15 +100,14 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
 }
 
 .base-field :deep(.field-control:hover) {
-  border-color: color-mix(in srgb, var(--accent) 20%, var(--surface-border));
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--surface-border));
 }
 
 .base-field :deep(.field-control:focus-visible) {
-  border-color: color-mix(in srgb, var(--accent) 45%, white);
+  border-color: var(--panel-selected-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent),
-    0 10px 24px rgba(113, 146, 198, 0.08);
+    var(--panel-selected-shadow),
+    0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .base-field :deep(select.field-control) {

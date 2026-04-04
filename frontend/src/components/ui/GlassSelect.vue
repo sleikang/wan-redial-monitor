@@ -270,7 +270,8 @@ onBeforeUnmount(() => {
 }
 
 .glass-select__trigger:hover {
-  border-color: color-mix(in srgb, var(--accent) 24%, var(--surface-border));
+  border-color: var(--panel-hover-border);
+  box-shadow: var(--panel-hover-shadow);
   transform: translateY(-1px);
 }
 
@@ -336,17 +337,23 @@ onBeforeUnmount(() => {
   transition:
     background-color 160ms ease,
     box-shadow 160ms ease,
-    transform 160ms ease;
+    transform 160ms ease,
+    border-color 160ms ease;
+  border: 1px solid transparent;
 }
 
 .glass-select__option:hover,
 .glass-select__option--active {
-  background: color-mix(in srgb, var(--accent-soft) 28%, var(--glass-control-bg));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border-color: var(--panel-hover-border);
+  background: var(--panel-hover-bg);
+  box-shadow: var(--panel-hover-shadow);
 }
 
 .glass-select__option--selected {
-  color: color-mix(in srgb, var(--accent) 72%, var(--text));
+  color: var(--text);
+  border-color: var(--panel-selected-border);
+  background: var(--panel-selected-bg);
+  box-shadow: var(--panel-selected-shadow);
 }
 
 .glass-select__option:focus-visible {

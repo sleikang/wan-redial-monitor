@@ -233,6 +233,28 @@ test("emits remove for an existing WAN when requested", async () => {
   });
 });
 
+test("hides the remove button while creating a new wan draft", () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const wrapper = mount(WanEditorDrawer, {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        teleport: true,
+      },
+    },
+    props: {
+      open: true,
+      wan: createWan({ id: "wan-draft", display_name: "Draft WAN" }),
+      availableInterfaces,
+      allowRemove: false,
+    },
+  });
+
+  expect(wrapper.find(".danger-button").exists()).toBe(false);
+});
+
 test("emits close when the backdrop itself is clicked in overlay mode", async () => {
   const pinia = createPinia();
   setActivePinia(pinia);

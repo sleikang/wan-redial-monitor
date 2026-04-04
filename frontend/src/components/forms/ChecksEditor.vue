@@ -383,7 +383,7 @@ watch(
   padding: 14px;
   border: 1px solid var(--surface-border);
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--panel-inner-bg);
 }
 
 .check-card__header {

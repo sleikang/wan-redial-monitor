@@ -195,10 +195,12 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
   background: color-mix(in srgb, #cf5b78 15%, transparent);
 }
 
-.event-stream__message,
-.event-stream__meta {
+.event-stream__message {
   margin: 0;
   color: var(--muted);
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
 }
 
 .event-stream__message {
@@ -206,8 +208,24 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 }
 
 .event-stream__meta {
+  margin: 0;
   display: flex;
   gap: 12px;
   font-size: 0.84rem;
+  color: var(--muted);
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.event-stream__message::-webkit-scrollbar,
+.event-stream__meta::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  .event-stream__list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 </style>

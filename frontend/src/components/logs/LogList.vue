@@ -212,11 +212,16 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   box-shadow: none;
   color: var(--text);
   cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .log-list__item--active {
-  border-color: color-mix(in srgb, var(--accent) 36%, rgba(255, 255, 255, 0.16));
-  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
+  border-color: var(--panel-selected-border);
+  background: var(--panel-selected-bg);
+  box-shadow: var(--panel-selected-shadow);
 }
 
 .log-list__item-top {

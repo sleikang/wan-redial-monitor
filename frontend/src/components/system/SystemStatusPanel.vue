@@ -32,43 +32,53 @@
     <dl class="system-status-meta">
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.enabledWans") }}</dt>
-        <dd>{{ systemRuntimeSummary.enabledWanCount }}</dd>
+        <dd class="system-status-meta__value-scroll"><span>{{ systemRuntimeSummary.enabledWanCount }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.events") }}</dt>
-        <dd>{{ systemRuntimeSummary.eventCount }}</dd>
+        <dd class="system-status-meta__value-scroll"><span>{{ systemRuntimeSummary.eventCount }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.discoveredInterfaces") }}</dt>
-        <dd>{{ systemRuntimeSummary.discoveredInterfaceCount }}</dd>
+        <dd class="system-status-meta__value-scroll"><span>{{ systemRuntimeSummary.discoveredInterfaceCount }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.connectionMode") }}</dt>
-        <dd>{{ connectionModeLabel }}</dd>
+        <dd class="system-status-meta__value-scroll"><span>{{ connectionModeLabel }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.discoveryTool") }}</dt>
-        <dd>{{ toolLabel(systemTooling.interface_discovery ?? global.tooling.interface_discovery) }}</dd>
+        <dd class="system-status-meta__value-scroll">
+          <span>{{ toolLabel(systemTooling.interface_discovery ?? global.tooling.interface_discovery) }}</span>
+        </dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.httpTool") }}</dt>
-        <dd>{{ toolLabel(systemTooling.http ?? global.tooling.http) }}</dd>
+        <dd class="system-status-meta__value-scroll">
+          <span>{{ toolLabel(systemTooling.http ?? global.tooling.http) }}</span>
+        </dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.redialTool") }}</dt>
-        <dd>{{ toolLabel(systemTooling.redial ?? global.tooling.redial) }}</dd>
+        <dd class="system-status-meta__value-scroll">
+          <span>{{ toolLabel(systemTooling.redial ?? global.tooling.redial) }}</span>
+        </dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.version") }}</dt>
-        <dd>{{ runtimeMetadata?.version ?? t(resolvedLocale, "system.runtime.versionUnknown") }}</dd>
+        <dd class="system-status-meta__value-scroll">
+          <span>{{ runtimeMetadata?.version ?? t(resolvedLocale, "system.runtime.versionUnknown") }}</span>
+        </dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.configPath") }}</dt>
-        <dd>{{ runtimeMetadata?.config_path ?? t(resolvedLocale, "system.runtime.configPathUnknown") }}</dd>
+        <dd class="system-status-meta__value-scroll">
+          <span>{{ runtimeMetadata?.config_path ?? t(resolvedLocale, "system.runtime.configPathUnknown") }}</span>
+        </dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.runtime.error") }}</dt>
-        <dd>{{ error ?? t(resolvedLocale, "system.runtime.errorNone") }}</dd>
+        <dd class="system-status-meta__value-scroll"><span>{{ error ?? t(resolvedLocale, "system.runtime.errorNone") }}</span></dd>
       </div>
     </dl>
   </section>
@@ -215,7 +225,21 @@ function toolLabel(tool: string): string {
 .system-status-meta dd {
   margin: 0;
   font-weight: 700;
-  word-break: break-word;
+}
+
+.system-status-meta__value-scroll {
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.system-status-meta__value-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.system-status-meta__value-scroll > span {
+  display: inline-block;
+  min-width: 100%;
 }
 
 @media (max-width: 720px) {

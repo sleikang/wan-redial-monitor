@@ -293,20 +293,23 @@ const DrawerContent = defineComponent({
               },
             }),
             h("footer", { class: "drawer-panel__footer" }, [
-              h(
-                "button",
-                {
-                  class: "danger-button",
-                  type: "button",
-                  disabled: !props.allowRemove || !draft.value,
-                  onClick: () => {
-                    if (draft.value) {
-                      emit("remove", JSON.parse(JSON.stringify(draft.value)) as WanConfig);
-                    }
-                  },
-                },
-                t(resolvedLocale.value, "drawer.remove"),
-              ),
+              ...(props.allowRemove && draft.value
+                ? [
+                    h(
+                      "button",
+                      {
+                        class: "danger-button",
+                        type: "button",
+                        onClick: () => {
+                          if (draft.value) {
+                            emit("remove", JSON.parse(JSON.stringify(draft.value)) as WanConfig);
+                          }
+                        },
+                      },
+                      t(resolvedLocale.value, "drawer.remove"),
+                    ),
+                  ]
+                : []),
               h(
                 "button",
                 {

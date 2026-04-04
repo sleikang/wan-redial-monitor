@@ -56,11 +56,11 @@
         <dl class="interface-card__details">
           <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.wans") }}</dt>
-            <dd>{{ item.wanNames.join(", ") || "-" }}</dd>
+            <dd class="system-panel__value-scroll"><span>{{ item.wanNames.join(", ") || "-" }}</span></dd>
           </div>
           <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.realInterfaceName") }}</dt>
-            <dd>{{ item.physicalDeviceName ?? item.deviceName ?? "-" }}</dd>
+            <dd class="system-panel__value-scroll"><span>{{ item.physicalDeviceName ?? item.deviceName ?? "-" }}</span></dd>
           </div>
           <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.currentIp") }}</dt>
@@ -70,11 +70,11 @@
           </div>
           <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.running") }}</dt>
-            <dd>{{ item.runningWanCount }}</dd>
+            <dd class="system-panel__value-scroll"><span>{{ item.runningWanCount }}</span></dd>
           </div>
           <div>
             <dt>{{ t(resolvedLocale, "system.interfaces.enabled") }}</dt>
-            <dd>{{ item.enabledWanCount }}</dd>
+            <dd class="system-panel__value-scroll"><span>{{ item.enabledWanCount }}</span></dd>
           </div>
         </dl>
       </article>
@@ -87,19 +87,21 @@
     <dl class="system-panel__meta">
       <div>
         <dt>{{ t(resolvedLocale, "system.interfaces.connectionMode") }}</dt>
-        <dd>{{ connectionModeLabel }}</dd>
+        <dd class="system-panel__value-scroll"><span>{{ connectionModeLabel }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.interfaces.discoveryTool") }}</dt>
-        <dd>{{ toolLabel(systemTooling.interface_discovery ?? global.tooling.interface_discovery) }}</dd>
+        <dd class="system-panel__value-scroll">
+          <span>{{ toolLabel(systemTooling.interface_discovery ?? global.tooling.interface_discovery) }}</span>
+        </dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.interfaces.discoverySource") }}</dt>
-        <dd>{{ interfaceDiscoverySourceLabel }}</dd>
+        <dd class="system-panel__value-scroll"><span>{{ interfaceDiscoverySourceLabel }}</span></dd>
       </div>
       <div>
         <dt>{{ t(resolvedLocale, "system.interfaces.discoveryErrors") }}</dt>
-        <dd>{{ interfaceDiscoveryErrorLabel }}</dd>
+        <dd class="system-panel__value-scroll"><span>{{ interfaceDiscoveryErrorLabel }}</span></dd>
       </div>
     </dl>
   </section>
@@ -244,7 +246,6 @@ watch(
   margin: 0;
   font-weight: 700;
   font-size: 0.82rem;
-  word-break: break-word;
 }
 
 .system-panel__capability--ok {
@@ -364,7 +365,21 @@ watch(
   margin: 0;
   font-size: 0.84rem;
   font-weight: 700;
-  word-break: break-word;
+}
+
+.system-panel__value-scroll {
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.system-panel__value-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.system-panel__value-scroll > span {
+  display: inline-block;
+  min-width: 100%;
 }
 
 .system-panel__meta {
@@ -422,23 +437,6 @@ watch(
   .interface-card__details,
   .system-panel__meta {
     grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media (max-width: 560px) {
-  .system-panel__value-scroll {
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: none;
-  }
-
-  .system-panel__value-scroll::-webkit-scrollbar {
-    display: none;
-  }
-
-  .system-panel__value-scroll > span {
-    display: inline-block;
-    min-width: 100%;
   }
 }
 

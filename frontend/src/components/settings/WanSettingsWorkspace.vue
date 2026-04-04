@@ -404,11 +404,22 @@ onBeforeUnmount(() => {
   color: var(--text);
   background: var(--panel-inner-bg);
   box-shadow: none;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .wan-settings-workspace__wan--active {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--surface-border));
-  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
+  border-color: var(--panel-selected-border);
+  background: var(--panel-selected-bg);
+  box-shadow: var(--panel-selected-shadow);
+}
+
+.wan-settings-workspace__wan:hover {
+  border-color: var(--panel-hover-border);
+  background: var(--panel-hover-bg);
+  box-shadow: var(--panel-hover-shadow);
 }
 
 .wan-settings-workspace__wan-name {
@@ -429,6 +440,8 @@ onBeforeUnmount(() => {
 }
 
 .wan-settings-workspace__tabs {
+  position: relative;
+  z-index: 4;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
@@ -454,12 +467,25 @@ onBeforeUnmount(() => {
   font-weight: 700;
   color: var(--muted);
   background: transparent;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease;
 }
 
 .wan-settings-workspace__tab--active {
   color: var(--text);
-  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--panel-selected-bg);
+  border-color: var(--panel-selected-border);
+  box-shadow: var(--panel-selected-shadow);
+}
+
+.wan-settings-workspace__tab:hover:not(:disabled):not(.wan-settings-workspace__tab--active) {
+  color: var(--text);
+  border-color: var(--panel-hover-border);
+  background: var(--panel-hover-bg);
+  box-shadow: var(--panel-hover-shadow);
 }
 
 .wan-settings-workspace__tab:disabled {
@@ -492,7 +518,7 @@ onBeforeUnmount(() => {
   top: calc(100% + 10px);
   left: 0;
   right: 0;
-  z-index: 12;
+  z-index: 24;
   display: grid;
   gap: 6px;
   padding: 8px;
@@ -514,11 +540,22 @@ onBeforeUnmount(() => {
   color: var(--text);
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .wan-settings-workspace__tab-menu-item--active {
-  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
-  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
+  border-color: var(--panel-selected-border);
+  background: var(--panel-selected-bg);
+  box-shadow: var(--panel-selected-shadow);
+}
+
+.wan-settings-workspace__tab-menu-item:hover:not(.wan-settings-workspace__tab-menu-item--active) {
+  border-color: var(--panel-hover-border);
+  background: var(--panel-hover-bg);
+  box-shadow: var(--panel-hover-shadow);
 }
 
 .wan-settings-workspace__tab-menu-name {

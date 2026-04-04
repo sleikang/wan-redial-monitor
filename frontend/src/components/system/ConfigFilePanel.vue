@@ -150,7 +150,21 @@ const checksumLabel = computed(() => configFileMetadata.value?.sha256 ?? t(resol
 .config-list dd {
   margin: 0;
   font-weight: 700;
-  word-break: break-word;
+}
+
+.config-list__value-scroll {
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.config-list__value-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.config-list__value-scroll > span {
+  display: inline-block;
+  min-width: 100%;
 }
 
 @media (max-width: 720px) {
@@ -177,20 +191,6 @@ const checksumLabel = computed(() => configFileMetadata.value?.sha256 ?? t(resol
     grid-template-columns: 1fr 1fr;
   }
 
-  .config-list__value-scroll {
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: none;
-  }
-
-  .config-list__value-scroll::-webkit-scrollbar {
-    display: none;
-  }
-
-  .config-list__value-scroll > span {
-    display: inline-block;
-    min-width: 100%;
-  }
 }
 
 </style>
