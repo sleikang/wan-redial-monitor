@@ -36,4 +36,8 @@ defineProps<{
   line-height: 1.02;
   letter-spacing: -0.035em;
 }
+
+.page-header__subtitle {
+  max-width: none;
+}
 </style>

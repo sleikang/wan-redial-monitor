@@ -158,9 +158,8 @@
     .monitor-overview__wan-region {
         flex: 1 1 auto;
         min-height: 0;
-        padding-top: 4px;
+        padding-top: 6px;
         padding-right: 4px;
-        margin-top: -4px;
     }
 
     .monitor-overview__event-region {
