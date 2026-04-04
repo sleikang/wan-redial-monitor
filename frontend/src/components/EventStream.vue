@@ -201,8 +201,6 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
-  mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
 }
 
 .event-stream__message {
@@ -218,8 +216,6 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
-  mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
 }
 
 .event-stream__message::-webkit-scrollbar,

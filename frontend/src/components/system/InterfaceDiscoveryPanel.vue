@@ -371,8 +371,6 @@ watch(
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
-  mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
 }
 
 .system-panel__value-scroll::-webkit-scrollbar {
