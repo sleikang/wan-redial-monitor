@@ -34,7 +34,7 @@
       />
     </div>
 
-    <EventStream :items="streamEvents" :total-count="eventsTotal" compact :max-items="1" show-all-link />
+    <EventStream :items="streamEvents" :total-count="eventsTotal" compact :max-items="4" show-all-link />
   </section>
 </template>
 
