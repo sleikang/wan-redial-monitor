@@ -151,9 +151,10 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--glass-panel-bg-soft);
   backdrop-filter: blur(16px) saturate(150%);
   overflow: hidden;
+  box-shadow: var(--glass-floating-shadow);
 }
 
 .log-list--fixed-height {
@@ -206,7 +207,7 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   padding: 14px 16px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--glass-panel-bg-soft);
   color: var(--text);
   cursor: pointer;
 }

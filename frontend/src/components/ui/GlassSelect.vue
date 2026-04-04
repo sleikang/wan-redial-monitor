@@ -255,13 +255,8 @@ onBeforeUnmount(() => {
   padding: 0 42px 0 14px;
   border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
   border-radius: 14px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14)),
-    color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    0 14px 32px rgba(16, 33, 63, 0.1);
+  background: var(--glass-control-bg);
+  box-shadow: var(--glass-floating-shadow);
   color: var(--text);
   backdrop-filter: blur(22px) saturate(165%);
   cursor: pointer;
@@ -320,12 +315,8 @@ onBeforeUnmount(() => {
   list-style: none;
   border: 1px solid color-mix(in srgb, var(--surface-border) 86%, rgba(255, 255, 255, 0.18));
   border-radius: 16px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14)),
-    color-mix(in srgb, var(--surface-strong) 94%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 20px 44px rgba(16, 33, 63, 0.16);
+  background: var(--glass-panel-bg-soft);
+  box-shadow: var(--glass-surface-shadow);
   backdrop-filter: blur(24px) saturate(170%);
   display: grid;
   gap: 6px;

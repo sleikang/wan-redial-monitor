@@ -91,8 +91,9 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--glass-panel-bg-soft);
   backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: var(--glass-floating-shadow);
 }
 
 .event-stream--compact {
@@ -159,7 +160,7 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
   align-content: start;
   padding: 14px 16px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--glass-panel-bg-soft);
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
 

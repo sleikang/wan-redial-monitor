@@ -80,9 +80,9 @@ async function runAction(actionId: SystemMaintenanceActionId) {
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--glass-panel-bg-soft);
   backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
+  box-shadow: var(--glass-surface-shadow);
 }
 
 .system-panel__header {
@@ -123,7 +123,7 @@ async function runAction(actionId: SystemMaintenanceActionId) {
   padding: 14px 16px;
   border: 1px solid var(--surface-border);
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--glass-panel-bg-soft);
   color: var(--muted);
   text-align: left;
   cursor: pointer;
@@ -149,7 +149,7 @@ async function runAction(actionId: SystemMaintenanceActionId) {
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--accent) 30%, var(--surface-border));
   background: color-mix(in srgb, var(--accent-soft) 24%, rgba(255, 255, 255, 0.16));
-  box-shadow: 0 12px 24px rgba(16, 33, 63, 0.08);
+  box-shadow: 0 8px 18px rgba(113, 146, 198, 0.1);
 }
 
 .maintenance-button--running,

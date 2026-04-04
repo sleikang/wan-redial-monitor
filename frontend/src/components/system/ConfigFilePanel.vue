@@ -100,9 +100,9 @@ const checksumLabel = computed(() => configFileMetadata.value?.sha256 ?? t(resol
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--glass-panel-bg-soft);
   backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
+  box-shadow: var(--glass-surface-shadow);
 }
 
 .system-panel__header {

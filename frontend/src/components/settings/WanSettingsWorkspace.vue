@@ -42,27 +42,42 @@
         >
           {{ t(resolvedLocale, "settings.workspace.globalTab") }}
         </button>
-        <div class="wan-settings-workspace__tab-slot">
+        <div ref="wanTabMenuRef" class="wan-settings-workspace__tab-slot wan-settings-workspace__tab-slot--menu">
           <button
-            v-if="!showWanSelectorInTab"
             data-settings-tab="wan"
-            class="wan-settings-workspace__tab"
-            :class="{ 'wan-settings-workspace__tab--active': selectedSettingsTab === 'wan' && !creatingWan }"
+            class="wan-settings-workspace__tab wan-settings-workspace__tab--dropdown"
+            :class="{
+              'wan-settings-workspace__tab--active': selectedSettingsTab === 'wan' && !creatingWan,
+              'wan-settings-workspace__tab--open': wanMenuOpen,
+            }"
             role="tab"
             type="button"
             :aria-pressed="selectedSettingsTab === 'wan' && !creatingWan"
+            :aria-expanded="selectedSettingsTab === 'wan' && !creatingWan ? wanMenuOpen : undefined"
             :disabled="!wanTabEnabled"
-            @click="showWanSettings"
+            @click="handleWanTabClick"
           >
-            {{ t(resolvedLocale, "settings.workspace.wanTab") }}
+            <span>{{ t(resolvedLocale, "settings.workspace.wanTab") }}</span>
+            <span v-if="wanSelectorOptions.length > 0" class="wan-settings-workspace__tab-chevron" aria-hidden="true"></span>
           </button>
-          <div v-else class="wan-settings-workspace__tab-select">
-            <GlassSelect
-              :label="t(resolvedLocale, 'settings.workspace.wanTab')"
-              :model-value="selectedWanId ?? wanSelectorOptions[0]?.value ?? ''"
-              :options="wanSelectorOptions"
-              @update:model-value="selectWan"
-            />
+
+          <div
+            v-if="wanMenuOpen && wanSelectorOptions.length > 0"
+            class="wan-settings-workspace__tab-menu"
+            role="listbox"
+            :aria-label="t(resolvedLocale, 'settings.workspace.wanTab')"
+          >
+            <button
+              v-for="wan in wans"
+              :key="wan.id"
+              type="button"
+              class="wan-settings-workspace__tab-menu-item"
+              :class="{ 'wan-settings-workspace__tab-menu-item--active': selectedWanId === wan.id }"
+              @click="selectWanFromMenu(wan.id)"
+            >
+              <span class="wan-settings-workspace__tab-menu-name">{{ wan.display_name }}</span>
+              <span class="wan-settings-workspace__tab-menu-meta">{{ wan.interface_name }}</span>
+            </button>
           </div>
         </div>
         <button
@@ -104,14 +119,13 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { t } from "../../i18n";
 import { useAppStore } from "../../stores/app";
 import { useLocaleStore } from "../../stores/locale";
 import type { GlobalConfig, WanConfig, WanConfigPayload } from "../../types";
 import WanEditorDrawer from "../WanEditorDrawer.vue";
-import GlassSelect from "../ui/GlassSelect.vue";
 import GlobalSettingsCard from "./GlobalSettingsCard.vue";
 
 const appStore = useAppStore();
@@ -130,6 +144,8 @@ const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const creatingWan = ref<WanConfig | null>(null);
+const wanMenuOpen = ref(false);
+const wanTabMenuRef = ref<HTMLElement | null>(null);
 const activeWan = computed(() => creatingWan.value ?? selectedWan.value);
 const availableInterfaces = computed(() => discoveredInterfaceItems.value);
 const availableNewInterfaces = computed(() =>
@@ -144,9 +160,6 @@ const wanSelectorOptions = computed(() =>
   })),
 );
 const wanTabEnabled = computed(() => wans.value.length > 0 || Boolean(creatingWan.value));
-const showWanSelectorInTab = computed(
-  () => selectedSettingsTab.value === "wan" && !creatingWan.value && wanSelectorOptions.value.length > 0,
-);
 
 function generateWanDraftId(): string {
   const timestamp = Date.now().toString(36);
@@ -187,16 +200,19 @@ function createDraftWan(interfaceName: string): WanConfig {
 }
 
 function selectWan(wanId: string) {
+  wanMenuOpen.value = false;
   creatingWan.value = null;
   appStore.openWanEditor(wanId);
 }
 
 function showGlobalSettings() {
+  wanMenuOpen.value = false;
   creatingWan.value = null;
   appStore.openGlobalSettings();
 }
 
 function showWanSettings() {
+  wanMenuOpen.value = false;
   creatingWan.value = null;
 
   if (activeWan.value) {
@@ -216,8 +232,30 @@ function openCreateWan() {
     return;
   }
 
+  wanMenuOpen.value = false;
   creatingWan.value = createDraftWan(firstAvailableInterface.interface_name);
   appStore.selectedSettingsTab = "wan";
+}
+
+function handleWanTabClick() {
+  if (!wanTabEnabled.value) {
+    return;
+  }
+
+  if (selectedSettingsTab.value !== "wan" || creatingWan.value) {
+    showWanSettings();
+    return;
+  }
+
+  if (wanSelectorOptions.value.length === 0) {
+    return;
+  }
+
+  wanMenuOpen.value = !wanMenuOpen.value;
+}
+
+function selectWanFromMenu(wanId: string) {
+  selectWan(wanId);
 }
 
 async function handleWanSave(nextWan: WanConfig) {
@@ -261,6 +299,33 @@ async function handleWanRemove(wanToRemove: WanConfig) {
 
   appStore.openGlobalSettings();
 }
+
+function handleDocumentPointerDown(event: PointerEvent) {
+  const target = event.target;
+  if (!wanMenuOpen.value || !(target instanceof Node)) {
+    return;
+  }
+
+  if (wanTabMenuRef.value?.contains(target)) {
+    return;
+  }
+
+  wanMenuOpen.value = false;
+}
+
+watch([selectedSettingsTab, selectedWanId], () => {
+  if (selectedSettingsTab.value !== "wan") {
+    wanMenuOpen.value = false;
+  }
+});
+
+onMounted(() => {
+  document.addEventListener("pointerdown", handleDocumentPointerDown);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", handleDocumentPointerDown);
+});
 </script>
 
 <style scoped>
@@ -288,9 +353,9 @@ async function handleWanRemove(wanToRemove: WanConfig) {
   padding: 20px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--glass-panel-bg-soft);
   backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
+  box-shadow: var(--glass-surface-shadow);
 }
 
 .wan-settings-workspace__sidebar-header {
@@ -337,12 +402,12 @@ async function handleWanRemove(wanToRemove: WanConfig) {
   padding: 14px;
   text-align: left;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--glass-panel-bg-soft);
 }
 
 .wan-settings-workspace__wan--active {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--surface-border));
-  background: rgba(255, 255, 255, 0.28);
+  background: color-mix(in srgb, var(--glass-panel-bg-soft) 78%, var(--accent-soft));
 }
 
 .wan-settings-workspace__wan-name {
@@ -368,13 +433,18 @@ async function handleWanRemove(wanToRemove: WanConfig) {
   gap: 10px;
   padding: 8px;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--glass-panel-bg-soft);
   border: 1px solid var(--surface-border);
   backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: var(--glass-floating-shadow);
 }
 
 .wan-settings-workspace__tab-slot {
   min-width: 0;
+}
+
+.wan-settings-workspace__tab-slot--menu {
+  position: relative;
 }
 
 .wan-settings-workspace__tab {
@@ -387,7 +457,7 @@ async function handleWanRemove(wanToRemove: WanConfig) {
 
 .wan-settings-workspace__tab--active {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.22);
+  background: color-mix(in srgb, var(--glass-panel-bg-soft) 78%, var(--accent-soft));
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
@@ -396,29 +466,67 @@ async function handleWanRemove(wanToRemove: WanConfig) {
   opacity: 0.5;
 }
 
-.wan-settings-workspace__tab-select {
-  width: 100%;
+.wan-settings-workspace__tab--dropdown {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
-.wan-settings-workspace__tab-select :deep(.glass-select__trigger) {
-  min-height: 100%;
-  height: 100%;
-  justify-content: center;
-  padding: 10px 36px 10px 16px;
+.wan-settings-workspace__tab-chevron {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 180ms ease;
+}
+
+.wan-settings-workspace__tab--open .wan-settings-workspace__tab-chevron {
+  transform: translateY(1px) rotate(-135deg);
+}
+
+.wan-settings-workspace__tab-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  right: 0;
+  z-index: 12;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
   border-radius: 18px;
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-  background: rgba(255, 255, 255, 0.22);
-  box-shadow: none;
+  border: 1px solid var(--surface-border);
+  background: var(--glass-panel-bg-soft);
+  backdrop-filter: blur(20px) saturate(165%);
+  box-shadow: var(--glass-surface-shadow);
 }
 
-.wan-settings-workspace__tab-select :deep(.glass-select__value) {
+.wan-settings-workspace__tab-menu-item {
+  display: grid;
+  gap: 3px;
   width: 100%;
-  justify-content: center;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wan-settings-workspace__tab-menu-item--active {
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: color-mix(in srgb, var(--glass-panel-bg-soft) 76%, var(--accent-soft));
+}
+
+.wan-settings-workspace__tab-menu-name {
   font-weight: 700;
 }
 
-.wan-settings-workspace__tab-select :deep(.glass-select__chevron) {
-  right: 16px;
+.wan-settings-workspace__tab-menu-meta {
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .wan-settings-workspace__list::-webkit-scrollbar {

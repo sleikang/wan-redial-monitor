@@ -319,9 +319,9 @@ function submit() {
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--glass-panel-bg-soft);
   backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
+  box-shadow: var(--glass-surface-shadow);
 }
 
 .global-settings-card__header {
@@ -400,20 +400,20 @@ function submit() {
 .secondary-button {
   padding: 8px 12px;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--glass-control-bg);
 }
 
 .primary-button {
   padding: 10px 16px;
   color: white;
-  background: var(--accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, white 12%), var(--accent));
 }
 
 .field-control {
   width: 100%;
   border: 1px solid var(--surface-border);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--glass-control-bg);
   color: var(--text);
   padding: 12px 14px;
   outline: none;

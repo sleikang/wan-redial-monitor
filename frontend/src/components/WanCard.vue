@@ -109,9 +109,9 @@ const recoveryLabel = computed(() =>
   padding: 20px;
   border-radius: 26px;
   border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--glass-panel-bg-soft);
   backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
+  box-shadow: var(--glass-floating-shadow);
   transition:
     transform 180ms ease,
     border-color 180ms ease,
@@ -130,7 +130,7 @@ const recoveryLabel = computed(() =>
 
 .wan-card--selected {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--surface-border));
-  background: rgba(255, 255, 255, 0.22);
+  background: color-mix(in srgb, var(--glass-panel-bg-soft) 78%, var(--accent-soft));
 }
 
 .wan-card__header {
@@ -246,6 +246,21 @@ const recoveryLabel = computed(() =>
   min-width: 0;
 }
 
+.wan-card__value-scroll {
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.wan-card__value-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.wan-card__value-scroll > span {
+  display: inline-block;
+  min-width: 100%;
+}
+
 .wan-card--compact .wan-card__details dt {
   margin-bottom: 2px;
   font-size: 0.64rem;
@@ -288,21 +303,6 @@ const recoveryLabel = computed(() =>
 
   .wan-card__details dd {
     font-size: 0.8rem;
-  }
-
-  .wan-card__value-scroll {
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: none;
-  }
-
-  .wan-card__value-scroll::-webkit-scrollbar {
-    display: none;
-  }
-
-  .wan-card__value-scroll > span {
-    display: inline-block;
-    min-width: 100%;
   }
 
   .wan-card__dot {

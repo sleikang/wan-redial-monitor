@@ -80,13 +80,8 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
   min-height: var(--control-height);
   border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
   border-radius: 14px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14)),
-    color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    0 14px 32px rgba(16, 33, 63, 0.1);
+  background: var(--glass-control-bg);
+  box-shadow: var(--glass-floating-shadow);
   color: var(--text);
   padding: 0 14px;
   outline: none;
@@ -113,7 +108,7 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent),
-    0 14px 34px rgba(16, 33, 63, 0.12);
+    0 8px 18px rgba(113, 146, 198, 0.12);
 }
 
 .base-field :deep(select.field-control) {
@@ -122,11 +117,8 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
   -moz-appearance: none;
   padding-right: 48px;
   border-color: color-mix(in srgb, var(--surface-border) 92%, rgba(255, 255, 255, 0.18));
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 12px 28px rgba(16, 33, 63, 0.1);
+  background: var(--glass-control-bg);
+  box-shadow: var(--glass-floating-shadow);
   background-image:
     linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0)),
     linear-gradient(45deg, transparent 50%, color-mix(in srgb, var(--text) 78%, white) 50%),

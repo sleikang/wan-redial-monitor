@@ -164,8 +164,9 @@ const selectedEventRecoveryDetailsText = computed(() => {
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--glass-panel-bg-soft);
   backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: var(--glass-floating-shadow);
 }
 
 .log-detail-panel--fixed-height {
@@ -230,7 +231,7 @@ const selectedEventRecoveryDetailsText = computed(() => {
   padding: 16px;
   border-radius: 18px;
   overflow: auto;
-  background: rgba(6, 12, 24, 0.18);
+  background: color-mix(in srgb, var(--glass-panel-bg-soft) 72%, rgba(12, 18, 32, 0.08));
   color: var(--text);
   font-size: 0.84rem;
   line-height: 1.6;

@@ -114,8 +114,9 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
   padding: 16px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--glass-panel-bg-soft);
   backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: var(--glass-floating-shadow);
 }
 
 .log-filters__header {
@@ -150,10 +151,8 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
   min-height: var(--control-height);
   border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--surface-border) 90%, rgba(255, 255, 255, 0.14));
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.12));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 10px 28px rgba(16, 33, 63, 0.08);
+  background: var(--glass-control-bg);
+  box-shadow: var(--glass-floating-shadow);
   color: var(--text);
   padding: 0 16px;
   backdrop-filter: blur(18px) saturate(150%);

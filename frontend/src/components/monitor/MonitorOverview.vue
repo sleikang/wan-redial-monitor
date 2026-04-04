@@ -152,9 +152,4 @@ watch(
   }
 }
 
-@media (max-width: 420px) {
-  .monitor-overview__grid {
-    grid-template-columns: 1fr;
-  }
-}
 </style>
