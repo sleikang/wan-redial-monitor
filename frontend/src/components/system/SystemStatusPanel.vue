@@ -126,9 +126,9 @@ function toolLabel(tool: string): string {
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: transparent;
+  background: var(--panel-outer-bg);
   backdrop-filter: none;
-  box-shadow: var(--glass-surface-shadow);
+  box-shadow: none;
 }
 
 .system-panel__header {
@@ -168,16 +168,12 @@ function toolLabel(tool: string): string {
   padding: 16px;
   border-radius: 22px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-strong);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-inner-bg);
+  box-shadow: none;
 }
 
 .status-card--accent {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--glass-panel-bg-strong) 84%, var(--accent-soft)),
-    var(--glass-panel-bg-strong)
-  );
+  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
 }
 
 .status-card p,

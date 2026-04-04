@@ -110,9 +110,9 @@ const recoveryLabel = computed(() =>
   padding: 20px;
   border-radius: 26px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-strong);
+  background: var(--panel-outer-bg);
   backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: var(--glass-floating-shadow);
+  box-shadow: none;
   transition:
     transform 180ms ease,
     border-color 180ms ease,
@@ -131,7 +131,7 @@ const recoveryLabel = computed(() =>
 
 .wan-card--selected {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--surface-border));
-  background: color-mix(in srgb, var(--glass-panel-bg-soft) 78%, var(--accent-soft));
+  background: color-mix(in srgb, var(--panel-outer-bg) 86%, var(--accent-soft));
 }
 
 .wan-card__header {
@@ -169,8 +169,8 @@ const recoveryLabel = computed(() =>
   padding: 10px 14px;
   cursor: pointer;
   color: var(--text);
-  background: var(--glass-control-bg);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-control-bg);
+  box-shadow: none;
   font-weight: 700;
 }
 

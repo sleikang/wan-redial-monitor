@@ -370,9 +370,9 @@ const DrawerContent = defineComponent({
   padding: 16px;
   border: 1px solid var(--surface-border);
   border-radius: 28px;
-  background: transparent;
+  background: var(--panel-outer-bg);
   backdrop-filter: none;
-  box-shadow: var(--glass-surface-shadow);
+  box-shadow: none;
   isolation: isolate;
   contain: layout paint;
 }
@@ -419,7 +419,7 @@ const DrawerContent = defineComponent({
 :deep(.secondary-button) {
   padding: 8px 12px;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--panel-control-bg);
 }
 
 :deep(.primary-button) {
@@ -524,8 +524,8 @@ const DrawerContent = defineComponent({
     padding: 14px;
     border-radius: 22px;
     backdrop-filter: none;
-    background: transparent;
-    box-shadow: var(--glass-floating-shadow);
+    background: var(--panel-outer-bg);
+    box-shadow: none;
     transform: translateZ(0);
     backface-visibility: hidden;
   }

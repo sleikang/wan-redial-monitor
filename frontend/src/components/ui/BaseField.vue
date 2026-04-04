@@ -80,8 +80,8 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
   min-height: var(--control-height);
   border: 1px solid color-mix(in srgb, var(--surface-border) 88%, rgba(255, 255, 255, 0.2));
   border-radius: 14px;
-  background: var(--glass-control-bg);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-control-bg);
+  box-shadow: none;
   color: var(--text);
   padding: 0 14px;
   outline: none;
@@ -117,8 +117,8 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
   -moz-appearance: none;
   padding-right: 48px;
   border-color: color-mix(in srgb, var(--surface-border) 92%, rgba(255, 255, 255, 0.18));
-  background: var(--glass-control-bg);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-control-bg);
+  box-shadow: none;
   background-image:
     linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0)),
     linear-gradient(45deg, transparent 50%, color-mix(in srgb, var(--text) 78%, white) 50%),

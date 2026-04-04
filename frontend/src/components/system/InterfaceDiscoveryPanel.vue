@@ -179,9 +179,9 @@ watch(
   padding: 18px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: transparent;
+  background: var(--panel-outer-bg);
   backdrop-filter: none;
-  box-shadow: var(--glass-surface-shadow);
+  box-shadow: none;
 }
 
 .system-panel__header {
@@ -272,10 +272,8 @@ watch(
   border-radius: 999px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.12)),
-    color-mix(in srgb, var(--surface) 90%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 12px 28px rgba(16, 33, 63, 0.08);
+    color-mix(in srgb, var(--panel-control-bg) 90%, transparent);
+  box-shadow: none;
   color: var(--text);
   cursor: pointer;
   backdrop-filter: blur(18px) saturate(160%);
@@ -322,8 +320,8 @@ watch(
   padding: 12px;
   border-radius: 18px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-strong);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-inner-bg);
+  box-shadow: none;
 }
 
 .interface-card__header {
@@ -337,8 +335,8 @@ watch(
   min-width: 28px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: var(--glass-control-bg);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-control-bg);
+  box-shadow: none;
   text-align: center;
   font-size: 0.78rem;
   font-weight: 700;

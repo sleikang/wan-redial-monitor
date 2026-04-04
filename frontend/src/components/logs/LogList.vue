@@ -151,10 +151,10 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
-  background: transparent;
+  background: var(--panel-outer-bg);
   backdrop-filter: none;
   overflow: hidden;
-  box-shadow: var(--glass-surface-shadow);
+  box-shadow: none;
 }
 
 .log-list--fixed-height {
@@ -208,15 +208,15 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   padding: 14px 16px;
   border-radius: 18px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-strong);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-inner-bg);
+  box-shadow: none;
   color: var(--text);
   cursor: pointer;
 }
 
 .log-list__item--active {
   border-color: color-mix(in srgb, var(--accent) 36%, rgba(255, 255, 255, 0.16));
-  background: color-mix(in srgb, var(--accent-soft) 62%, rgba(255, 255, 255, 0.14));
+  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
 }
 
 .log-list__item-top {

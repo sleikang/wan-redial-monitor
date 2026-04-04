@@ -255,8 +255,8 @@ onBeforeUnmount(() => {
   padding: 0 42px 0 14px;
   border: 1px solid color-mix(in srgb, var(--surface-border) 88%, rgba(255, 255, 255, 0.2));
   border-radius: 14px;
-  background: var(--glass-control-bg);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-control-bg);
+  box-shadow: none;
   color: var(--text);
   backdrop-filter: blur(22px) saturate(165%);
   cursor: pointer;
@@ -315,8 +315,8 @@ onBeforeUnmount(() => {
   list-style: none;
   border: 1px solid color-mix(in srgb, var(--surface-border) 86%, rgba(255, 255, 255, 0.18));
   border-radius: 16px;
-  background: var(--glass-panel-bg-strong);
-  box-shadow: var(--glass-surface-shadow);
+  background: var(--panel-control-bg);
+  box-shadow: none;
   backdrop-filter: blur(24px) saturate(170%);
   display: grid;
   gap: 6px;

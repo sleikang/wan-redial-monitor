@@ -338,9 +338,9 @@ function submit() {
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: transparent;
+  background: var(--panel-outer-bg);
   backdrop-filter: none;
-  box-shadow: var(--glass-surface-shadow);
+  box-shadow: none;
 }
 
 .global-settings-card__header {
@@ -421,8 +421,8 @@ function submit() {
 .secondary-button {
   padding: 8px 12px;
   color: var(--text);
-  background: var(--glass-control-bg);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-control-bg);
+  box-shadow: none;
 }
 
 .primary-button {
@@ -435,7 +435,7 @@ function submit() {
   width: 100%;
   border: 1px solid var(--surface-border);
   border-radius: 16px;
-  background: var(--glass-control-bg);
+  background: var(--panel-control-bg);
   color: var(--text);
   padding: 12px 14px;
   outline: none;

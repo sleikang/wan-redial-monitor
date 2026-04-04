@@ -353,9 +353,9 @@ onBeforeUnmount(() => {
   padding: 20px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: transparent;
+  background: var(--panel-outer-bg);
   backdrop-filter: none;
-  box-shadow: var(--glass-surface-shadow);
+  box-shadow: none;
 }
 
 .wan-settings-workspace__sidebar-header {
@@ -402,13 +402,13 @@ onBeforeUnmount(() => {
   padding: 14px;
   text-align: left;
   color: var(--text);
-  background: var(--glass-panel-bg-strong);
-  box-shadow: var(--glass-floating-shadow);
+  background: var(--panel-inner-bg);
+  box-shadow: none;
 }
 
 .wan-settings-workspace__wan--active {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--surface-border));
-  background: color-mix(in srgb, var(--glass-panel-bg-soft) 78%, var(--accent-soft));
+  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
 }
 
 .wan-settings-workspace__wan-name {
@@ -434,10 +434,10 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 8px;
   border-radius: 24px;
-  background: var(--glass-panel-bg);
+  background: var(--panel-outer-bg);
   border: 1px solid var(--surface-border);
   backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: var(--glass-floating-shadow);
+  box-shadow: none;
 }
 
 .wan-settings-workspace__tab-slot {
@@ -458,7 +458,7 @@ onBeforeUnmount(() => {
 
 .wan-settings-workspace__tab--active {
   color: var(--text);
-  background: color-mix(in srgb, var(--glass-panel-bg-soft) 78%, var(--accent-soft));
+  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
@@ -498,9 +498,9 @@ onBeforeUnmount(() => {
   padding: 8px;
   border-radius: 18px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-soft);
+  background: var(--panel-inner-bg);
   backdrop-filter: blur(20px) saturate(165%);
-  box-shadow: var(--glass-surface-shadow);
+  box-shadow: none;
 }
 
 .wan-settings-workspace__tab-menu-item {
@@ -518,7 +518,7 @@ onBeforeUnmount(() => {
 
 .wan-settings-workspace__tab-menu-item--active {
   border-color: color-mix(in srgb, var(--accent) 38%, transparent);
-  background: color-mix(in srgb, var(--glass-panel-bg-soft) 76%, var(--accent-soft));
+  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
 }
 
 .wan-settings-workspace__tab-menu-name {
