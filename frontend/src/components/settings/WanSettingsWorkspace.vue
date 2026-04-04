@@ -468,9 +468,9 @@ onBeforeUnmount(() => {
   padding: 10px 16px;
   font-weight: 700;
   color: var(--muted);
-  border: 1px solid color-mix(in srgb, var(--panel-item-border) 66%, transparent);
+  border: 0;
   background: transparent;
-  box-shadow: var(--panel-item-shadow);
+  box-shadow: none;
   transition:
     border-color 180ms ease,
     background-color 180ms ease,
@@ -481,13 +481,11 @@ onBeforeUnmount(() => {
 .wan-settings-workspace__tab--active {
   color: var(--text);
   background: var(--panel-selected-bg);
-  border-color: var(--panel-selected-border);
   box-shadow: var(--panel-selected-shadow);
 }
 
 .wan-settings-workspace__tab:hover:not(:disabled):not(.wan-settings-workspace__tab--active) {
   color: var(--text);
-  border-color: var(--panel-hover-border);
   background: var(--panel-hover-bg);
   box-shadow: var(--panel-hover-shadow);
 }

@@ -24,23 +24,25 @@
       </button>
     </div>
 
-    <div class="monitor-overview__grid">
-      <WanCard
-        v-for="wan in pagedWans"
-        :key="wan.id"
-        :wan="wan"
-        compact
-        :editable="false"
-      />
+    <div class="monitor-overview__grid-shell panel-scroll-y">
+      <div class="monitor-overview__grid">
+        <WanCard
+          v-for="wan in pagedWans"
+          :key="wan.id"
+          :wan="wan"
+          compact
+          :editable="false"
+        />
+      </div>
     </div>
 
-    <EventStream :items="streamEvents" :total-count="eventsTotal" compact :max-items="4" show-all-link />
+    <EventStream :items="streamEvents" :total-count="eventsTotal" compact :max-items="streamMaxItems" show-all-link />
   </section>
 </template>
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { t } from "../../i18n";
 import { useAppStore } from "../../stores/app";
@@ -56,11 +58,23 @@ const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const currentPage = ref(0);
+const isMobileStream = ref(false);
 const totalPages = computed(() => Math.max(Math.ceil(wans.value.length / PAGE_SIZE), 1));
 const pagedWans = computed(() =>
   wans.value.slice(currentPage.value * PAGE_SIZE, (currentPage.value + 1) * PAGE_SIZE),
 );
 const streamEvents = computed(() => events.value);
+const streamMaxItems = computed(() => (isMobileStream.value ? 2 : 4));
+
+let mobileStreamMediaQuery: MediaQueryList | null = null;
+
+function syncMobileStreamLayout() {
+  isMobileStream.value = mobileStreamMediaQuery?.matches ?? false;
+}
+
+function handleMobileStreamChange() {
+  syncMobileStreamLayout();
+}
 
 watch(
   () => wans.value.length,
@@ -68,6 +82,21 @@ watch(
     currentPage.value = Math.min(currentPage.value, totalPages.value - 1);
   },
 );
+
+onMounted(() => {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return;
+  }
+
+  mobileStreamMediaQuery = window.matchMedia("(max-width: 720px)");
+  syncMobileStreamLayout();
+  mobileStreamMediaQuery.addEventListener("change", handleMobileStreamChange);
+});
+
+onBeforeUnmount(() => {
+  mobileStreamMediaQuery?.removeEventListener("change", handleMobileStreamChange);
+  mobileStreamMediaQuery = null;
+});
 </script>
 
 <style scoped>
@@ -117,6 +146,12 @@ watch(
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   align-items: stretch;
+  align-content: start;
+}
+
+.monitor-overview__grid-shell {
+  height: clamp(320px, 46vh, 540px);
+  padding-right: 4px;
 }
 
 .monitor-overview__grid > * {
@@ -155,11 +190,19 @@ watch(
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+
+  .monitor-overview__grid-shell {
+    height: clamp(300px, 40vh, 420px);
+  }
 }
 
 @media (max-width: 560px) {
   .monitor-overview__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .monitor-overview__grid-shell {
+    height: clamp(280px, 36vh, 380px);
   }
 }
 

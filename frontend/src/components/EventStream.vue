@@ -228,4 +228,10 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+@media (max-width: 720px) {
+  .event-stream__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 </style>

@@ -107,7 +107,9 @@ const requiredLabel = computed(() => t(resolvedLocale.value, "field.required"));
   border-color: var(--panel-selected-border);
   box-shadow:
     var(--panel-selected-shadow),
+    inset 4px 0 0 color-mix(in srgb, var(--accent) 62%, white),
     0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  font-weight: 700;
 }
 
 .base-field :deep(select.field-control) {

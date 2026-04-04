@@ -53,6 +53,7 @@ describe("surface hierarchy", () => {
     const settingsWorkspace = readSource("components/settings/WanSettingsWorkspace.vue");
     const checksEditor = readSource("components/forms/ChecksEditor.vue");
     const glassSelect = readSource("components/ui/GlassSelect.vue");
+    const baseField = readSource("components/ui/BaseField.vue");
 
     expect(settingsWorkspace).toMatch(
       /\.wan-settings-workspace__tabs\s*\{[\s\S]*position:\s*relative;[\s\S]*z-index:\s*4;/,
@@ -70,6 +71,11 @@ describe("surface hierarchy", () => {
     expect(glassSelect).toMatch(
       /\.glass-select__option\s*\{[\s\S]*border:\s*1px solid var\(--panel-item-border\);[\s\S]*box-shadow:\s*var\(--panel-item-shadow\);/,
     );
+    expect(settingsWorkspace).toMatch(
+      /\.wan-settings-workspace__tab\s*\{[\s\S]*border:\s*0;/,
+    );
+    expect(baseField).toContain("inset 4px 0 0 color-mix(in srgb, var(--accent) 62%, white)");
+    expect(baseField).toContain("font-weight: 700;");
   });
 
   it("keeps long system values scrollable on desktop and limits the dashboard stream to four columns", () => {
@@ -77,6 +83,7 @@ describe("surface hierarchy", () => {
     const systemStatusPanel = readSource("components/system/SystemStatusPanel.vue");
     const interfaceDiscoveryPanel = readSource("components/system/InterfaceDiscoveryPanel.vue");
     const eventStream = readSource("components/EventStream.vue");
+    const monitorOverview = readSource("components/monitor/MonitorOverview.vue");
 
     expect(configFilePanel).toMatch(
       /\.config-list__value-scroll\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;[\s\S]*scrollbar-width:\s*none;/,
@@ -91,10 +98,20 @@ describe("surface hierarchy", () => {
       /@media\s*\(min-width:\s*1200px\)\s*\{[\s\S]*\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/,
     );
     expect(eventStream).toMatch(
+      /@media\s*\(max-width:\s*720px\)\s*\{[\s\S]*\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/,
+    );
+    expect(eventStream).toMatch(
       /\.event-stream__message\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;/,
     );
     expect(eventStream).toMatch(
       /\.event-stream__meta\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;/,
+    );
+    expect(monitorOverview).toContain('class="monitor-overview__grid-shell panel-scroll-y"');
+    expect(monitorOverview).toMatch(
+      /\.monitor-overview__grid-shell\s*\{[\s\S]*height:\s*clamp\(320px,\s*46vh,\s*540px\);[\s\S]*padding-right:\s*4px;/,
+    );
+    expect(monitorOverview).toMatch(
+      /@media\s*\(max-width:\s*560px\)\s*\{[\s\S]*\.monitor-overview__grid-shell\s*\{[\s\S]*height:\s*clamp\(280px,\s*36vh,\s*380px\);/,
     );
   });
 });

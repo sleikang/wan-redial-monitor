@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { expect, test } from "vitest";
+import { nextTick } from "vue";
+import { expect, test, vi } from "vitest";
 
 import MonitorOverview from "../monitor/MonitorOverview.vue";
 import { useAppStore } from "../../stores/app";
@@ -24,6 +25,15 @@ function createWan(id: string): WanConfig {
 }
 
 test("shows the latest four events in monitor overview and computes the remaining count from four", () => {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(max-width: 720px)" ? false : false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  });
+
   const pinia = createPinia();
   setActivePinia(pinia);
 
@@ -55,4 +65,47 @@ test("shows the latest four events in monitor overview and computes the remainin
   expect(wrapper.text()).not.toContain("event_5");
   expect(wrapper.text()).toContain("+6 more in logs");
   expect(wrapper.findAll(".event-stream__item")).toHaveLength(4);
+});
+
+test("shows the latest two events in monitor overview on mobile and computes the remaining count from two", async () => {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(max-width: 720px)",
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  });
+
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const appStore = useAppStore();
+  appStore.wans = [createWan("wan1"), createWan("wan2")];
+  appStore.events = [
+    { type: "event_1", message: "latest 1" },
+    { type: "event_2", message: "latest 2" },
+    { type: "event_3", message: "older 3" },
+  ];
+  appStore.eventsTotal = 10;
+
+  const wrapper = mount(MonitorOverview, {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        RouterLink: {
+          props: ["to"],
+          template: '<a :href="to"><slot /></a>',
+        },
+      },
+    },
+  });
+
+  await nextTick();
+
+  expect(wrapper.text()).toContain("event_1");
+  expect(wrapper.text()).toContain("event_2");
+  expect(wrapper.text()).not.toContain("event_3");
+  expect(wrapper.text()).toContain("+8 more in logs");
+  expect(wrapper.findAll(".event-stream__item")).toHaveLength(2);
 });
