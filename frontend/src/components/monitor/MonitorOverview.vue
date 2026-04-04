@@ -112,7 +112,7 @@
         gap: 12px;
         min-height: 0;
         height: 100%;
-        overflow: hidden;
+        overflow: visible;
     }
 
     .monitor-overview__pager {

@@ -153,6 +153,9 @@ test("does not use a three-row grid layout that can squeeze the WAN region into 
 
   expect(source).not.toMatch(/grid-template-rows:\s*auto\s+minmax\(0,\s*1fr\)\s+auto;/);
   expect(source).toMatch(
+    /\.monitor-overview\s*\{[\s\S]*overflow:\s*visible;/,
+  );
+  expect(source).toMatch(
     /\.monitor-overview__wan-region\s*\{[\s\S]*padding-top:\s*4px;[\s\S]*margin-top:\s*-4px;/,
   );
 });
