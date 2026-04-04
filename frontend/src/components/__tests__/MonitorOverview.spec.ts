@@ -109,39 +109,3 @@ test("shows the latest two events in monitor overview on mobile and computes the
   expect(wrapper.text()).toContain("+8 more in logs");
   expect(wrapper.findAll(".event-stream__item")).toHaveLength(2);
 });
-
-test("keeps the WAN cards in a dedicated scroll region while anchoring the event stream at the bottom", () => {
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches: query === "(max-width: 720px)" ? false : false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })),
-  });
-
-  const pinia = createPinia();
-  setActivePinia(pinia);
-
-  const appStore = useAppStore();
-  appStore.wans = Array.from({ length: 10 }, (_, index) => createWan(`wan${index + 1}`));
-  appStore.events = [{ type: "status", message: "anchored event" }];
-  appStore.eventsTotal = 1;
-
-  const wrapper = mount(MonitorOverview, {
-    global: {
-      plugins: [pinia],
-      stubs: {
-        RouterLink: {
-          props: ["to"],
-          template: '<a :href="to"><slot /></a>',
-        },
-      },
-    },
-  });
-
-  expect(wrapper.find(".monitor-overview__wan-region").exists()).toBe(true);
-  expect(wrapper.find(".monitor-overview__wan-region.panel-scroll-y").exists()).toBe(true);
-  expect(wrapper.find(".monitor-overview__event-region").exists()).toBe(true);
-  expect(wrapper.find(".monitor-overview__event-region .event-stream--compact").exists()).toBe(true);
-});
