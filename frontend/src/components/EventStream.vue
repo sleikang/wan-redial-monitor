@@ -99,9 +99,9 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 .event-stream--compact {
   grid-template-rows: auto minmax(0, 1fr);
   gap: 12px;
+  height: 136px;
   padding: 14px 16px;
   margin-top: 0;
-  min-height: 168px;
 }
 
 .event-stream__header {
@@ -156,7 +156,7 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
   padding: 0;
   list-style: none;
   overflow: hidden;
-  align-items: stretch;
+  align-items: start;
   min-height: 0;
 }
 
@@ -233,7 +233,7 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 
 @media (max-width: 720px) {
   .event-stream--compact {
-    min-height: 148px;
+    height: 128px;
   }
 
   .event-stream__list {

@@ -102,6 +102,7 @@ describe("surface hierarchy", () => {
     const interfaceDiscoveryPanel = readSource("components/system/InterfaceDiscoveryPanel.vue");
     const eventStream = readSource("components/EventStream.vue");
     const monitorOverview = readSource("components/monitor/MonitorOverview.vue");
+    const monitorView = readSource("views/MonitorView.vue");
     const wanCard = readSource("components/WanCard.vue");
 
     expect(configFilePanel).toMatch(
@@ -117,6 +118,9 @@ describe("surface hierarchy", () => {
       /\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[\s\S]*overflow:\s*hidden;/,
     );
     expect(eventStream).not.toMatch(/grid-auto-flow:\s*column;/);
+    expect(eventStream).toMatch(
+      /\.event-stream--compact\s*\{[\s\S]*height:\s*136px;/,
+    );
     expect(eventStream).toMatch(
       /@media\s*\(max-width:\s*720px\)\s*\{[\s\S]*\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(180px,\s*1fr\)\);/,
     );
@@ -134,7 +138,10 @@ describe("surface hierarchy", () => {
       /\.monitor-overview__grid\s*\{[\s\S]*align-content:\s*start;/,
     );
     expect(monitorOverview).toMatch(
-      /\.monitor-overview\s*\{[\s\S]*grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto;[\s\S]*height:\s*100%;/,
+      /\.monitor-overview\s*\{[\s\S]*align-self:\s*start;[\s\S]*grid-template-rows:\s*auto auto auto;/,
+    );
+    expect(monitorView).toMatch(
+      /\.route-view--monitor\s*\{[\s\S]*grid-template-rows:\s*auto auto;/,
     );
     expect(wanCard).not.toMatch(/\.wan-card\s*\{[\s\S]*height:\s*100%;/);
   });
