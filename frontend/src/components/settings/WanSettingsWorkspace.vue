@@ -384,11 +384,8 @@ onBeforeUnmount(() => {
   grid-auto-rows: max-content;
   min-height: 0;
   overflow: auto;
-  padding: 10px;
+  padding: 10px 0 10px 2px;
   padding-right: 4px;
-  border: 1px solid color-mix(in srgb, var(--panel-item-border) 72%, transparent);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--panel-inner-bg) 78%, transparent);
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
