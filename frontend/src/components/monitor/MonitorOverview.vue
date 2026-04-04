@@ -107,11 +107,12 @@
 
 <style scoped>
     .monitor-overview {
-        display: grid;
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        display: flex;
+        flex-direction: column;
         gap: 12px;
         min-height: 0;
         height: 100%;
+        overflow: hidden;
     }
 
     .monitor-overview__pager {
@@ -155,15 +156,14 @@
     }
 
     .monitor-overview__wan-region {
+        flex: 1 1 auto;
         min-height: 0;
-        height: 100%;
         padding-right: 4px;
-        align-self: stretch;
     }
 
     .monitor-overview__event-region {
+        flex: 0 0 auto;
         min-height: 0;
-        align-self: end;
     }
 
     .monitor-overview__grid > * {

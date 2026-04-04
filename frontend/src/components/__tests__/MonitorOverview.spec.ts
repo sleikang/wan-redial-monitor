@@ -1,5 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { nextTick } from "vue";
 import { expect, test, vi } from "vitest";
 
@@ -144,4 +146,10 @@ test("keeps the WAN cards in a dedicated scroll region while anchoring the event
   expect(wrapper.find(".monitor-overview__wan-region.panel-scroll-y").exists()).toBe(true);
   expect(wrapper.find(".monitor-overview__event-region").exists()).toBe(true);
   expect(wrapper.find(".monitor-overview__event-region .event-stream--compact").exists()).toBe(true);
+});
+
+test("does not use a three-row grid layout that can squeeze the WAN region into the event stream", () => {
+  const source = readFileSync(resolve(process.cwd(), "src/components/monitor/MonitorOverview.vue"), "utf8");
+
+  expect(source).not.toMatch(/grid-template-rows:\s*auto\s+minmax\(0,\s*1fr\)\s+auto;/);
 });
