@@ -35,18 +35,21 @@ import type {
   SystemMaintenanceAction,
   SystemMaintenanceActionId,
   SystemInterfacesResponse,
+  ThemeMode,
   WanEvent,
   WanStatus,
   SystemRuntimeMetadata,
   ToolingConfig,
 } from "../types";
 import { useLocaleStore } from "./locale";
+import { useThemeStore } from "./theme";
 
 const DEFAULT_GLOBAL: GlobalConfig = {
   event_buffer_size: 200,
   command_timeout_seconds: 20,
   default_cooldown_seconds: 60,
   locale_mode: "auto",
+  theme_mode: "auto",
   system_connection: {
     mode: "host",
     ssh: {
@@ -74,6 +77,7 @@ function cloneDefaultGlobal(): GlobalConfig {
     command_timeout_seconds: DEFAULT_GLOBAL.command_timeout_seconds,
     default_cooldown_seconds: DEFAULT_GLOBAL.default_cooldown_seconds,
     locale_mode: DEFAULT_GLOBAL.locale_mode,
+    theme_mode: DEFAULT_GLOBAL.theme_mode,
     system_connection: {
       mode: DEFAULT_GLOBAL.system_connection.mode,
       ssh: {
@@ -96,6 +100,10 @@ function cloneDefaultGlobal(): GlobalConfig {
   };
 }
 
+function normalizeThemeMode(value: ThemeMode | undefined): ThemeMode {
+  return value === "light" || value === "dark" ? value : "auto";
+}
+
 function normalizeGlobalConfig(config: Partial<GlobalConfig> | undefined): GlobalConfig {
   const defaults = cloneDefaultGlobal();
   return {
@@ -103,6 +111,7 @@ function normalizeGlobalConfig(config: Partial<GlobalConfig> | undefined): Globa
     command_timeout_seconds: config?.command_timeout_seconds ?? defaults.command_timeout_seconds,
     default_cooldown_seconds: config?.default_cooldown_seconds ?? defaults.default_cooldown_seconds,
     locale_mode: config?.locale_mode ?? defaults.locale_mode,
+    theme_mode: normalizeThemeMode(config?.theme_mode),
     system_connection: {
       mode: config?.system_connection?.mode ?? defaults.system_connection.mode,
       ssh: {
@@ -331,6 +340,7 @@ function toGlobalConfigPayload(config: AppConfigPayload["global"]): AppConfigPay
     command_timeout_seconds: config.command_timeout_seconds,
     default_cooldown_seconds: config.default_cooldown_seconds,
     locale_mode: config.locale_mode,
+    theme_mode: normalizeThemeMode(config.theme_mode),
     system_connection: {
       mode: config.system_connection.mode,
       ssh: {
@@ -702,6 +712,7 @@ export const useAppStore = defineStore("app", {
     setConfig(config: AppConfigPayload) {
       this.global = normalizeGlobalForMode(config.global);
       useLocaleStore().setLocaleMode(this.global.locale_mode ?? "auto");
+      useThemeStore().setThemeMode(this.global.theme_mode ?? "auto");
       this.wans = mergeWanRuntimeState(
         this.wans,
         config.wans.map((wan) => normalizeWanForMode(wan, this.global.system_connection.mode)),

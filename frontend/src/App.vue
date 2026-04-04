@@ -22,9 +22,11 @@ import AppNavigation from "./components/AppNavigation.vue";
 import { connectEventStream } from "./lib/stream";
 import { useAppStore } from "./stores/app";
 import { useLocaleStore } from "./stores/locale";
+import { useThemeStore } from "./stores/theme";
 
 const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
+const themeStore = useThemeStore();
 const appStore = useAppStore();
 
 let disconnectStream: (() => void) | null = null;
@@ -39,6 +41,8 @@ watchEffect(() => {
 });
 
 onMounted(() => {
+  themeStore.startSystemThemeSync();
+  themeStore.applyTheme();
   void appStore.ensureDashboardLoaded();
   appStore.setStreamStatus("connecting");
   disconnectStream = connectEventStream(
@@ -61,6 +65,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  themeStore.stopSystemThemeSync();
   disconnectStream?.();
   disconnectStream = null;
 });

@@ -80,7 +80,7 @@ async function runAction(actionId: SystemMaintenanceActionId) {
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg);
   backdrop-filter: blur(18px) saturate(160%);
   box-shadow: var(--glass-surface-shadow);
 }
@@ -123,7 +123,8 @@ async function runAction(actionId: SystemMaintenanceActionId) {
   padding: 14px 16px;
   border: 1px solid var(--surface-border);
   border-radius: 18px;
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg-strong);
+  box-shadow: var(--glass-floating-shadow);
   color: var(--muted);
   text-align: left;
   cursor: pointer;
@@ -148,8 +149,8 @@ async function runAction(actionId: SystemMaintenanceActionId) {
 .maintenance-button--supported:hover {
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--accent) 30%, var(--surface-border));
-  background: color-mix(in srgb, var(--accent-soft) 24%, rgba(255, 255, 255, 0.16));
-  box-shadow: 0 8px 18px rgba(113, 146, 198, 0.1);
+  background: color-mix(in srgb, var(--accent-soft) 18%, var(--glass-panel-bg-strong));
+  box-shadow: var(--glass-surface-shadow);
 }
 
 .maintenance-button--running,

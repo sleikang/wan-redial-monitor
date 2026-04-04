@@ -41,6 +41,7 @@ function createGlobalConfig(overrides: Partial<GlobalConfig> = {}): GlobalConfig
     command_timeout_seconds: 20,
     default_cooldown_seconds: 60,
     locale_mode: "auto",
+    theme_mode: "auto",
     system_connection: {
       mode: "host",
       ssh: {
@@ -109,6 +110,59 @@ test("saveWholeConfig only accepts config payload fields", () => {
   const store = useAppStore();
 
   expectTypeOf(store.saveWholeConfig).parameter(0).toEqualTypeOf<AppConfigPayload>();
+});
+
+test("normalizes missing theme_mode to auto", () => {
+  const store = useAppStore();
+
+  store.setConfig({
+    global: {
+      event_buffer_size: 200,
+      command_timeout_seconds: 20,
+      default_cooldown_seconds: 60,
+      locale_mode: "auto",
+      system_connection: {
+        mode: "host",
+        ssh: {
+          host: "",
+          port: 22,
+          username: "",
+          auth_type: "password",
+          password: null,
+          private_key: null,
+          passphrase: null,
+        },
+      },
+      tooling: {
+        interface_discovery: "ubus",
+        ping: "ping",
+        http: "curl",
+        restart_interface: "ubus",
+        redial: "ifup",
+      },
+    },
+    wans: [],
+  } as AppConfigPayload);
+
+  expect(store.global.theme_mode).toBe("auto");
+});
+
+test("includes theme_mode in full-config saves", async () => {
+  const store = useAppStore();
+  store.global = createGlobalConfig({ theme_mode: "auto" });
+  const nextGlobal = createGlobalConfig({ theme_mode: "dark" });
+  api.saveConfig.mockResolvedValue({
+    global: nextGlobal,
+    wans: [],
+  });
+
+  await store.saveWholeConfig({ global: nextGlobal, wans: [] });
+
+  expect(api.saveConfig).toHaveBeenCalledWith(
+    expect.objectContaining({
+      global: expect.objectContaining({ theme_mode: "dark" }),
+    }),
+  );
 });
 
 test("tracks whether the settings workspace is focused on global settings or a WAN", () => {
@@ -577,6 +631,7 @@ test("saveWholeConfig strips runtime and nested WAN fields before saving", async
         display_name: "Main WAN",
         interface_name: "wan",
         device_name: "eth0.2",
+        runtime_interface_name: null,
         check_mode: "all",
         check_interval_seconds: 10,
         failure_threshold: 3,
@@ -644,6 +699,7 @@ test("saveWholeConfig strips runtime and nested WAN fields before saving", async
         display_name: "Main WAN",
         interface_name: "wan",
         device_name: "eth0.2",
+        runtime_interface_name: null,
         check_mode: "all",
         check_interval_seconds: 10,
         failure_threshold: 3,

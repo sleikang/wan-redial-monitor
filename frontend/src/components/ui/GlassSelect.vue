@@ -253,7 +253,7 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: var(--control-height);
   padding: 0 42px 0 14px;
-  border: 1px solid color-mix(in srgb, var(--surface-border) 82%, rgba(255, 255, 255, 0.2));
+  border: 1px solid color-mix(in srgb, var(--surface-border) 88%, rgba(255, 255, 255, 0.2));
   border-radius: 14px;
   background: var(--glass-control-bg);
   box-shadow: var(--glass-floating-shadow);
@@ -315,7 +315,7 @@ onBeforeUnmount(() => {
   list-style: none;
   border: 1px solid color-mix(in srgb, var(--surface-border) 86%, rgba(255, 255, 255, 0.18));
   border-radius: 16px;
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg-strong);
   box-shadow: var(--glass-surface-shadow);
   backdrop-filter: blur(24px) saturate(170%);
   display: grid;
@@ -341,8 +341,8 @@ onBeforeUnmount(() => {
 
 .glass-select__option:hover,
 .glass-select__option--active {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.12));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--accent-soft) 28%, var(--glass-control-bg));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .glass-select__option--selected {

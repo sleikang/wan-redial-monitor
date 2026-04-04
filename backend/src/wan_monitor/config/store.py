@@ -43,6 +43,8 @@ def normalize_config_payload(raw_config: Any) -> dict[str, Any]:
 
     normalized = dict(raw_config)
     normalized["global"] = _normalize_mapping(raw_config.get("global"), default_payload["global"])
+    if normalized["global"].get("theme_mode") not in {"auto", "light", "dark"}:
+        normalized["global"]["theme_mode"] = default_payload["global"]["theme_mode"]
     try:
         SystemConnectionConfig.from_dict(normalized["global"].get("system_connection"))
     except ConfigValidationError:

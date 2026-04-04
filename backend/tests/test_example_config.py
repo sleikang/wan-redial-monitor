@@ -16,5 +16,6 @@ def test_example_config_matches_current_schema():
     assert config.global_settings.tooling.http.value == "curl"
     assert config.global_settings.tooling.restart_interface.value == "ubus"
     assert config.global_settings.command_timeout_seconds == 20
+    assert config.global_settings.theme_mode == "auto"
     assert config.wans[0].device_name == "eth0"
     assert config.wans[0].runtime_interface_name == "eth0"

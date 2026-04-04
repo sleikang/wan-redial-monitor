@@ -372,6 +372,44 @@ const appStore = useAppStore();
   );
 });
 
+test("opens the wan selector on a second wan-tab click and closes it when returning to global", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const appStore = useAppStore();
+  appStore.global = createGlobalConfig();
+  appStore.wans = [
+    createWan(),
+    createWan({
+      id: "wan-backup",
+      display_name: "Backup WAN",
+      interface_name: "wan1",
+    }),
+  ];
+  appStore.discoveredInterfaceItems = availableInterfaces;
+
+  const wrapper = mount(WanSettingsWorkspace, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  await wrapper.get('[data-settings-tab="wan"]').trigger("click");
+  await nextTick();
+  await wrapper.get('[data-settings-tab="wan"]').trigger("click");
+  await nextTick();
+
+  expect(wrapper.find(".wan-settings-workspace__tab-menu").exists()).toBe(true);
+
+  await wrapper.get('[data-settings-tab="global"]').trigger("click");
+  await nextTick();
+
+  expect(wrapper.find(".wan-settings-workspace__tab-menu").exists()).toBe(false);
+});
+
 test("updates saved device_name when the selected interface changes", async () => {
   const pinia = createPinia();
   setActivePinia(pinia);

@@ -179,7 +179,7 @@ watch(
   padding: 18px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg);
   backdrop-filter: blur(18px) saturate(160%);
   box-shadow: var(--glass-surface-shadow);
 }
@@ -322,7 +322,8 @@ watch(
   padding: 12px;
   border-radius: 18px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg-strong);
+  box-shadow: var(--glass-floating-shadow);
 }
 
 .interface-card__header {
@@ -336,7 +337,8 @@ watch(
   min-width: 28px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--glass-control-bg);
+  box-shadow: var(--glass-floating-shadow);
   text-align: center;
   font-size: 0.78rem;
   font-weight: 700;

@@ -353,7 +353,7 @@ onBeforeUnmount(() => {
   padding: 20px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg);
   backdrop-filter: blur(18px) saturate(160%);
   box-shadow: var(--glass-surface-shadow);
 }
@@ -402,7 +402,8 @@ onBeforeUnmount(() => {
   padding: 14px;
   text-align: left;
   color: var(--text);
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg-strong);
+  box-shadow: var(--glass-floating-shadow);
 }
 
 .wan-settings-workspace__wan--active {
@@ -433,7 +434,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 8px;
   border-radius: 24px;
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg);
   border: 1px solid var(--surface-border);
   backdrop-filter: blur(18px) saturate(160%);
   box-shadow: var(--glass-floating-shadow);

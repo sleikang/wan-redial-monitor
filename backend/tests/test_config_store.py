@@ -63,3 +63,22 @@ wans: []
 
     assert config.global_settings.locale_mode == "auto"
     assert repaired["global"]["locale_mode"] == "auto"
+
+
+def test_load_repairs_missing_theme_mode_with_auto(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+global:
+  event_buffer_size: 250
+  locale_mode: auto
+wans: []
+""".strip(),
+        encoding="utf-8",
+    )
+
+    config = ConfigStore.load(config_path)
+    repaired = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+
+    assert config.global_settings.theme_mode == "auto"
+    assert repaired["global"]["theme_mode"] == "auto"

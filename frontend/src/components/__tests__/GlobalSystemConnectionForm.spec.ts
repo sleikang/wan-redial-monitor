@@ -12,6 +12,7 @@ const baseGlobalConfig: GlobalConfig = {
   command_timeout_seconds: 20,
   default_cooldown_seconds: 60,
   locale_mode: "auto",
+  theme_mode: "auto",
   system_connection: {
     mode: "host",
     ssh: {
@@ -52,15 +53,15 @@ test("shows ssh fields only in ssh mode", async () => {
   expect(wrapper.text()).not.toContain("SSH host");
 
   expect(wrapper.find("select").exists()).toBe(false);
-  expect(wrapper.findAllComponents(GlassSelect)).toHaveLength(6);
+  expect(wrapper.findAllComponents(GlassSelect)).toHaveLength(7);
 
-  await wrapper.findAllComponents(GlassSelect)[1]!.vm.$emit("update:modelValue", "ssh");
+  await wrapper.findAllComponents(GlassSelect)[2]!.vm.$emit("update:modelValue", "ssh");
   await wrapper.vm.$nextTick();
 
   expect(wrapper.text()).toContain("SSH host");
-  expect(wrapper.findAllComponents(GlassSelect)).toHaveLength(8);
+  expect(wrapper.findAllComponents(GlassSelect)).toHaveLength(9);
 
-  await wrapper.findAllComponents(GlassSelect)[2]!.vm.$emit("update:modelValue", "key");
+  await wrapper.findAllComponents(GlassSelect)[3]!.vm.$emit("update:modelValue", "key");
   await wrapper.vm.$nextTick();
 
   expect(wrapper.text()).toContain("Private key");
@@ -83,16 +84,16 @@ test("submits the full tooling selection", async () => {
   });
 
   const selectsBeforeSsh = wrapper.findAllComponents(GlassSelect);
-  await selectsBeforeSsh[1]!.vm.$emit("update:modelValue", "ssh");
+  await selectsBeforeSsh[2]!.vm.$emit("update:modelValue", "ssh");
   await wrapper.vm.$nextTick();
 
   const selects = wrapper.findAllComponents(GlassSelect);
   await selects[0]!.vm.$emit("update:modelValue", "zh-CN");
-  await selects[3]!.vm.$emit("update:modelValue", "ip");
-  await selects[4]!.vm.$emit("update:modelValue", "ping");
-  await selects[5]!.vm.$emit("update:modelValue", "curl");
-  await selects[6]!.vm.$emit("update:modelValue", "ubus");
-  await selects[7]!.vm.$emit("update:modelValue", "ifup");
+  await selects[4]!.vm.$emit("update:modelValue", "ip");
+  await selects[5]!.vm.$emit("update:modelValue", "ping");
+  await selects[6]!.vm.$emit("update:modelValue", "curl");
+  await selects[7]!.vm.$emit("update:modelValue", "ubus");
+  await selects[8]!.vm.$emit("update:modelValue", "ifup");
 
   await wrapper.get("form").trigger("submit.prevent");
 
@@ -130,7 +131,7 @@ test("reset preserves a full nested global config object", async () => {
   });
 
   await wrapper.get('input[type="number"]').setValue("300");
-  await wrapper.findAllComponents(GlassSelect)[1]!.vm.$emit("update:modelValue", "ssh");
+  await wrapper.findAllComponents(GlassSelect)[2]!.vm.$emit("update:modelValue", "ssh");
   await wrapper.vm.$nextTick();
   await wrapper.get(".secondary-button").trigger("click");
   await wrapper.vm.$nextTick();
@@ -157,19 +158,19 @@ test("host mode constrains recovery tooling and ssh mode exposes ifup options", 
   });
 
   const hostSelects = wrapper.findAllComponents(GlassSelect);
-  expect(hostSelects).toHaveLength(6);
-  expect(hostSelects[5]!.props("options")).toEqual([{ value: "ubus", label: "ubus" }]);
+  expect(hostSelects).toHaveLength(7);
+  expect(hostSelects[6]!.props("options")).toEqual([{ value: "ubus", label: "ubus" }]);
 
-  await hostSelects[1]!.vm.$emit("update:modelValue", "ssh");
+  await hostSelects[2]!.vm.$emit("update:modelValue", "ssh");
   await wrapper.vm.$nextTick();
 
   const sshSelects = wrapper.findAllComponents(GlassSelect);
-  expect(sshSelects).toHaveLength(8);
-  expect(sshSelects[6]!.props("options")).toEqual([
+  expect(sshSelects).toHaveLength(9);
+  expect(sshSelects[7]!.props("options")).toEqual([
     { value: "ubus", label: "ubus" },
     { value: "ifdown_ifup", label: "ifdown / ifup" },
   ]);
-  expect(sshSelects[7]!.props("options")).toEqual([{ value: "ifup", label: "ifup" }]);
+  expect(sshSelects[8]!.props("options")).toEqual([{ value: "ifup", label: "ifup" }]);
 });
 
 test("includes locale mode in saved global settings", async () => {
@@ -193,5 +194,29 @@ test("includes locale mode in saved global settings", async () => {
 
   expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
     locale_mode: "en-US",
+  });
+});
+
+test("includes theme mode in saved global settings", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const wrapper = mount(GlobalSettingsCard, {
+    global: {
+      plugins: [pinia],
+    },
+    props: {
+      global: baseGlobalConfig,
+    },
+  });
+
+  await wrapper.findAllComponents(GlassSelect)[1]!.vm.$emit("update:modelValue", "dark");
+  await wrapper.get("form").trigger("submit.prevent");
+
+  expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
+    theme_mode: "dark",
   });
 });

@@ -164,9 +164,9 @@ const selectedEventRecoveryDetailsText = computed(() => {
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg);
   backdrop-filter: blur(16px) saturate(150%);
-  box-shadow: var(--glass-floating-shadow);
+  box-shadow: var(--glass-surface-shadow);
 }
 
 .log-detail-panel--fixed-height {
@@ -206,6 +206,7 @@ const selectedEventRecoveryDetailsText = computed(() => {
   align-content: start;
   gap: 16px;
   padding-right: 4px;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
@@ -231,7 +232,9 @@ const selectedEventRecoveryDetailsText = computed(() => {
   padding: 16px;
   border-radius: 18px;
   overflow: auto;
-  background: color-mix(in srgb, var(--glass-panel-bg-soft) 72%, rgba(12, 18, 32, 0.08));
+  background: var(--glass-panel-bg-strong);
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--glass-floating-shadow);
   color: var(--text);
   font-size: 0.84rem;
   line-height: 1.6;

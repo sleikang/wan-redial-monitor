@@ -58,6 +58,12 @@ const statusLabel = computed(() => {
 }
 
 @media (max-width: 720px) {
+  .route-view--settings {
+    contain: layout paint;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+
   .route-workspace--fill {
     overflow: hidden;
   }

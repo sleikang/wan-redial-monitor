@@ -48,6 +48,15 @@
         />
       </BaseField>
 
+      <BaseField :label="t(resolvedLocale, 'settings.global.theme')" required>
+        <GlassSelect
+          :label="t(resolvedLocale, 'settings.global.theme')"
+          :model-value="draft.theme_mode ?? 'auto'"
+          :options="themeModeOptions"
+          @update:model-value="draft.theme_mode = $event as typeof draft.theme_mode"
+        />
+      </BaseField>
+
       <BaseField :label="t(resolvedLocale, 'settings.global.connectionMode')" required>
         <GlassSelect
           data-test="connection-mode"
@@ -161,7 +170,7 @@ import { computed, reactive, watch } from "vue";
 
 import { t, type LocaleMode } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale";
-import type { GlobalConfig } from "../../types";
+import type { GlobalConfig, ThemeMode } from "../../types";
 import BaseField from "../ui/BaseField.vue";
 import GlassSelect from "../ui/GlassSelect.vue";
 
@@ -188,6 +197,14 @@ const localeModeOptions = computed(() => {
   return modes.map((mode) => ({
     value: mode,
     label: t(resolvedLocale.value, `locale.${mode}` as never),
+  }));
+});
+
+const themeModeOptions = computed(() => {
+  const modes: ThemeMode[] = ["auto", "light", "dark"];
+  return modes.map((mode) => ({
+    value: mode,
+    label: t(resolvedLocale.value, `theme.${mode}` as never),
   }));
 });
 
@@ -227,6 +244,7 @@ function applyGlobal(target: GlobalConfig, value: GlobalConfig) {
   target.command_timeout_seconds = value.command_timeout_seconds;
   target.default_cooldown_seconds = value.default_cooldown_seconds;
   target.locale_mode = value.locale_mode;
+  target.theme_mode = value.theme_mode ?? "auto";
   target.system_connection.mode = value.system_connection.mode;
   target.system_connection.ssh.host = value.system_connection.ssh.host;
   target.system_connection.ssh.port = value.system_connection.ssh.port;
@@ -248,6 +266,7 @@ function cloneGlobal(value: GlobalConfig): GlobalConfig {
     command_timeout_seconds: value.command_timeout_seconds,
     default_cooldown_seconds: value.default_cooldown_seconds,
     locale_mode: value.locale_mode,
+    theme_mode: value.theme_mode ?? "auto",
     system_connection: {
       mode: value.system_connection.mode,
       ssh: {
@@ -319,7 +338,7 @@ function submit() {
   padding: 22px;
   border-radius: 28px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg);
   backdrop-filter: blur(18px) saturate(160%);
   box-shadow: var(--glass-surface-shadow);
 }
@@ -352,9 +371,10 @@ function submit() {
   margin: 0;
   padding: 12px 14px;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--error, #d92d20) 14%, transparent);
+  background: color-mix(in srgb, var(--error, #d92d20) 12%, var(--glass-panel-bg-strong));
   color: var(--error, #d92d20);
   font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--error, #d92d20) 18%, var(--surface-border));
 }
 
 .global-settings-card__form {
@@ -364,6 +384,7 @@ function submit() {
   overflow: auto;
   align-content: start;
   padding-right: 4px;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
@@ -401,6 +422,7 @@ function submit() {
   padding: 8px 12px;
   color: var(--text);
   background: var(--glass-control-bg);
+  box-shadow: var(--glass-floating-shadow);
 }
 
 .primary-button {

@@ -106,10 +106,11 @@ const recoveryLabel = computed(() =>
 .wan-card {
   display: grid;
   gap: 16px;
+  min-width: 0;
   padding: 20px;
   border-radius: 26px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg-strong);
   backdrop-filter: blur(18px) saturate(160%);
   box-shadow: var(--glass-floating-shadow);
   transition:
@@ -168,7 +169,8 @@ const recoveryLabel = computed(() =>
   padding: 10px 14px;
   cursor: pointer;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--glass-control-bg);
+  box-shadow: var(--glass-floating-shadow);
   font-weight: 700;
 }
 
@@ -273,6 +275,7 @@ const recoveryLabel = computed(() =>
 @media (max-width: 720px) {
   .wan-card {
     gap: 12px;
+    min-width: 0;
     padding: 14px;
     border-radius: 20px;
   }

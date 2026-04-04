@@ -6,6 +6,7 @@ export type RecoveryType =
 export type SystemConnectionMode = "host" | "ssh";
 export type SshAuthType = "password" | "key";
 export type LocaleMode = "auto" | "zh-CN" | "en-US";
+export type ThemeMode = "auto" | "light" | "dark";
 export type InterfaceDiscoveryTool = "ubus" | "ip";
 export type PingTool = "ping";
 export type HttpTool = "curl";
@@ -52,6 +53,7 @@ export interface GlobalConfig {
   command_timeout_seconds: number;
   default_cooldown_seconds: number;
   locale_mode?: LocaleMode;
+  theme_mode?: ThemeMode;
   system_connection: SystemConnectionConfig;
   tooling: ToolingConfig;
 }

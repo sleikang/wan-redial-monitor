@@ -151,10 +151,10 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);
-  background: var(--glass-panel-bg-soft);
+  background: var(--glass-panel-bg);
   backdrop-filter: blur(16px) saturate(150%);
   overflow: hidden;
-  box-shadow: var(--glass-floating-shadow);
+  box-shadow: var(--glass-surface-shadow);
 }
 
 .log-list--fixed-height {
@@ -194,6 +194,7 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   min-height: 0;
   overflow: auto;
   padding-right: 4px;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
@@ -206,8 +207,9 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   text-align: left;
   padding: 14px 16px;
   border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: var(--glass-panel-bg-soft);
+  border: 1px solid var(--surface-border);
+  background: var(--glass-panel-bg-strong);
+  box-shadow: var(--glass-floating-shadow);
   color: var(--text);
   cursor: pointer;
 }

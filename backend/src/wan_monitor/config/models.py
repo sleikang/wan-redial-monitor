@@ -61,6 +61,12 @@ class LocaleMode(StrEnum):
     EN_US = "en-US"
 
 
+class ThemeMode(StrEnum):
+    AUTO = "auto"
+    LIGHT = "light"
+    DARK = "dark"
+
+
 def default_ssh_connection_payload() -> dict[str, Any]:
     return {
         "host": "",
@@ -96,6 +102,7 @@ def default_global_settings_payload() -> dict[str, Any]:
         "command_timeout_seconds": 20,
         "default_cooldown_seconds": 60,
         "locale_mode": "auto",
+        "theme_mode": "auto",
         "system_connection": default_system_connection_payload(),
         "tooling": default_tooling_payload(),
     }
@@ -372,6 +379,7 @@ class GlobalSettings:
     command_timeout_seconds: int = 20
     default_cooldown_seconds: int = 60
     locale_mode: str = "auto"
+    theme_mode: str = "auto"
     system_connection: SystemConnectionConfig = field(default_factory=SystemConnectionConfig)
     tooling: ToolingConfig = field(default_factory=ToolingConfig)
 
@@ -399,6 +407,11 @@ class GlobalSettings:
                 "global.locale_mode",
                 LocaleMode,
             ).value,
+            theme_mode=_require_enum(
+                mapping.get("theme_mode", "auto"),
+                "global.theme_mode",
+                ThemeMode,
+            ).value,
             system_connection=system_connection,
             tooling=ToolingConfig.from_dict(
                 mapping.get("tooling", {}),
@@ -412,6 +425,7 @@ class GlobalSettings:
             "command_timeout_seconds": self.command_timeout_seconds,
             "default_cooldown_seconds": self.default_cooldown_seconds,
             "locale_mode": self.locale_mode,
+            "theme_mode": self.theme_mode,
             "system_connection": self.system_connection.to_dict(),
             "tooling": self.tooling.to_dict(),
         }
@@ -721,6 +735,7 @@ def normalize_app_config_for_runtime(config: "AppConfig") -> "AppConfig":
             command_timeout_seconds=config.global_settings.command_timeout_seconds,
             default_cooldown_seconds=config.global_settings.default_cooldown_seconds,
             locale_mode=config.global_settings.locale_mode,
+            theme_mode=config.global_settings.theme_mode,
             system_connection=config.global_settings.system_connection,
             tooling=normalized_tooling,
         ),

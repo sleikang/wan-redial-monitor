@@ -3,6 +3,7 @@ global:
   command_timeout_seconds: 20
   default_cooldown_seconds: 60
   locale_mode: auto
+  theme_mode: auto
   system_connection:
     mode: host
     ssh:

@@ -9,15 +9,13 @@
     </transition>
   </Teleport>
 
-  <transition v-else name="drawer-fade">
-    <section
-      v-if="open && draft"
-      class="drawer-panel drawer-panel--inline"
-      :aria-label="t(resolvedLocale, 'drawer.aria')"
-    >
-      <DrawerContent />
-    </section>
-  </transition>
+  <section
+    v-else-if="open && draft"
+    class="drawer-panel drawer-panel--inline"
+    :aria-label="t(resolvedLocale, 'drawer.aria')"
+  >
+    <DrawerContent />
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -372,8 +370,11 @@ const DrawerContent = defineComponent({
   padding: 16px;
   border: 1px solid var(--surface-border);
   border-radius: 28px;
-  background: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 18px 50px rgba(16, 33, 63, 0.08);
+  background: var(--glass-panel-bg);
+  backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: var(--glass-surface-shadow);
+  isolation: isolate;
+  contain: layout paint;
 }
 
 :deep(.drawer-panel__content) {
@@ -468,6 +469,8 @@ const DrawerContent = defineComponent({
   overflow: auto;
   align-content: start;
   padding-right: 4px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
 }
@@ -515,6 +518,16 @@ const DrawerContent = defineComponent({
     width: 100%;
     border-left: 0;
     border-top: 1px solid var(--surface-border);
+  }
+
+  .drawer-panel--inline {
+    padding: 14px;
+    border-radius: 22px;
+    backdrop-filter: none;
+    background: var(--glass-panel-bg-soft);
+    box-shadow: var(--glass-floating-shadow);
+    transform: translateZ(0);
+    backface-visibility: hidden;
   }
 
   :deep(.drawer-panel__header),

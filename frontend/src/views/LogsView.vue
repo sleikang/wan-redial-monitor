@@ -178,15 +178,22 @@ watch(selectedEventKey, (value) => {
 }
 
 @media (max-width: 720px) {
+  .route-view--logs {
+    contain: layout paint;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+
   .logs-mobile-switcher {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
     padding: 8px;
     border-radius: 24px;
-    background: rgba(255, 255, 255, 0.16);
+    background: var(--glass-panel-bg-soft);
     border: 1px solid var(--surface-border);
     backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: var(--glass-floating-shadow);
   }
 
   .logs-mobile-switcher__tab {
@@ -209,7 +216,7 @@ watch(selectedEventKey, (value) => {
 
   .logs-mobile-switcher__tab--active {
     color: var(--text);
-    background: rgba(255, 255, 255, 0.22);
+    background: color-mix(in srgb, var(--glass-panel-bg-strong) 78%, var(--accent-soft));
     border-color: color-mix(in srgb, var(--accent) 40%, transparent);
   }
 

@@ -2,7 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from wan_monitor.config.models import AppConfig, IpRegexMode, RecoveryType, build_default_wan_config
+from wan_monitor.config.models import (
+    AppConfig,
+    ConfigValidationError,
+    IpRegexMode,
+    RecoveryType,
+    build_default_wan_config,
+    default_ssh_connection_payload,
+    default_tooling_payload,
+)
 from wan_monitor.config.store import ConfigStore
 
 
@@ -182,6 +190,43 @@ wans:
     saved = ConfigStore.load(output_path)
     assert saved.wans[0].device_name == "eth0"
     assert saved.wans[0].runtime_interface_name == "pppoe-wan"
+
+
+def test_global_config_accepts_theme_mode_light() -> None:
+    config = AppConfig.from_dict(
+        {
+            "global": {
+                "event_buffer_size": 200,
+                "command_timeout_seconds": 20,
+                "default_cooldown_seconds": 60,
+                "locale_mode": "auto",
+                "theme_mode": "light",
+                "system_connection": {"mode": "host", "ssh": default_ssh_connection_payload()},
+                "tooling": default_tooling_payload(),
+            },
+            "wans": [],
+        }
+    )
+
+    assert config.global_settings.theme_mode == "light"
+
+
+def test_global_config_rejects_unknown_theme_mode() -> None:
+    with pytest.raises(ConfigValidationError, match="global.theme_mode"):
+        AppConfig.from_dict(
+            {
+                "global": {
+                    "event_buffer_size": 200,
+                    "command_timeout_seconds": 20,
+                    "default_cooldown_seconds": 60,
+                    "locale_mode": "auto",
+                    "theme_mode": "sepia",
+                    "system_connection": {"mode": "host", "ssh": default_ssh_connection_payload()},
+                    "tooling": default_tooling_payload(),
+                },
+                "wans": [],
+            }
+        )
 
 
 

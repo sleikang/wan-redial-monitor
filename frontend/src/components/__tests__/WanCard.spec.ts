@@ -161,3 +161,42 @@ test("shows recovery attempts in the current event buffer window", () => {
 
   expect(wrapper.text()).toContain("12");
 });
+
+test("keeps compact detail cards in two columns and scrolls long values", () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const wrapper = mount(WanCard, {
+    global: {
+      plugins: [pinia],
+    },
+    props: {
+      compact: true,
+      wan: {
+        id: "wan-main",
+        enabled: true,
+        display_name: "Main WAN",
+        interface_name: "wan",
+        check_interval_seconds: 10,
+        failure_threshold: 3,
+        cooldown_seconds: 60,
+        checks: [],
+        recovery: {
+          type: "redial",
+          delay_seconds: 3,
+        },
+        current_ip: "123.123.123.123/very/long/value",
+        consecutive_failures: 1,
+        recovery_attempts_in_window: 2,
+        running: true,
+      } as never,
+    },
+  });
+
+  expect(wrapper.find(".wan-card__details").exists()).toBe(true);
+  expect(wrapper.find(".wan-card__value-scroll").exists()).toBe(true);
+  expect(wrapper.classes()).toContain("wan-card--compact");
+});
