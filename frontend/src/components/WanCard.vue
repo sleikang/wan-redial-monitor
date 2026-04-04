@@ -107,7 +107,6 @@ const recoveryLabel = computed(() =>
   display: grid;
   gap: 16px;
   min-width: 0;
-  height: 100%;
   padding: 20px;
   border-radius: 26px;
   border: 1px solid var(--surface-border);

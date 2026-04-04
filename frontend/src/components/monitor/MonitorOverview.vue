@@ -147,20 +147,16 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   align-items: stretch;
-  align-content: stretch;
-  grid-auto-rows: minmax(0, 1fr);
-  min-height: 100%;
+  align-content: start;
 }
 
 .monitor-overview__grid-shell {
   min-height: 0;
-  height: 100%;
   padding-right: 4px;
 }
 
 .monitor-overview__grid > * {
   min-width: 0;
-  height: 100%;
 }
 
 .monitor-overview :deep(.event-stream) {

@@ -102,6 +102,7 @@ describe("surface hierarchy", () => {
     const interfaceDiscoveryPanel = readSource("components/system/InterfaceDiscoveryPanel.vue");
     const eventStream = readSource("components/EventStream.vue");
     const monitorOverview = readSource("components/monitor/MonitorOverview.vue");
+    const wanCard = readSource("components/WanCard.vue");
 
     expect(configFilePanel).toMatch(
       /\.config-list__value-scroll\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;[\s\S]*scrollbar-width:\s*none;/,
@@ -113,8 +114,9 @@ describe("surface hierarchy", () => {
       /\.system-panel__value-scroll\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;[\s\S]*scrollbar-width:\s*none;/,
     );
     expect(eventStream).toMatch(
-      /\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,\s*minmax\(240px,\s*1fr\)\);[\s\S]*overflow-x:\s*auto;/,
+      /\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);[\s\S]*overflow:\s*hidden;/,
     );
+    expect(eventStream).not.toMatch(/grid-auto-flow:\s*column;/);
     expect(eventStream).toMatch(
       /@media\s*\(max-width:\s*720px\)\s*\{[\s\S]*\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(180px,\s*1fr\)\);/,
     );
@@ -126,14 +128,15 @@ describe("surface hierarchy", () => {
     );
     expect(monitorOverview).toContain('class="monitor-overview__grid-shell panel-scroll-y"');
     expect(monitorOverview).toMatch(
-      /\.monitor-overview__grid-shell\s*\{[\s\S]*min-height:\s*0;[\s\S]*height:\s*100%;[\s\S]*padding-right:\s*4px;/,
+      /\.monitor-overview__grid-shell\s*\{[\s\S]*min-height:\s*0;[\s\S]*padding-right:\s*4px;/,
     );
     expect(monitorOverview).toMatch(
-      /\.monitor-overview__grid\s*\{[\s\S]*align-content:\s*stretch;[\s\S]*grid-auto-rows:\s*minmax\(0,\s*1fr\);/,
+      /\.monitor-overview__grid\s*\{[\s\S]*align-content:\s*start;/,
     );
     expect(monitorOverview).toMatch(
       /\.monitor-overview\s*\{[\s\S]*grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto;[\s\S]*height:\s*100%;/,
     );
+    expect(wanCard).not.toMatch(/\.wan-card\s*\{[\s\S]*height:\s*100%;/);
   });
 
   it("keeps the mobile logs tab active state visibly selected", () => {

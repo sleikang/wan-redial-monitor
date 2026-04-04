@@ -97,9 +97,11 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 }
 
 .event-stream--compact {
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 12px;
   padding: 14px 16px;
   margin-top: 0;
+  min-height: 168px;
 }
 
 .event-stream__header {
@@ -148,34 +150,14 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 
 .event-stream__list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(240px, 1fr));
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(240px, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: hidden;
   align-items: stretch;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
-}
-
-.event-stream__list::-webkit-scrollbar {
-  height: 10px;
-}
-
-.event-stream__list::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.event-stream__list::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
-  background-clip: padding-box;
+  min-height: 0;
 }
 
 .event-stream__item {
@@ -192,7 +174,7 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 
 .event-stream--compact .event-stream__item {
   padding: 12px 14px;
-  min-height: 92px;
+  min-height: 0;
 }
 
 .event-stream__item-top {
@@ -250,9 +232,12 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 }
 
 @media (max-width: 720px) {
+  .event-stream--compact {
+    min-height: 148px;
+  }
+
   .event-stream__list {
     grid-template-columns: repeat(2, minmax(180px, 1fr));
-    grid-auto-columns: minmax(180px, 1fr);
   }
 }
 </style>
