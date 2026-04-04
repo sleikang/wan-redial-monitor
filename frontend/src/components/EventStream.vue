@@ -99,7 +99,7 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 .event-stream--compact {
   grid-template-rows: auto minmax(0, 1fr);
   gap: 12px;
-  height: 168px;
+  height: 175px;
   padding: 14px 16px;
   margin-top: 0;
 }
@@ -232,10 +232,6 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 }
 
 @media (max-width: 720px) {
-  .event-stream--compact {
-    height: 156px;
-  }
-
   .event-stream__list {
     grid-template-columns: repeat(2, minmax(180px, 1fr));
   }
