@@ -68,7 +68,7 @@ test("shows loaded and filtered event totals from backend metadata in the summar
 
   expect(wrapper.find(".log-list__header").text()).toContain("Event list");
   expect(wrapper.find(".log-list__header").text()).toContain("Loaded 2 / Filtered 400");
-  expect(wrapper.find(".log-list__footer-slot").text()).not.toContain("Limit");
+  expect(wrapper.find(".log-list__footer-slot").exists()).toBe(false);
   expect(wrapper.get("h2").attributes("style") ?? "").toContain("margin: 0");
 });
 
@@ -96,7 +96,7 @@ test("resets the event list title margin so it aligns with the detail panel head
   expect(headingStyle.marginBottom).toBe("0px");
 });
 
-test("keeps a reserved footer slot so list height stays aligned with the detail panel", () => {
+test("removes the reserved footer slot and shows a header status icon instead", () => {
   const pinia = createPinia();
   setActivePinia(pinia);
 
@@ -107,6 +107,8 @@ test("keeps a reserved footer slot so list height stays aligned with the detail 
   appStore.events = [{ type: "event-1", timestamp: "2026-04-03T09:00:00Z" } as never];
   appStore.eventsFilteredTotal = 1;
   appStore.eventsHasNext = false;
+  appStore.eventsHasPrevious = false;
+  appStore.eventsLoadingMore = true;
 
   const logsStore = useLogsStore();
   logsStore.selectEvent(appStore.events[0]);
@@ -118,8 +120,42 @@ test("keeps a reserved footer slot so list height stays aligned with the detail 
   });
 
   expect(wrapper.find(".log-list--fixed-height").exists()).toBe(true);
-  expect(wrapper.find(".log-list__footer-slot").exists()).toBe(true);
+  expect(wrapper.find(".log-list__footer-slot").exists()).toBe(false);
+  expect(wrapper.find(".log-list__status-indicator").exists()).toBe(true);
+  expect(wrapper.find(".log-list__status-indicator").attributes("data-status")).toBe("loading");
   expect(wrapper.find(".log-list").attributes("class")).toContain("log-list");
+});
+
+test("shows an edge status icon when the list is at the newest edge with no previous page", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const appStore = useAppStore();
+  appStore.setEvents([{ type: "event-1", timestamp: "2026-04-03T09:00:00Z" } as never]);
+  appStore.eventsHasPrevious = false;
+  appStore.eventsHasNext = true;
+  appStore.eventsWindowStart = 0;
+
+  const logsStore = useLogsStore();
+  logsStore.selectEvent(appStore.events[0]);
+
+  const wrapper = mount(LogList, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  const container = wrapper.get(".log-list__items");
+  Object.defineProperty(container.element, "scrollTop", { value: 0, configurable: true, writable: true });
+  Object.defineProperty(container.element, "clientHeight", { value: 200, configurable: true });
+  Object.defineProperty(container.element, "scrollHeight", { value: 760, configurable: true });
+
+  await container.trigger("scroll");
+
+  expect(wrapper.find(".log-list__status-indicator").attributes("data-status")).toBe("edge-start");
 });
 
 test("requests the previous event page when scrolled near the top", async () => {

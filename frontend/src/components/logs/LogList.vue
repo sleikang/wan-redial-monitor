@@ -2,9 +2,19 @@
   <section class="log-list log-list--fixed-height" aria-label="Event list">
     <div class="log-list__header">
       <h2 style="margin: 0">{{ t(resolvedLocale, "logs.list.title") }}</h2>
-      <p class="log-list__summary">
-        {{ t(resolvedLocale, "logs.list.summary", { loaded: events.length, total: eventsFilteredTotal }) }}
-      </p>
+      <div class="log-list__header-meta">
+        <p class="log-list__summary">
+          {{ t(resolvedLocale, "logs.list.summary", { loaded: events.length, total: eventsFilteredTotal }) }}
+        </p>
+        <span
+          v-if="statusIndicator"
+          class="log-list__status-indicator"
+          :class="`log-list__status-indicator--${statusIndicator}`"
+          :data-status="statusIndicator"
+          :aria-label="statusIndicatorLabel"
+          :title="statusIndicatorLabel"
+        ></span>
+      </div>
     </div>
 
     <p v-if="filteredEvents.length === 0" class="log-list__empty">
@@ -12,9 +22,6 @@
     </p>
 
     <ul v-else ref="listRef" class="log-list__items" @scroll="onScroll">
-      <li v-if="eventsLoadingPrevious" class="log-list__window-status">
-        {{ t(resolvedLocale, "logs.list.loadingPrevious") }}
-      </li>
       <li v-for="item in annotatedFilteredEvents" :key="item.key">
         <button
           type="button"
@@ -41,13 +48,6 @@
       </li>
       <li ref="loadMoreRef" class="log-list__load-more-sentinel" aria-hidden="true"></li>
     </ul>
-
-    <div class="log-list__footer-slot">
-      <p class="log-list__footer">
-        <span v-if="eventsLoadingMore">{{ t(resolvedLocale, "logs.list.loadingMore") }}</span>
-        <span v-else-if="!eventsHasNext && filteredEvents.length > 0">{{ t(resolvedLocale, "logs.list.end") }}</span>
-      </p>
-    </div>
   </section>
 </template>
 
@@ -88,6 +88,8 @@ const listRef = ref<HTMLElement | null>(null);
 const loadMoreRef = ref<HTMLElement | null>(null);
 let loadMoreObserver: IntersectionObserver | null = null;
 const prependAnchor = ref<{ key: string; top: number } | null>(null);
+const isNearTop = ref(true);
+const isNearBottom = ref(false);
 const annotatedFilteredEvents = computed(() =>
   filteredEvents.value.map((event) => ({
     event,
@@ -97,6 +99,43 @@ const annotatedFilteredEvents = computed(() =>
 const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLocale.value, "logs.list.fallback");
 const eventWanLabel = (event: WanEvent) => event.wan_display_name ?? event.wan_id ?? null;
 const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.timestamp) ?? event.timestamp ?? null;
+const statusIndicator = computed<"loading" | "edge-start" | "edge-end" | null>(() => {
+  if (eventsLoadingMore.value || eventsLoadingPrevious.value) {
+    return "loading";
+  }
+
+  if (filteredEvents.value.length === 0) {
+    return null;
+  }
+
+  if (isNearTop.value && !eventsHasPrevious.value) {
+    return "edge-start";
+  }
+
+  if (isNearBottom.value && !eventsHasNext.value) {
+    return "edge-end";
+  }
+
+  return null;
+});
+const statusIndicatorLabel = computed(() => {
+  switch (statusIndicator.value) {
+    case "loading":
+      return t(resolvedLocale.value, "logs.list.status.loading");
+    case "edge-start":
+      return t(resolvedLocale.value, "logs.list.status.top");
+    case "edge-end":
+      return t(resolvedLocale.value, "logs.list.status.bottom");
+    default:
+      return "";
+  }
+});
+
+function updateScrollEdgeState(element: HTMLElement) {
+  const distanceToBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+  isNearTop.value = element.scrollTop < 8;
+  isNearBottom.value = distanceToBottom < 8;
+}
 
 function findVisibleAnchor() {
   const container = listRef.value;
@@ -143,6 +182,7 @@ function syncViewportAtLiveEdge() {
     return;
   }
 
+  updateScrollEdgeState(container);
   const distanceToBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
   const isDescending = eventFilters.value.sort === "desc";
   const isAtLiveEdge = isDescending
@@ -153,6 +193,7 @@ function syncViewportAtLiveEdge() {
 
 function onScroll(event: Event) {
   const element = event.target as HTMLElement;
+  updateScrollEdgeState(element);
   if (element.scrollTop < 96 && eventsHasPrevious.value && !eventsLoadingPrevious.value) {
     prependAnchor.value = findVisibleAnchor();
     void appStore.loadPreviousEvents().then(() => {
@@ -245,7 +286,7 @@ watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
 }
 
 .log-list--fixed-height {
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   max-height: none;
@@ -259,14 +300,78 @@ watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
   gap: 12px;
 }
 
+.log-list__header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .log-list__summary,
 .log-list__empty,
-.log-list__footer,
-.log-list__window-status,
 .log-list__meta,
 .log-list__message {
   margin: 0;
   color: var(--muted);
+}
+
+.log-list__status-indicator {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  border: 1px solid var(--panel-item-border);
+  background: var(--panel-control-bg);
+  box-shadow: var(--panel-item-shadow);
+}
+
+.log-list__status-indicator::before,
+.log-list__status-indicator::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.log-list__status-indicator--loading::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-top-color: var(--accent);
+  animation: log-list-spin 720ms linear infinite;
+}
+
+.log-list__status-indicator--edge-start::before,
+.log-list__status-indicator--edge-end::before {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+}
+
+.log-list__status-indicator--edge-start::before {
+  transform: rotate(-135deg);
+  top: 6px;
+}
+
+.log-list__status-indicator--edge-start::after {
+  width: 8px;
+  height: 2px;
+  background: color-mix(in srgb, var(--muted) 88%, transparent);
+  top: 4px;
+}
+
+.log-list__status-indicator--edge-end::before {
+  transform: rotate(45deg);
+  bottom: 6px;
+}
+
+.log-list__status-indicator--edge-end::after {
+  width: 8px;
+  height: 2px;
+  background: color-mix(in srgb, var(--muted) 88%, transparent);
+  bottom: 4px;
 }
 
 .log-list__items {
@@ -345,21 +450,6 @@ watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
   font-size: 0.84rem;
 }
 
-.log-list__window-status {
-  padding: 4px 0 2px;
-  font-size: 0.82rem;
-  text-align: center;
-}
-
-.log-list__footer-slot {
-  min-height: 1.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 0 16px 0.25rem;
-}
-
 .log-list__load-more-sentinel {
   height: 1px;
   list-style: none;
@@ -380,13 +470,19 @@ watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
   background-clip: padding-box;
 }
 
+@keyframes log-list-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (max-width: 720px) {
   .log-list__header {
     align-items: flex-start;
-  }
-
-  .log-list__footer-slot {
-    flex-wrap: wrap;
   }
 }
 </style>

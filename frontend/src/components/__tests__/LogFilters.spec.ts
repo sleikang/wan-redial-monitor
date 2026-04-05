@@ -198,3 +198,10 @@ test("uses the desktop filter layout with the header spanning two control rows",
   expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__top-controls\s*\{[\s\S]*grid-area:\s*top;/);
   expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-area:\s*bottom;/);
 });
+
+test("uses a single-column mobile filter layout below the logs mobile breakpoint", () => {
+  const source = readFileSync(resolve(__dirname, "../logs/LogFilters.vue"), "utf8");
+
+  expect(source).toMatch(/@media\s*\(max-width:\s*1260px\)\s*\{[\s\S]*\.log-filters__top-controls,\s*[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-template-columns:\s*1fr;/);
+  expect(source).not.toMatch(/@media\s*\(max-width:\s*1260px\)\s*\{[\s\S]*\.log-filters__top-controls,\s*[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/);
+});

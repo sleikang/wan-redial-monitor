@@ -272,7 +272,7 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
   .log-filters__desktop-layout,
   .log-filters__top-controls,
   .log-filters__bottom-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     overflow: auto;
     align-content: start;
     padding-right: 4px;
@@ -308,14 +308,6 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
     background-clip: padding-box;
-  }
-}
-
-@media (max-width: 920px) {
-  .log-filters__desktop-layout,
-  .log-filters__top-controls,
-  .log-filters__bottom-controls {
-    grid-template-columns: 1fr;
   }
 }
 </style>

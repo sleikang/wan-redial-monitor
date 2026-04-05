@@ -156,5 +156,5 @@ test("uses a fixed-height scroll body for long event details", () => {
 
   expect(wrapper.find(".log-detail-panel--fixed-height").exists()).toBe(true);
   expect(wrapper.find(".log-detail-panel__body").exists()).toBe(true);
-  expect(wrapper.find(".log-detail-panel__footer-spacer").exists()).toBe(true);
+  expect(wrapper.find(".log-detail-panel__footer-spacer").exists()).toBe(false);
 });

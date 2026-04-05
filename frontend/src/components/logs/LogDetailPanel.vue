@@ -60,8 +60,6 @@
         <pre>{{ payload }}</pre>
       </section>
     </div>
-
-    <div class="log-detail-panel__footer-spacer" aria-hidden="true"></div>
   </section>
 </template>
 
@@ -170,7 +168,7 @@ const selectedEventRecoveryDetailsText = computed(() => {
 }
 
 .log-detail-panel--fixed-height {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   max-height: none;
@@ -257,7 +255,4 @@ const selectedEventRecoveryDetailsText = computed(() => {
   background-clip: padding-box;
 }
 
-.log-detail-panel__footer-spacer {
-  min-height: 1.5rem;
-}
 </style>
