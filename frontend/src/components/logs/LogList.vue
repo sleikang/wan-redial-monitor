@@ -274,7 +274,6 @@ watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
 <style scoped>
 .log-list {
   display: grid;
-  gap: 16px;
   align-content: start;
   padding: 18px;
   border-radius: 24px;
@@ -298,6 +297,7 @@ watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
+  margin-bottom: 16px;
 }
 
 .log-list__header-meta {
