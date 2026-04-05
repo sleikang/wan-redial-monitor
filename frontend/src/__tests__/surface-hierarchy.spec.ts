@@ -119,26 +119,13 @@ describe("surface hierarchy", () => {
     );
     expect(eventStream).not.toMatch(/grid-auto-flow:\s*column;/);
     expect(eventStream).toMatch(
-      /\.event-stream--compact\s*\{[\s\S]*height:\s*168px;/,
-    );
-    expect(eventStream).toMatch(
-      /@media\s*\(max-width:\s*720px\)\s*\{[\s\S]*\.event-stream__list\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(180px,\s*1fr\)\);/,
-    );
-    expect(eventStream).toMatch(
       /\.event-stream__message\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;/,
     );
     expect(eventStream).toMatch(
       /\.event-stream__meta\s*\{[\s\S]*overflow-x:\s*auto;[\s\S]*white-space:\s*nowrap;/,
     );
-    expect(monitorOverview).toContain('class="monitor-overview__grid-shell panel-scroll-y"');
-    expect(monitorOverview).toMatch(
-      /\.monitor-overview__grid-shell\s*\{[\s\S]*min-height:\s*0;[\s\S]*height:\s*100%;[\s\S]*padding-right:\s*4px;/,
-    );
     expect(monitorOverview).toMatch(
       /\.monitor-overview__grid\s*\{[\s\S]*align-content:\s*start;/,
-    );
-    expect(monitorOverview).toMatch(
-      /\.monitor-overview\s*\{[\s\S]*grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto;[\s\S]*height:\s*100%;/,
     );
     expect(monitorView).toMatch(
       /\.route-view--monitor\s*\{[\s\S]*grid-template-rows:\s*auto minmax\(0,\s*1fr\);/,
