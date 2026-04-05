@@ -162,4 +162,14 @@ describe("surface hierarchy", () => {
       /\.logs-mobile-switcher__tab--active\s*\{[\s\S]*box-shadow:\s*var\(--panel-selected-shadow\);/,
     );
   });
+
+  it("keeps desktop log panels shrinkable so the right border does not overflow the workspace", () => {
+    const logList = readSource("components/logs/LogList.vue");
+    const logDetailPanel = readSource("components/logs/LogDetailPanel.vue");
+    const logsView = readSource("views/LogsView.vue");
+
+    expect(logList).toMatch(/\.log-list\s*\{[\s\S]*min-width:\s*0;/);
+    expect(logDetailPanel).toMatch(/\.log-detail-panel\s*\{[\s\S]*min-width:\s*0;/);
+    expect(logsView).toMatch(/\.logs-desktop-layout\s*\{[\s\S]*min-width:\s*0;/);
+  });
 });

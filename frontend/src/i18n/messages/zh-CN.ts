@@ -228,7 +228,7 @@ const zhCN: Record<keyof typeof enUS, string> = {
   "logs.filters.outcome.error": "错误",
   "logs.filters.type": "事件类型",
   "logs.filters.type.all": "全部类型",
-  "logs.filters.clear": "清除筛选",
+  "logs.filters.clear": "重置",
   "logs.list.title": "事件列表",
   "logs.list.summary": "加载 {loaded} / 筛选 {total}",
   "logs.list.limitLabel": "限制",

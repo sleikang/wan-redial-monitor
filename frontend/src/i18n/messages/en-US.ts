@@ -25,7 +25,7 @@ const enUS = {
   "logs.filters.sort": "Sort",
   "logs.filters.sort.desc": "Newest first",
   "logs.filters.sort.asc": "Oldest first",
-  "logs.filters.clear": "Clear filters",
+  "logs.filters.clear": "Reset",
   "logs.list.title": "Event list",
   "logs.list.summary": "Loaded {loaded} / Filtered {total}",
   "logs.list.limitLabel": "Limit",

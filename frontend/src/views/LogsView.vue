@@ -175,6 +175,7 @@ watch(selectedEventKey, (value) => {
   display: grid;
   gap: var(--compact-gap);
   min-height: 0;
+  min-width: 0;
 }
 
 @media (max-width: 1260px) {
