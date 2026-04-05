@@ -187,12 +187,14 @@ test("updates filters through the controls and reloads the filtered event page f
   wrapper.unmount();
 });
 
-test("uses the split desktop filter layout with search and outcome beside the header", () => {
+test("uses the desktop filter layout with the header spanning two control rows", () => {
   const source = readFileSync(resolve(__dirname, "../logs/LogFilters.vue"), "utf8");
 
+  expect(source).toContain('class="log-filters__desktop-layout"');
   expect(source).toContain('class="log-filters__top-controls"');
   expect(source).toContain('class="log-filters__bottom-controls"');
-  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__top\s*\{[\s\S]*grid-template-columns:\s*minmax\(180px,\s*0\.72fr\)\s*minmax\(0,\s*1fr\);/);
-  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__top-controls\s*\{[\s\S]*grid-template-columns:\s*minmax\(240px,\s*1\.3fr\)\s*minmax\(180px,\s*0\.78fr\);/);
-  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__desktop-layout\s*\{[\s\S]*grid-template-columns:\s*minmax\(220px,\s*0\.72fr\)\s*minmax\(0,\s*1fr\);[\s\S]*grid-template-areas:[\s\S]*"header top"[\s\S]*"header bottom"/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__header\s*\{[\s\S]*grid-area:\s*header;/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__top-controls\s*\{[\s\S]*grid-area:\s*top;/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-area:\s*bottom;/);
 });
