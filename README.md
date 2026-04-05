@@ -12,6 +12,12 @@ It is designed to run as a Docker container with:
 - persistent YAML config storage
 - a built-in web console on `http://<device>:8080` by default
 
+## Interface
+<img width="3824" height="1896" alt="image" src="https://github.com/user-attachments/assets/f20cb641-f2a8-493c-9934-08c2abc133e3" />
+<img width="3824" height="1896" alt="image" src="https://github.com/user-attachments/assets/1ba0940b-2ac3-4f7a-aae0-806b087ea427" />
+<img width="984" height="1730" alt="image" src="https://github.com/user-attachments/assets/66b5d272-be71-42c5-978d-c23505884606" />
+<img width="984" height="1730" alt="image" src="https://github.com/user-attachments/assets/bf532c80-8f49-4f6b-b968-2a48caae72a5" />
+
 ## Deployment Modes
 
 The application now supports two execution modes for system commands:

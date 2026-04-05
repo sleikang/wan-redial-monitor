@@ -12,6 +12,12 @@ WAN Redial Monitor 是一个面向 OpenWrt 设备的 `Sanic + Vue` 应用，用�
 - 持久化 YAML 配置存储
 - 内置 Web 控制台，默认访问地址为 `http://<设备地址>:8080`
 
+## 界面
+<img width="3824" height="1896" alt="image" src="https://github.com/user-attachments/assets/f20cb641-f2a8-493c-9934-08c2abc133e3" />
+<img width="3824" height="1896" alt="image" src="https://github.com/user-attachments/assets/1ba0940b-2ac3-4f7a-aae0-806b087ea427" />
+<img width="984" height="1730" alt="image" src="https://github.com/user-attachments/assets/66b5d272-be71-42c5-978d-c23505884606" />
+<img width="984" height="1730" alt="image" src="https://github.com/user-attachments/assets/bf532c80-8f49-4f6b-b968-2a48caae72a5" />
+
 ## 部署模式
 
 应用现在支持两种系统命令执行模式：
