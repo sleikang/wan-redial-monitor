@@ -46,6 +46,16 @@
         />
       </label>
 
+      <label class="log-filters__field">
+        <span>{{ t(resolvedLocale, "logs.list.limitLabel") }}</span>
+        <GlassSelect
+          :label="t(resolvedLocale, 'logs.list.limitLabel')"
+          :model-value="cacheLimit"
+          :options="cacheLimitOptions"
+          @update:model-value="onCacheLimitChange"
+        />
+      </label>
+
       <button type="button" class="log-filters__clear" @click="clearFilters">
         {{ t(resolvedLocale, "logs.filters.clear") }}
       </button>
@@ -68,7 +78,7 @@ const { resolvedLocale } = storeToRefs(localeStore);
 
 const appStore = useAppStore();
 const logsStore = useLogsStore();
-const { search, outcomeFilter, sortOrder, typeFilter } = storeToRefs(logsStore);
+const { search, outcomeFilter, sortOrder, typeFilter, cacheLimit } = storeToRefs(logsStore);
 const { eventTypes } = storeToRefs(logsStore);
 const outcomeOptions = computed(() => [
   { value: "all", label: t(resolvedLocale.value, "logs.filters.outcome.all") },
@@ -83,6 +93,11 @@ const sortOptions = computed(() => [
   { value: "desc", label: t(resolvedLocale.value, "logs.filters.sort.desc") },
   { value: "asc", label: t(resolvedLocale.value, "logs.filters.sort.asc") },
 ]);
+const cacheLimitOptions = [
+  { value: "200", label: "200" },
+  { value: "500", label: "500" },
+  { value: "1000", label: "1000" },
+];
 
 const clearFilters = logsStore.clearFilters;
 const onOutcomeFilterChange = (value: string) => {
@@ -93,6 +108,19 @@ const onTypeFilterChange = (value: string) => {
 };
 const onSortOrderChange = (value: string) => {
   sortOrder.value = value as typeof sortOrder.value;
+};
+const onCacheLimitChange = (value: string) => {
+  if (value !== "200" && value !== "500" && value !== "1000") {
+    return;
+  }
+
+  logsStore.setCacheLimit(value);
+  void appStore.loadEventsPage(null, {
+    search: search.value.trim(),
+    outcome: outcomeFilter.value,
+    type: typeFilter.value,
+    sort: sortOrder.value,
+  });
 };
 
 watch([search, outcomeFilter, typeFilter, sortOrder], () => {
@@ -131,7 +159,7 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
 
 .log-filters__controls {
   display: grid;
-  grid-template-columns: minmax(220px, 1.35fr) repeat(3, minmax(148px, 0.82fr)) minmax(136px, auto);
+  grid-template-columns: minmax(220px, 1.35fr) repeat(4, minmax(132px, 0.78fr)) minmax(136px, auto);
   gap: 12px;
   align-items: end;
   min-height: 0;

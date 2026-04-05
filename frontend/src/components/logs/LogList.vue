@@ -47,15 +47,6 @@
         <span v-if="eventsLoadingMore">{{ t(resolvedLocale, "logs.list.loadingMore") }}</span>
         <span v-else-if="!eventsHasNext && filteredEvents.length > 0">{{ t(resolvedLocale, "logs.list.end") }}</span>
       </p>
-      <label class="log-list__limit-control">
-        <span class="log-list__limit-label">{{ t(resolvedLocale, "logs.list.limitLabel") }}</span>
-        <GlassSelect
-          :model-value="cacheLimit"
-          :options="cacheLimitOptions"
-          :label="t(resolvedLocale, 'logs.list.limitLabel')"
-          @update:model-value="handleCacheLimitChange"
-        />
-      </label>
     </div>
   </section>
 </template>
@@ -64,7 +55,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 
-import GlassSelect from "../ui/GlassSelect.vue";
 import { t } from "../../i18n";
 import { formatLocalTimestamp } from "../../lib/dateTime";
 import { resolveEventMessage } from "../../lib/eventMessage";
@@ -77,9 +67,9 @@ const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const logsStore = useLogsStore();
-const { filteredEvents, cacheLimit } = storeToRefs(logsStore);
+const { filteredEvents } = storeToRefs(logsStore);
 const { selectedEventKey } = storeToRefs(logsStore);
-const { selectEvent, setCacheLimit } = logsStore;
+const { selectEvent } = logsStore;
 const emit = defineEmits<{
   (event: "select"): void;
 }>();
@@ -98,11 +88,6 @@ const listRef = ref<HTMLElement | null>(null);
 const loadMoreRef = ref<HTMLElement | null>(null);
 let loadMoreObserver: IntersectionObserver | null = null;
 const prependAnchor = ref<{ key: string; top: number } | null>(null);
-const cacheLimitOptions = [
-  { value: "200", label: "200" },
-  { value: "500", label: "500" },
-  { value: "1000", label: "1000" },
-];
 const annotatedFilteredEvents = computed(() =>
   filteredEvents.value.map((event) => ({
     event,
@@ -183,15 +168,6 @@ function onScroll(event: Event) {
     void appStore.loadMoreEvents();
   }
   syncViewportAtLiveEdge();
-}
-
-function handleCacheLimitChange(value: string) {
-  if (value !== "200" && value !== "500" && value !== "1000") {
-    return;
-  }
-
-  setCacheLimit(value);
-  void appStore.loadEventsPage(null, appStore.eventFilters);
 }
 
 function handleSelect(event: WanEvent) {
@@ -293,22 +269,6 @@ watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
   color: var(--muted);
 }
 
-.log-list__limit-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.log-list__limit-label {
-  color: var(--muted);
-  font-size: 0.84rem;
-  white-space: nowrap;
-}
-
-.log-list__limit-control :deep(.glass-select) {
-  min-width: 88px;
-}
-
 .log-list__items {
   display: grid;
   gap: 10px;
@@ -395,7 +355,7 @@ watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
   min-height: 1.5rem;
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: center;
   gap: 12px;
   padding: 0 16px 0.25rem;
 }
@@ -427,10 +387,6 @@ watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
 
   .log-list__footer-slot {
     flex-wrap: wrap;
-  }
-
-  .log-list__limit-control {
-    margin-left: auto;
   }
 }
 </style>

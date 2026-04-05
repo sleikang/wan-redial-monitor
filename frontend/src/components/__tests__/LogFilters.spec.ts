@@ -156,7 +156,7 @@ test("updates filters through the controls and reloads the filtered event page f
   });
 
   const triggers = wrapper.findAll('[data-glass-select-trigger]');
-  expect(triggers).toHaveLength(3);
+  expect(triggers).toHaveLength(4);
 
   await triggers[0].trigger("click");
   (document.body.querySelector('[data-glass-select-option="error"]') as HTMLButtonElement)?.click();
@@ -176,5 +176,11 @@ test("updates filters through the controls and reloads the filtered event page f
     type: "recovery_failed",
     sort: "asc",
   });
+
+  await triggers[3].trigger("click");
+  (document.body.querySelector('[data-glass-select-option="1000"]') as HTMLButtonElement)?.click();
+  await nextTick();
+  expect(logsStore.cacheLimit).toBe("1000");
+  expect(appStore.eventsWindowLimit).toBe(1000);
   wrapper.unmount();
 });
