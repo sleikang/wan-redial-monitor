@@ -346,6 +346,7 @@ a {
   position: relative;
   isolation: isolate;
   z-index: 0;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -358,10 +359,12 @@ a {
   gap: var(--compact-gap);
   position: relative;
   z-index: 1;
+  min-width: 0;
   min-height: 0;
 }
 
 .route-workspace--fill {
+  min-width: 0;
   height: 100%;
 }
 
@@ -373,6 +376,7 @@ a {
 .route-grid {
   display: grid;
   gap: var(--compact-gap);
+  min-width: 0;
   min-height: 0;
 }
 

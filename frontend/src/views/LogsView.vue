@@ -162,9 +162,10 @@ watch(selectedEventKey, (value) => {
   overflow: hidden;
 }
 
+.route-view--logs,
 .route-workspace--fill {
-  grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .logs-mobile-switcher,
@@ -177,7 +178,13 @@ watch(selectedEventKey, (value) => {
   gap: var(--compact-gap);
   width: 100%;
   max-width: 100%;
+  min-width: 0;
   min-height: 0;
+}
+
+.logs-desktop-grid {
+  min-width: 0;
+  width: 100%;
 }
 
 @media (max-width: 1260px) {
