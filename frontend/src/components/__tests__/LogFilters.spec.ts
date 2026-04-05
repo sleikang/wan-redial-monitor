@@ -193,8 +193,8 @@ test("uses the desktop filter layout with the header spanning two control rows",
   expect(source).toContain('class="log-filters__desktop-layout"');
   expect(source).toContain('class="log-filters__top-controls"');
   expect(source).toContain('class="log-filters__bottom-controls"');
-  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__desktop-layout\s*\{[\s\S]*grid-template-columns:\s*minmax\(220px,\s*0\.72fr\)\s*minmax\(0,\s*1fr\);[\s\S]*grid-template-areas:[\s\S]*"header top"[\s\S]*"header bottom"/);
-  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__header\s*\{[\s\S]*grid-area:\s*header;/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__desktop-layout\s*\{[\s\S]*grid-template-columns:\s*max-content\s*minmax\(0,\s*1fr\);[\s\S]*grid-template-areas:[\s\S]*"header top"[\s\S]*"header bottom"[\s\S]*align-items:\s*start;[\s\S]*column-gap:\s*14px;/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__header\s*\{[\s\S]*grid-area:\s*header;[\s\S]*align-self:\s*start;[\s\S]*justify-self:\s*start;/);
   expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__top-controls\s*\{[\s\S]*grid-area:\s*top;/);
   expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-area:\s*bottom;/);
 });

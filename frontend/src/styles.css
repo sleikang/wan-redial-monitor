@@ -355,7 +355,6 @@ a {
 
 .route-workspace {
   display: grid;
-  gap: var(--compact-gap);
   position: relative;
   z-index: 1;
   min-height: 0;

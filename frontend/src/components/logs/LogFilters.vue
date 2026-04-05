@@ -230,17 +230,18 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
 
 @media (min-width: 1261px) {
   .log-filters__desktop-layout {
-    grid-template-columns: minmax(220px, 0.72fr) minmax(0, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
     grid-template-areas:
       "header top"
       "header bottom";
-    align-items: end;
-    column-gap: 20px;
+    align-items: start;
+    column-gap: 14px;
   }
 
   .log-filters__header {
     grid-area: header;
-    align-self: center;
+    align-self: start;
+    justify-self: start;
   }
 
   .log-filters__top-controls {
