@@ -161,7 +161,6 @@ const selectedEventRecoveryDetailsText = computed(() => {
   gap: 16px;
   align-content: start;
   align-self: start;
-  min-width: 0;
   padding: 18px;
   border-radius: 24px;
   border: 1px solid var(--surface-border);

@@ -163,13 +163,11 @@ describe("surface hierarchy", () => {
     );
   });
 
-  it("keeps desktop log panels shrinkable so the right border does not overflow the workspace", () => {
-    const logList = readSource("components/logs/LogList.vue");
-    const logDetailPanel = readSource("components/logs/LogDetailPanel.vue");
+  it("keeps the desktop logs layout constrained to the workspace width", () => {
     const logsView = readSource("views/LogsView.vue");
 
-    expect(logList).toMatch(/\.log-list\s*\{[\s\S]*min-width:\s*0;/);
-    expect(logDetailPanel).toMatch(/\.log-detail-panel\s*\{[\s\S]*min-width:\s*0;/);
-    expect(logsView).toMatch(/\.logs-desktop-layout\s*\{[\s\S]*min-width:\s*0;/);
+    expect(logsView).toMatch(/\.route-workspace--fill\s*\{[\s\S]*min-width:\s*0;/);
+    expect(logsView).toMatch(/\.logs-desktop-layout\s*\{[\s\S]*width:\s*100%;/);
+    expect(logsView).toMatch(/\.logs-desktop-layout\s*\{[\s\S]*max-width:\s*100%;/);
   });
 });

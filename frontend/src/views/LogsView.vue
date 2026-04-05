@@ -164,6 +164,7 @@ watch(selectedEventKey, (value) => {
 
 .route-workspace--fill {
   grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
 }
 
 .logs-mobile-switcher,
@@ -174,8 +175,9 @@ watch(selectedEventKey, (value) => {
 .logs-desktop-layout {
   display: grid;
   gap: var(--compact-gap);
+  width: 100%;
+  max-width: 100%;
   min-height: 0;
-  min-width: 0;
 }
 
 @media (max-width: 1260px) {
