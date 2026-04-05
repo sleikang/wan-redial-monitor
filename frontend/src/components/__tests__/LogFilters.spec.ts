@@ -2,6 +2,8 @@ import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import LogFilters from "../logs/LogFilters.vue";
 import * as api from "../../lib/api";
@@ -183,4 +185,14 @@ test("updates filters through the controls and reloads the filtered event page f
   expect(logsStore.cacheLimit).toBe("1000");
   expect(appStore.eventsWindowLimit).toBe(1000);
   wrapper.unmount();
+});
+
+test("uses the split desktop filter layout with search and outcome beside the header", () => {
+  const source = readFileSync(resolve(__dirname, "../logs/LogFilters.vue"), "utf8");
+
+  expect(source).toContain('class="log-filters__top-controls"');
+  expect(source).toContain('class="log-filters__bottom-controls"');
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__top\s*\{[\s\S]*grid-template-columns:\s*minmax\(180px,\s*0\.72fr\)\s*minmax\(0,\s*1fr\);/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__top-controls\s*\{[\s\S]*grid-template-columns:\s*minmax\(240px,\s*1\.3fr\)\s*minmax\(180px,\s*0\.78fr\);/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\);/);
 });

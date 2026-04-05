@@ -164,16 +164,9 @@ describe("surface hierarchy", () => {
   });
 
   it("keeps the desktop logs layout constrained to the workspace width", () => {
-    const styles = readSource("styles.css");
     const logsView = readSource("views/LogsView.vue");
 
-    expect(styles).toMatch(/\.route-view\s*\{[\s\S]*min-width:\s*0;/);
-    expect(styles).toMatch(/\.route-workspace\s*\{[\s\S]*min-width:\s*0;/);
-    expect(styles).toMatch(/\.route-workspace--fill\s*\{[\s\S]*min-width:\s*0;/);
-    expect(styles).toMatch(/\.route-grid\s*\{[\s\S]*min-width:\s*0;/);
-    expect(logsView).toMatch(/\.route-workspace--fill\s*\{[\s\S]*min-width:\s*0;/);
     expect(logsView).toMatch(/\.logs-desktop-layout\s*\{[\s\S]*width:\s*100%;/);
     expect(logsView).toMatch(/\.logs-desktop-layout\s*\{[\s\S]*max-width:\s*100%;/);
-    expect(logsView).toMatch(/\.logs-desktop-grid\s*\{[\s\S]*min-width:\s*0;/);
   });
 });

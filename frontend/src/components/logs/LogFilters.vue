@@ -1,31 +1,35 @@
 <template>
   <section class="log-filters" aria-label="Log filters">
-    <div class="log-filters__header">
-      <p class="eyebrow">{{ t(resolvedLocale, "logs.filters.eyebrow") }}</p>
-      <h2>{{ t(resolvedLocale, "logs.filters.title") }}</h2>
+    <div class="log-filters__top">
+      <div class="log-filters__header">
+        <p class="eyebrow">{{ t(resolvedLocale, "logs.filters.eyebrow") }}</p>
+        <h2>{{ t(resolvedLocale, "logs.filters.title") }}</h2>
+      </div>
+
+      <div class="log-filters__top-controls">
+        <label class="log-filters__field log-filters__field--search">
+          <span>{{ t(resolvedLocale, "logs.filters.search") }}</span>
+          <input
+            v-model="search"
+            class="log-filters__input"
+            type="search"
+            :placeholder="t(resolvedLocale, 'logs.filters.searchPlaceholder')"
+          />
+        </label>
+
+        <label class="log-filters__field">
+          <span>{{ t(resolvedLocale, "logs.filters.outcome") }}</span>
+          <GlassSelect
+            :label="t(resolvedLocale, 'logs.filters.outcome')"
+            :model-value="outcomeFilter"
+            :options="outcomeOptions"
+            @update:model-value="onOutcomeFilterChange"
+          />
+        </label>
+      </div>
     </div>
 
-    <div class="log-filters__controls">
-      <label class="log-filters__field">
-        <span>{{ t(resolvedLocale, "logs.filters.search") }}</span>
-        <input
-          v-model="search"
-          class="log-filters__input"
-          type="search"
-          :placeholder="t(resolvedLocale, 'logs.filters.searchPlaceholder')"
-        />
-      </label>
-
-      <label class="log-filters__field">
-        <span>{{ t(resolvedLocale, "logs.filters.outcome") }}</span>
-        <GlassSelect
-          :label="t(resolvedLocale, 'logs.filters.outcome')"
-          :model-value="outcomeFilter"
-          :options="outcomeOptions"
-          @update:model-value="onOutcomeFilterChange"
-        />
-      </label>
-
+    <div class="log-filters__bottom-controls">
       <label class="log-filters__field">
         <span>{{ t(resolvedLocale, "logs.filters.type") }}</span>
         <GlassSelect
@@ -136,7 +140,6 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
 <style scoped>
 .log-filters {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
   gap: 16px;
   align-content: start;
   padding: 16px;
@@ -152,17 +155,17 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
   gap: 8px;
 }
 
+.log-filters__top,
+.log-filters__top-controls,
+.log-filters__bottom-controls {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
 .log-filters h2 {
   margin: 0;
   font-size: 1.08rem;
-}
-
-.log-filters__controls {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.35fr) repeat(4, minmax(132px, 0.78fr)) minmax(136px, auto);
-  gap: 12px;
-  align-items: end;
-  min-height: 0;
 }
 
 .log-filters__field {
@@ -190,6 +193,18 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
   min-width: 0;
 }
 
+.log-filters__field :deep(.glass-select),
+.log-filters__field :deep(.glass-select__trigger),
+.log-filters__field :deep(.glass-select__value) {
+  min-width: 0;
+}
+
+.log-filters__field :deep(.glass-select__value) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .log-filters__input::placeholder {
   color: color-mix(in srgb, var(--text) 62%, var(--muted));
   opacity: 1;
@@ -210,31 +225,23 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
 .log-filters__clear {
   cursor: pointer;
   font-weight: 700;
+  width: 100%;
 }
 
-@media (max-width: 1180px) {
-  .log-filters__controls {
-    grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
+@media (min-width: 1261px) {
+  .log-filters__top {
+    grid-template-columns: minmax(180px, 0.72fr) minmax(0, 1fr);
+    align-items: end;
   }
 
-  .log-filters__clear {
-    width: 100%;
-  }
-}
-
-@media (max-width: 920px) {
-  .log-filters__controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .log-filters__top-controls {
+    grid-template-columns: minmax(240px, 1.3fr) minmax(180px, 0.78fr);
+    align-items: end;
   }
 
-  .log-filters__field:first-child {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 760px) {
-  .log-filters__controls {
-    grid-template-columns: 1fr;
+  .log-filters__bottom-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
   }
 }
 
@@ -250,7 +257,9 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
     font-size: 1rem;
   }
 
-  .log-filters__controls {
+  .log-filters__top-controls,
+  .log-filters__bottom-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     overflow: auto;
     align-content: start;
     padding-right: 4px;
@@ -258,19 +267,33 @@ watch([search, outcomeFilter, typeFilter, sortOrder], () => {
     scrollbar-color: color-mix(in srgb, var(--accent) 28%, transparent) transparent;
   }
 
-  .log-filters__controls::-webkit-scrollbar {
+  .log-filters__field--search {
+    grid-column: 1 / -1;
+  }
+
+  .log-filters__top-controls::-webkit-scrollbar,
+  .log-filters__bottom-controls::-webkit-scrollbar {
     width: 10px;
   }
 
-  .log-filters__controls::-webkit-scrollbar-track {
+  .log-filters__top-controls::-webkit-scrollbar-track,
+  .log-filters__bottom-controls::-webkit-scrollbar-track {
     background: transparent;
   }
 
-  .log-filters__controls::-webkit-scrollbar-thumb {
+  .log-filters__top-controls::-webkit-scrollbar-thumb,
+  .log-filters__bottom-controls::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
     background-clip: padding-box;
+  }
+}
+
+@media (max-width: 920px) {
+  .log-filters__top-controls,
+  .log-filters__bottom-controls {
+    grid-template-columns: 1fr;
   }
 }
 </style>
