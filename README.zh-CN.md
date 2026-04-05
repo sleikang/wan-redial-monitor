@@ -12,6 +12,10 @@ WAN Redial Monitor 是一个面向 OpenWrt 设备的 `Sanic + Vue` 应用，用�
 - 持久化 YAML 配置存储
 - 内置 Web 控制台，默认访问地址为 `http://<设备地址>:8080`
 
+## 项目说明
+- 使用场景：例如我家网络电信后台会经常隔几天重启，有时候openwrt会出现拨号得到一个临时IP，而且无法上网，必须重播才可以上网。
+- 我之前是写了一个不带界面的Python应用，现在有AI所以顺便测试下AI生产力，故有了这个项目，AI虽然有了生产力，但是有很多东西AI还是不会，得人为去提供思路，比如有很多逻辑，或者BUG，AI都告诉我无法实现，BUG修N次都无法修复，最后都是得你去给他提供方法和思路引导他才能解决问题
+
 ## 界面
 <img width="3824" height="1896" alt="image" src="https://github.com/user-attachments/assets/f20cb641-f2a8-493c-9934-08c2abc133e3" />
 <img width="3824" height="1896" alt="image" src="https://github.com/user-attachments/assets/1ba0940b-2ac3-4f7a-aae0-806b087ea427" />
