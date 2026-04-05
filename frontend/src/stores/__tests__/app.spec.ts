@@ -1185,11 +1185,12 @@ test("receiveStreamEvent prepends live events without losing paged history state
   });
 
   await store.loadEventsPage();
+  store.setEventsViewportAtLiveEdge(true);
   store.receiveStreamEvent({ type: "recovery_started", wan_id: "wan-main" });
 
   expect(store.events[0]?.type).toBe("recovery_started");
   expect(store.eventsHasMore).toBe(true);
-  expect(store.eventsNextCursor).toBe("1");
+  expect(store.eventsNextCursor).toBe("2");
 });
 
 test("receiveStreamEvent keeps buffered total in sync instead of creating a synthetic cumulative total", async () => {
@@ -1207,10 +1208,71 @@ test("receiveStreamEvent keeps buffered total in sync instead of creating a synt
   });
 
   await store.loadEventsPage();
+  store.setEventsViewportAtLiveEdge(true);
   store.receiveStreamEvent({ type: "recovery_started", wan_id: "wan-main" });
 
   expect(store.events.length).toBe(2);
   expect(store.eventsTotal).toBe(3);
+});
+
+test("receiveStreamEvent does not insert descending live events when the viewport is away from the latest edge", async () => {
+  const store = useAppStore();
+  api.fetchEvents.mockResolvedValueOnce({
+    items: [{ type: "event-new" }, { type: "event-middle" }],
+    next_cursor: "2",
+    previous_cursor: null,
+    has_more: true,
+    has_next: true,
+    has_previous: false,
+    total: 4,
+    filtered_total: 4,
+  });
+
+  await store.loadEventsPage();
+  store.setEventsViewportAtLiveEdge(false);
+  store.receiveStreamEvent({ type: "recovery_started", wan_id: "wan-main" });
+
+  expect(store.events.map((event) => event.type)).toEqual(["event-new", "event-middle"]);
+  expect(store.eventsTotal).toBe(5);
+  expect(store.eventsFilteredTotal).toBe(5);
+
+  store.setEventsViewportAtLiveEdge(true);
+
+  expect(store.events.map((event) => event.type)).toEqual(["recovery_started", "event-new", "event-middle"]);
+});
+
+test("receiveStreamEvent appends ascending live events only when the viewport is pinned to the latest edge", async () => {
+  const store = useAppStore();
+  store.eventsWindowLimit = 3;
+  api.fetchEvents.mockResolvedValueOnce({
+    items: [{ type: "event-1" }, { type: "event-2" }, { type: "event-3" }],
+    next_cursor: null,
+    previous_cursor: "0",
+    has_more: false,
+    has_next: false,
+    has_previous: true,
+    total: 3,
+    filtered_total: 3,
+  });
+
+  await store.loadEventsPage(null, {
+    search: "",
+    outcome: "all",
+    type: "all",
+    sort: "asc",
+  });
+
+  store.setEventsViewportAtLiveEdge(false);
+  store.receiveStreamEvent({ type: "event-4", wan_id: "wan-main" });
+  expect(store.events.map((event) => event.type)).toEqual(["event-1", "event-2", "event-3"]);
+
+  store.setEventsViewportAtLiveEdge(true);
+  store.receiveStreamEvent({ type: "event-5", wan_id: "wan-main" });
+
+  expect(store.events.map((event) => event.type)).toEqual(["event-3", "event-4", "event-5"]);
+  expect(store.eventsPreviousCursor).toBe("0");
+  expect(store.eventsHasPrevious).toBe(true);
+  expect(store.eventsNextCursor).toBeNull();
 });
 
 test("loadEventsPage forwards server-side log filters and stores filtered totals", async () => {

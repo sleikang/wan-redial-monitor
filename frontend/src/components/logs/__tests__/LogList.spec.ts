@@ -68,8 +68,9 @@ test("shows loaded and filtered event totals from backend metadata in the summar
     },
   });
 
-  expect(wrapper.text()).toContain("2 loaded / 400 filtered");
-  expect(wrapper.text()).toContain("Cache limit");
+  expect(wrapper.find(".log-list__header").text()).toContain("Event list");
+  expect(wrapper.find(".log-list__header").text()).toContain("Loaded 2 / Filtered 400");
+  expect(wrapper.find(".log-list__footer-slot").text()).toContain("Limit");
 });
 
 test("keeps a reserved footer slot so list height stays aligned with the detail panel", () => {
@@ -135,13 +136,36 @@ test("requests the previous event page when scrolled near the top", async () => 
   localeStore.setLocaleMode("en-US");
 
   const appStore = useAppStore();
-  appStore.events = [{ type: "event-2" } as never, { type: "event-1" } as never];
+  appStore.setEvents([{ type: "event-2" } as never, { type: "event-1" } as never]);
   appStore.eventsHasPrevious = true;
   appStore.eventsLoadingPrevious = false;
-  const loadPreviousEvents = vi.spyOn(appStore, "loadPreviousEvents").mockResolvedValue(undefined);
+  let anchorShifted = false;
+  const loadPreviousEvents = vi.spyOn(appStore, "loadPreviousEvents").mockImplementation(async () => {
+    anchorShifted = true;
+    appStore.setEvents([
+      { type: "event-4" } as never,
+      { type: "event-3" } as never,
+      ...appStore.events,
+    ]);
+  });
 
   const logsStore = useLogsStore();
   logsStore.selectEvent(appStore.events[0]);
+  const anchorKey = logsStore.annotatedEvents[0]?.key ?? "";
+
+  const anchorAdjust = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const element = this as HTMLElement;
+    if (element.classList.contains("log-list__items")) {
+      return { top: 100, bottom: 300, left: 0, right: 0, width: 0, height: 200, x: 0, y: 100, toJSON: () => ({}) } as DOMRect;
+    }
+    if (element instanceof HTMLButtonElement && element.dataset.eventKey) {
+      const top = element.dataset.eventKey === anchorKey
+        ? (anchorShifted ? 176 : 136)
+        : (anchorShifted ? 96 : 196);
+      return { top, bottom: top + 60, left: 0, right: 0, width: 0, height: 60, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+    }
+    return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+  });
 
   const wrapper = mount(LogList, {
     global: {
@@ -157,4 +181,6 @@ test("requests the previous event page when scrolled near the top", async () => 
   await container.trigger("scroll");
 
   expect(loadPreviousEvents).toHaveBeenCalledTimes(1);
+  expect((container.element as HTMLElement).scrollTop).toBe(64);
+  anchorAdjust.mockRestore();
 });

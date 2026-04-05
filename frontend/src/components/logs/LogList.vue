@@ -2,20 +2,9 @@
   <section class="log-list log-list--fixed-height" aria-label="Event list">
     <div class="log-list__header">
       <h2>{{ t(resolvedLocale, "logs.list.title") }}</h2>
-      <div class="log-list__summary-row">
-        <p class="log-list__summary">
-          {{ t(resolvedLocale, "logs.list.summary", { loaded: events.length, total: eventsFilteredTotal }) }}
-        </p>
-        <label class="log-list__limit-control">
-          <span class="log-list__limit-label">{{ t(resolvedLocale, "logs.list.limitLabel") }}</span>
-          <GlassSelect
-            :model-value="cacheLimit"
-            :options="cacheLimitOptions"
-            :label="t(resolvedLocale, 'logs.list.limitLabel')"
-            @update:model-value="handleCacheLimitChange"
-          />
-        </label>
-      </div>
+      <p class="log-list__summary">
+        {{ t(resolvedLocale, "logs.list.summary", { loaded: events.length, total: eventsFilteredTotal }) }}
+      </p>
     </div>
 
     <p v-if="filteredEvents.length === 0" class="log-list__empty">
@@ -30,6 +19,7 @@
         <button
           type="button"
           class="log-list__item"
+          :data-event-key="item.key"
           :class="{ 'log-list__item--active': selectedEventKey === item.key }"
           @click="handleSelect(item.event)"
         >
@@ -53,12 +43,19 @@
     </ul>
 
     <div class="log-list__footer-slot">
-      <p v-if="eventsLoadingMore" class="log-list__footer">
-        {{ t(resolvedLocale, "logs.list.loadingMore") }}
+      <p class="log-list__footer">
+        <span v-if="eventsLoadingMore">{{ t(resolvedLocale, "logs.list.loadingMore") }}</span>
+        <span v-else-if="!eventsHasNext && filteredEvents.length > 0">{{ t(resolvedLocale, "logs.list.end") }}</span>
       </p>
-      <p v-else-if="!eventsHasNext && filteredEvents.length > 0" class="log-list__footer">
-        {{ t(resolvedLocale, "logs.list.end") }}
-      </p>
+      <label class="log-list__limit-control">
+        <span class="log-list__limit-label">{{ t(resolvedLocale, "logs.list.limitLabel") }}</span>
+        <GlassSelect
+          :model-value="cacheLimit"
+          :options="cacheLimitOptions"
+          :label="t(resolvedLocale, 'logs.list.limitLabel')"
+          @update:model-value="handleCacheLimitChange"
+        />
+      </label>
     </div>
   </section>
 </template>
@@ -92,13 +89,15 @@ const {
   eventsFilteredTotal,
   eventsHasNext,
   eventsHasPrevious,
+  eventsWindowStart,
+  eventFilters,
   eventsLoadingMore,
   eventsLoadingPrevious,
 } = storeToRefs(appStore);
 const listRef = ref<HTMLElement | null>(null);
 const loadMoreRef = ref<HTMLElement | null>(null);
 let loadMoreObserver: IntersectionObserver | null = null;
-const prependAnchor = ref<{ scrollHeight: number; scrollTop: number } | null>(null);
+const prependAnchor = ref<{ key: string; top: number } | null>(null);
 const cacheLimitOptions = [
   { value: "200", label: "200" },
   { value: "500", label: "500" },
@@ -114,22 +113,67 @@ const eventMessage = (event: WanEvent) => resolveEventMessage(event, resolvedLoc
 const eventWanLabel = (event: WanEvent) => event.wan_display_name ?? event.wan_id ?? null;
 const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.timestamp) ?? event.timestamp ?? null;
 
+function findVisibleAnchor() {
+  const container = listRef.value;
+  if (!container) {
+    return null;
+  }
+
+  const containerRect = container.getBoundingClientRect();
+  const items = [...container.querySelectorAll<HTMLButtonElement>(".log-list__item[data-event-key]")];
+  for (const item of items) {
+    const rect = item.getBoundingClientRect();
+    if (rect.bottom > containerRect.top + 4) {
+      return {
+        key: item.dataset.eventKey ?? "",
+        top: rect.top,
+      };
+    }
+  }
+
+  return null;
+}
+
+function restorePrependAnchor() {
+  const container = listRef.value;
+  const anchor = prependAnchor.value;
+  if (!container || !anchor) {
+    return;
+  }
+
+  const anchorElement = container.querySelector<HTMLButtonElement>(`.log-list__item[data-event-key="${anchor.key}"]`);
+  if (!anchorElement) {
+    prependAnchor.value = null;
+    return;
+  }
+
+  const delta = anchorElement.getBoundingClientRect().top - anchor.top;
+  container.scrollTop += delta;
+  prependAnchor.value = null;
+}
+
+function syncViewportAtLiveEdge() {
+  const container = listRef.value;
+  if (!container) {
+    return;
+  }
+
+  const distanceToBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+  const isDescending = eventFilters.value.sort === "desc";
+  const isAtLiveEdge = isDescending
+    ? container.scrollTop < 8 && eventsWindowStart.value === 0
+    : distanceToBottom < 8 && !eventsHasNext.value;
+  appStore.setEventsViewportAtLiveEdge(isAtLiveEdge);
+}
+
 function onScroll(event: Event) {
   const element = event.target as HTMLElement;
   if (element.scrollTop < 96 && eventsHasPrevious.value && !eventsLoadingPrevious.value) {
-    prependAnchor.value = {
-      scrollHeight: element.scrollHeight,
-      scrollTop: element.scrollTop,
-    };
+    prependAnchor.value = findVisibleAnchor();
     void appStore.loadPreviousEvents().then(() => {
       void nextTick(() => {
-        if (!listRef.value || !prependAnchor.value) {
-          return;
-        }
-
-        const offset = listRef.value.scrollHeight - prependAnchor.value.scrollHeight;
-        listRef.value.scrollTop = prependAnchor.value.scrollTop + offset;
-        prependAnchor.value = null;
+        restorePrependAnchor();
+        syncViewportAtLiveEdge();
       });
     });
   }
@@ -138,6 +182,7 @@ function onScroll(event: Event) {
   if (distanceToBottom < 96 && eventsHasNext.value && !eventsLoadingMore.value) {
     void appStore.loadMoreEvents();
   }
+  syncViewportAtLiveEdge();
 }
 
 function handleCacheLimitChange(value: string) {
@@ -190,7 +235,10 @@ function syncLoadMoreObserver() {
 }
 
 onMounted(() => {
-  void nextTick(syncLoadMoreObserver);
+  void nextTick(() => {
+    syncLoadMoreObserver();
+    syncViewportAtLiveEdge();
+  });
 });
 
 onBeforeUnmount(() => {
@@ -198,8 +246,11 @@ onBeforeUnmount(() => {
   loadMoreObserver = null;
 });
 
-watch([annotatedFilteredEvents, eventsHasNext], () => {
-  void nextTick(syncLoadMoreObserver);
+watch([annotatedFilteredEvents, eventsHasNext, eventFilters], () => {
+  void nextTick(() => {
+    syncLoadMoreObserver();
+    syncViewportAtLiveEdge();
+  });
 });
 </script>
 
@@ -225,19 +276,10 @@ watch([annotatedFilteredEvents, eventsHasNext], () => {
 }
 
 .log-list__header {
-  display: grid;
-  gap: 12px;
-}
-
-.log-list h2 {
-  margin: 0;
-  font-size: 1.08rem;
-}
-
-.log-list__summary-row {
   display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   flex-wrap: wrap;
-  align-items: center;
   gap: 12px;
 }
 
@@ -255,7 +297,6 @@ watch([annotatedFilteredEvents, eventsHasNext], () => {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin-left: auto;
 }
 
 .log-list__limit-label {
@@ -353,7 +394,9 @@ watch([annotatedFilteredEvents, eventsHasNext], () => {
 .log-list__footer-slot {
   min-height: 1.5rem;
   display: flex;
+  justify-content: space-between;
   align-items: flex-end;
+  gap: 12px;
   padding: 0 16px 0.25rem;
 }
 
@@ -378,8 +421,16 @@ watch([annotatedFilteredEvents, eventsHasNext], () => {
 }
 
 @media (max-width: 720px) {
+  .log-list__header {
+    align-items: flex-start;
+  }
+
+  .log-list__footer-slot {
+    flex-wrap: wrap;
+  }
+
   .log-list__limit-control {
-    margin-left: 0;
+    margin-left: auto;
   }
 }
 </style>

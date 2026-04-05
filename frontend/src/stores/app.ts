@@ -314,6 +314,14 @@ function isDefaultEventFilters(filters: EventFilters): boolean {
   );
 }
 
+function isLiveEventCompatibleFilters(filters: EventFilters): boolean {
+  return (
+    filters.search === "" &&
+    filters.outcome === "all" &&
+    filters.type === "all"
+  );
+}
+
 function dedupeEvents(events: WanEvent[]): WanEvent[] {
   const seen = new Set<string>();
   const deduped: WanEvent[] = [];
@@ -333,6 +341,16 @@ function dedupeEvents(events: WanEvent[]): WanEvent[] {
 function prependLiveEvent(previousEvents: WanEvent[], event: WanEvent, maxSize: number): WanEvent[] {
   const [annotated] = assignEventKeys(previousEvents, [event]);
   return dedupeEvents([annotated, ...previousEvents]).slice(0, maxSize);
+}
+
+function appendLiveEvent(previousEvents: WanEvent[], event: WanEvent, maxSize: number): WanEvent[] {
+  const [annotated] = assignEventKeys(previousEvents, [event]);
+  const deduped = dedupeEvents([...previousEvents, annotated]);
+  return deduped.slice(-maxSize);
+}
+
+function trimPendingEvents(events: WanEvent[], maxSize: number): WanEvent[] {
+  return events.slice(-maxSize);
 }
 
 function appendOlderEvents(previousEvents: WanEvent[], nextEvents: WanEvent[]): WanEvent[] {
@@ -596,6 +614,8 @@ export const useAppStore = defineStore("app", {
     eventsWindowLimit: 500,
     eventsWindowStart: 0,
     eventsWindowEnd: 0,
+    eventsViewportAtLiveEdge: true,
+    pendingStreamEvents: [] as WanEvent[],
     eventFilters: defaultEventFilters() as EventFilters,
     eventsLoadingInitial: false,
     eventsLoadingMore: false,
@@ -784,8 +804,12 @@ export const useAppStore = defineStore("app", {
       const normalized = normalizeEventsPage(page);
       const requestedCursor = cursor === null ? 0 : Number.parseInt(cursor, 10) || 0;
       this.events = assignEventKeys([], normalized.items);
+      this.pendingStreamEvents = [];
       this.eventsWindowStart = requestedCursor;
       this.eventsWindowEnd = requestedCursor + this.events.length;
+      this.eventsViewportAtLiveEdge = this.eventFilters.sort === "desc"
+        ? this.eventsWindowStart === 0
+        : !normalized.has_next;
       this.eventsNextCursor = normalized.next_cursor;
       this.eventsPreviousCursor = normalized.previous_cursor;
       this.eventsHasMore = normalized.has_next;
@@ -800,6 +824,7 @@ export const useAppStore = defineStore("app", {
       const combined = appendOlderEvents(this.events, normalized.items);
       const trimmed = combined.slice(-Math.min(combined.length, this.eventsWindowLimit));
       this.events = trimmed;
+      this.pendingStreamEvents = [];
       this.eventsWindowEnd = requestCursor + normalized.items.length;
       this.eventsWindowStart = Math.max(0, this.eventsWindowEnd - this.events.length);
       this.eventsNextCursor = this.eventsWindowEnd < normalized.filtered_total ? String(this.eventsWindowEnd) : null;
@@ -807,6 +832,7 @@ export const useAppStore = defineStore("app", {
       this.eventsHasNext = this.eventsNextCursor !== null;
       this.eventsHasPrevious = this.eventsWindowStart > 0;
       this.eventsHasMore = this.eventsHasNext;
+      this.eventsViewportAtLiveEdge = false;
       this.eventsTotal = normalized.total;
       this.eventsFilteredTotal = normalized.filtered_total;
     },
@@ -816,6 +842,7 @@ export const useAppStore = defineStore("app", {
       const combined = prependNewerEvents(this.events, normalized.items);
       const trimmed = combined.slice(0, Math.min(combined.length, this.eventsWindowLimit));
       this.events = trimmed;
+      this.pendingStreamEvents = [];
       this.eventsWindowStart = requestCursor;
       this.eventsWindowEnd = this.eventsWindowStart + this.events.length;
       this.eventsPreviousCursor = this.eventsWindowStart > 0 ? String(Math.max(0, this.eventsWindowStart - 50)) : null;
@@ -823,20 +850,92 @@ export const useAppStore = defineStore("app", {
       this.eventsHasPrevious = this.eventsPreviousCursor !== null;
       this.eventsHasNext = this.eventsNextCursor !== null;
       this.eventsHasMore = this.eventsHasNext;
+      this.eventsViewportAtLiveEdge = false;
       this.eventsTotal = normalized.total;
       this.eventsFilteredTotal = normalized.filtered_total;
     },
     setEventsWindowLimit(limit: number) {
       this.eventsWindowLimit = limit;
     },
+    setEventsViewportAtLiveEdge(isAtLiveEdge: boolean) {
+      this.eventsViewportAtLiveEdge = isAtLiveEdge;
+      if (!isAtLiveEdge || this.pendingStreamEvents.length === 0 || !isLiveEventCompatibleFilters(this.eventFilters)) {
+        return;
+      }
+
+      const maxSize = Math.min(this.eventsWindowLimit, this.global.event_buffer_size);
+      const pendingEvents = [...this.pendingStreamEvents];
+      this.pendingStreamEvents = [];
+
+      if (this.eventFilters.sort === "asc") {
+        for (const event of pendingEvents) {
+          this.events = appendLiveEvent(this.events, event, maxSize);
+        }
+        this.eventsWindowStart = Math.max(0, this.eventsFilteredTotal - this.events.length);
+        this.eventsWindowEnd = this.eventsFilteredTotal;
+        this.eventsPreviousCursor = this.eventsWindowStart > 0 ? String(Math.max(0, this.eventsWindowStart - 50)) : null;
+        this.eventsNextCursor = null;
+        this.eventsHasPrevious = this.eventsPreviousCursor !== null;
+        this.eventsHasNext = false;
+        this.eventsHasMore = false;
+        return;
+      }
+
+      for (const event of pendingEvents) {
+        this.events = prependLiveEvent(this.events, event, maxSize);
+      }
+      this.eventsWindowStart = 0;
+      this.eventsWindowEnd = this.events.length;
+      this.eventsPreviousCursor = null;
+      this.eventsNextCursor = this.eventsWindowEnd < this.eventsFilteredTotal ? String(this.eventsWindowEnd) : null;
+      this.eventsHasPrevious = false;
+      this.eventsHasNext = this.eventsNextCursor !== null;
+      this.eventsHasMore = this.eventsHasNext;
+    },
     appendEvent(event: WanEvent) {
       this.eventsTotal = Math.min(this.eventsTotal + 1, this.global.event_buffer_size);
-      if (!isDefaultEventFilters(this.eventFilters)) {
+      if (!isLiveEventCompatibleFilters(this.eventFilters)) {
         void this.loadEventsPage(null, this.eventFilters);
         return;
       }
-      this.events = prependLiveEvent(this.events, event, this.global.event_buffer_size);
+
       this.eventsFilteredTotal = Math.min(this.eventsFilteredTotal + 1, this.global.event_buffer_size);
+
+      if (!this.eventsViewportAtLiveEdge) {
+        this.pendingStreamEvents = trimPendingEvents(
+          [...this.pendingStreamEvents, cloneEvent(event)],
+          this.global.event_buffer_size,
+        );
+        if (this.eventFilters.sort === "asc") {
+          this.eventsNextCursor = String(this.eventsWindowEnd);
+          this.eventsHasNext = true;
+          this.eventsHasMore = true;
+        }
+        return;
+      }
+
+      const maxSize = Math.min(this.eventsWindowLimit, this.global.event_buffer_size);
+      if (this.eventFilters.sort === "asc") {
+        this.events = appendLiveEvent(this.events, event, maxSize);
+        const nextStart = Math.max(0, this.eventsFilteredTotal - this.events.length);
+        this.eventsWindowStart = nextStart;
+        this.eventsWindowEnd = this.eventsFilteredTotal;
+        this.eventsPreviousCursor = this.eventsWindowStart > 0 ? String(Math.max(0, this.eventsWindowStart - 50)) : null;
+        this.eventsNextCursor = null;
+        this.eventsHasPrevious = this.eventsPreviousCursor !== null;
+        this.eventsHasNext = false;
+        this.eventsHasMore = false;
+        return;
+      }
+
+      this.events = prependLiveEvent(this.events, event, maxSize);
+      this.eventsWindowStart = 0;
+      this.eventsWindowEnd = this.events.length;
+      this.eventsPreviousCursor = null;
+      this.eventsNextCursor = this.eventsWindowEnd < this.eventsFilteredTotal ? String(this.eventsWindowEnd) : null;
+      this.eventsHasPrevious = false;
+      this.eventsHasNext = this.eventsNextCursor !== null;
+      this.eventsHasMore = this.eventsHasNext;
     },
     applyRuntimeEvent(event: WanEvent) {
       if (!event.wan_id) {
