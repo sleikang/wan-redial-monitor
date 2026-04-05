@@ -163,6 +163,15 @@ describe("surface hierarchy", () => {
     );
   });
 
+  it("uses a logs-specific workspace gap so desktop and mobile spacing can differ", () => {
+    const styles = readSource("styles.css");
+    const logsView = readSource("views/LogsView.vue");
+
+    expect(styles).toMatch(/\.route-workspace\s*\{[\s\S]*gap:\s*var\(--compact-gap\);/);
+    expect(logsView).toMatch(/\.route-workspace--fill\s*\{[\s\S]*gap:\s*0;/);
+    expect(logsView).toMatch(/@media\s*\(max-width:\s*1260px\)\s*\{[\s\S]*\.route-workspace--fill\s*\{[\s\S]*gap:\s*var\(--compact-gap\);/);
+  });
+
   it("keeps the desktop logs layout constrained to the workspace width", () => {
     const logsView = readSource("views/LogsView.vue");
 
