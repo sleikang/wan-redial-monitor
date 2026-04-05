@@ -23,7 +23,7 @@
         <p>{{ t(resolvedLocale, "system.runtime.pausedWans") }}</p>
         <strong>{{ systemRuntimeSummary.pausedWanCount }}</strong>
       </article>
-      <article class="status-card status-card--accent">
+      <article class="status-card">
         <p>{{ t(resolvedLocale, "system.runtime.stream") }}</p>
         <strong>{{ streamLabel }}</strong>
       </article>
@@ -180,10 +180,6 @@ function toolLabel(tool: string): string {
   border: 1px solid var(--surface-border);
   background: var(--panel-inner-bg);
   box-shadow: none;
-}
-
-.status-card--accent {
-  background: color-mix(in srgb, var(--panel-inner-bg) 88%, var(--accent-soft));
 }
 
 .status-card p,

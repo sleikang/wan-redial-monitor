@@ -226,7 +226,10 @@ function assignEventKeys(previousEvents: WanEvent[], nextEvents: WanEvent[]): Wa
 
 function normalizeEventsPage(payload: Partial<PaginatedEventsResponse> | { items?: WanEvent[] } | undefined): PaginatedEventsResponse {
   const nextCursor = payload && "next_cursor" in payload ? payload.next_cursor ?? null : null;
+  const previousCursor = payload && "previous_cursor" in payload ? payload.previous_cursor ?? null : null;
   const hasMore = payload && "has_more" in payload ? payload.has_more ?? false : false;
+  const hasNext = payload && "has_next" in payload ? payload.has_next ?? hasMore : hasMore;
+  const hasPrevious = payload && "has_previous" in payload ? payload.has_previous ?? previousCursor !== null : previousCursor !== null;
   const total = payload && "total" in payload ? payload.total ?? (payload.items?.length ?? 0) : (payload?.items?.length ?? 0);
   const filteredTotal =
     payload && "filtered_total" in payload
@@ -235,7 +238,10 @@ function normalizeEventsPage(payload: Partial<PaginatedEventsResponse> | { items
   return {
     items: payload?.items ?? [],
     next_cursor: nextCursor,
+    previous_cursor: previousCursor,
     has_more: hasMore,
+    has_next: hasNext,
+    has_previous: hasPrevious,
     total,
     filtered_total: filteredTotal,
   };
@@ -308,6 +314,14 @@ function isDefaultEventFilters(filters: EventFilters): boolean {
   );
 }
 
+function isLiveEventCompatibleFilters(filters: EventFilters): boolean {
+  return (
+    filters.search === "" &&
+    filters.outcome === "all" &&
+    filters.type === "all"
+  );
+}
+
 function dedupeEvents(events: WanEvent[]): WanEvent[] {
   const seen = new Set<string>();
   const deduped: WanEvent[] = [];
@@ -329,9 +343,24 @@ function prependLiveEvent(previousEvents: WanEvent[], event: WanEvent, maxSize: 
   return dedupeEvents([annotated, ...previousEvents]).slice(0, maxSize);
 }
 
+function appendLiveEvent(previousEvents: WanEvent[], event: WanEvent, maxSize: number): WanEvent[] {
+  const [annotated] = assignEventKeys(previousEvents, [event]);
+  const deduped = dedupeEvents([...previousEvents, annotated]);
+  return deduped.slice(-maxSize);
+}
+
+function trimPendingEvents(events: WanEvent[], maxSize: number): WanEvent[] {
+  return events.slice(-maxSize);
+}
+
 function appendOlderEvents(previousEvents: WanEvent[], nextEvents: WanEvent[]): WanEvent[] {
   const annotated = assignEventKeys(previousEvents, nextEvents);
   return dedupeEvents([...previousEvents, ...annotated]);
+}
+
+function prependNewerEvents(previousEvents: WanEvent[], nextEvents: WanEvent[]): WanEvent[] {
+  const annotated = assignEventKeys(previousEvents, nextEvents);
+  return dedupeEvents([...annotated, ...previousEvents]);
 }
 
 function toGlobalConfigPayload(config: AppConfigPayload["global"]): AppConfigPayload["global"] {
@@ -576,12 +605,21 @@ export const useAppStore = defineStore("app", {
     maintenanceActions: [] as SystemMaintenanceAction[],
     events: [] as WanEvent[],
     eventsNextCursor: null as string | null,
+    eventsPreviousCursor: null as string | null,
     eventsHasMore: false,
+    eventsHasNext: false,
+    eventsHasPrevious: false,
     eventsTotal: 0,
     eventsFilteredTotal: 0,
+    eventsWindowLimit: 500,
+    eventsWindowStart: 0,
+    eventsWindowEnd: 0,
+    eventsViewportAtLiveEdge: true,
+    pendingStreamEvents: [] as WanEvent[],
     eventFilters: defaultEventFilters() as EventFilters,
     eventsLoadingInitial: false,
     eventsLoadingMore: false,
+    eventsLoadingPrevious: false,
     selectedWanId: null as string | null,
     selectedSettingsTab: "global" as "global" | "wan",
     hasLoadedDashboard: false,
@@ -764,20 +802,140 @@ export const useAppStore = defineStore("app", {
     },
     setEventsPage(page: Partial<PaginatedEventsResponse> | { items?: WanEvent[] }, cursor: string | null = null) {
       const normalized = normalizeEventsPage(page);
-      this.events = cursor === null ? assignEventKeys([], normalized.items) : appendOlderEvents(this.events, normalized.items);
+      const requestedCursor = cursor === null ? 0 : Number.parseInt(cursor, 10) || 0;
+      this.events = assignEventKeys([], normalized.items);
+      this.pendingStreamEvents = [];
+      this.eventsWindowStart = requestedCursor;
+      this.eventsWindowEnd = requestedCursor + this.events.length;
+      this.eventsViewportAtLiveEdge = this.eventFilters.sort === "desc"
+        ? this.eventsWindowStart === 0
+        : !normalized.has_next;
       this.eventsNextCursor = normalized.next_cursor;
-      this.eventsHasMore = normalized.has_more;
+      this.eventsPreviousCursor = normalized.previous_cursor;
+      this.eventsHasMore = normalized.has_next;
+      this.eventsHasNext = normalized.has_next;
+      this.eventsHasPrevious = normalized.has_previous;
       this.eventsTotal = normalized.total;
       this.eventsFilteredTotal = normalized.filtered_total;
     },
+    appendEventsPage(page: Partial<PaginatedEventsResponse>, cursor: string) {
+      const normalized = normalizeEventsPage(page);
+      const requestCursor = Number.parseInt(cursor, 10) || 0;
+      const combined = appendOlderEvents(this.events, normalized.items);
+      const trimmed = combined.slice(-Math.min(combined.length, this.eventsWindowLimit));
+      this.events = trimmed;
+      this.pendingStreamEvents = [];
+      this.eventsWindowEnd = requestCursor + normalized.items.length;
+      this.eventsWindowStart = Math.max(0, this.eventsWindowEnd - this.events.length);
+      this.eventsNextCursor = this.eventsWindowEnd < normalized.filtered_total ? String(this.eventsWindowEnd) : null;
+      this.eventsPreviousCursor = this.eventsWindowStart > 0 ? String(Math.max(0, this.eventsWindowStart - 50)) : null;
+      this.eventsHasNext = this.eventsNextCursor !== null;
+      this.eventsHasPrevious = this.eventsWindowStart > 0;
+      this.eventsHasMore = this.eventsHasNext;
+      this.eventsViewportAtLiveEdge = false;
+      this.eventsTotal = normalized.total;
+      this.eventsFilteredTotal = normalized.filtered_total;
+    },
+    prependEventsPage(page: Partial<PaginatedEventsResponse>, cursor: string) {
+      const normalized = normalizeEventsPage(page);
+      const requestCursor = Number.parseInt(cursor, 10) || 0;
+      const combined = prependNewerEvents(this.events, normalized.items);
+      const trimmed = combined.slice(0, Math.min(combined.length, this.eventsWindowLimit));
+      this.events = trimmed;
+      this.pendingStreamEvents = [];
+      this.eventsWindowStart = requestCursor;
+      this.eventsWindowEnd = this.eventsWindowStart + this.events.length;
+      this.eventsPreviousCursor = this.eventsWindowStart > 0 ? String(Math.max(0, this.eventsWindowStart - 50)) : null;
+      this.eventsNextCursor = this.eventsWindowEnd < normalized.filtered_total ? String(this.eventsWindowEnd) : null;
+      this.eventsHasPrevious = this.eventsPreviousCursor !== null;
+      this.eventsHasNext = this.eventsNextCursor !== null;
+      this.eventsHasMore = this.eventsHasNext;
+      this.eventsViewportAtLiveEdge = false;
+      this.eventsTotal = normalized.total;
+      this.eventsFilteredTotal = normalized.filtered_total;
+    },
+    setEventsWindowLimit(limit: number) {
+      this.eventsWindowLimit = limit;
+    },
+    setEventsViewportAtLiveEdge(isAtLiveEdge: boolean) {
+      this.eventsViewportAtLiveEdge = isAtLiveEdge;
+      if (!isAtLiveEdge || this.pendingStreamEvents.length === 0 || !isLiveEventCompatibleFilters(this.eventFilters)) {
+        return;
+      }
+
+      const maxSize = Math.min(this.eventsWindowLimit, this.global.event_buffer_size);
+      const pendingEvents = [...this.pendingStreamEvents];
+      this.pendingStreamEvents = [];
+
+      if (this.eventFilters.sort === "asc") {
+        for (const event of pendingEvents) {
+          this.events = appendLiveEvent(this.events, event, maxSize);
+        }
+        this.eventsWindowStart = Math.max(0, this.eventsFilteredTotal - this.events.length);
+        this.eventsWindowEnd = this.eventsFilteredTotal;
+        this.eventsPreviousCursor = this.eventsWindowStart > 0 ? String(Math.max(0, this.eventsWindowStart - 50)) : null;
+        this.eventsNextCursor = null;
+        this.eventsHasPrevious = this.eventsPreviousCursor !== null;
+        this.eventsHasNext = false;
+        this.eventsHasMore = false;
+        return;
+      }
+
+      for (const event of pendingEvents) {
+        this.events = prependLiveEvent(this.events, event, maxSize);
+      }
+      this.eventsWindowStart = 0;
+      this.eventsWindowEnd = this.events.length;
+      this.eventsPreviousCursor = null;
+      this.eventsNextCursor = this.eventsWindowEnd < this.eventsFilteredTotal ? String(this.eventsWindowEnd) : null;
+      this.eventsHasPrevious = false;
+      this.eventsHasNext = this.eventsNextCursor !== null;
+      this.eventsHasMore = this.eventsHasNext;
+    },
     appendEvent(event: WanEvent) {
       this.eventsTotal = Math.min(this.eventsTotal + 1, this.global.event_buffer_size);
-      if (!isDefaultEventFilters(this.eventFilters)) {
+      if (!isLiveEventCompatibleFilters(this.eventFilters)) {
         void this.loadEventsPage(null, this.eventFilters);
         return;
       }
-      this.events = prependLiveEvent(this.events, event, this.global.event_buffer_size);
+
       this.eventsFilteredTotal = Math.min(this.eventsFilteredTotal + 1, this.global.event_buffer_size);
+
+      if (!this.eventsViewportAtLiveEdge) {
+        this.pendingStreamEvents = trimPendingEvents(
+          [...this.pendingStreamEvents, cloneEvent(event)],
+          this.global.event_buffer_size,
+        );
+        if (this.eventFilters.sort === "asc") {
+          this.eventsNextCursor = String(this.eventsWindowEnd);
+          this.eventsHasNext = true;
+          this.eventsHasMore = true;
+        }
+        return;
+      }
+
+      const maxSize = Math.min(this.eventsWindowLimit, this.global.event_buffer_size);
+      if (this.eventFilters.sort === "asc") {
+        this.events = appendLiveEvent(this.events, event, maxSize);
+        const nextStart = Math.max(0, this.eventsFilteredTotal - this.events.length);
+        this.eventsWindowStart = nextStart;
+        this.eventsWindowEnd = this.eventsFilteredTotal;
+        this.eventsPreviousCursor = this.eventsWindowStart > 0 ? String(Math.max(0, this.eventsWindowStart - 50)) : null;
+        this.eventsNextCursor = null;
+        this.eventsHasPrevious = this.eventsPreviousCursor !== null;
+        this.eventsHasNext = false;
+        this.eventsHasMore = false;
+        return;
+      }
+
+      this.events = prependLiveEvent(this.events, event, maxSize);
+      this.eventsWindowStart = 0;
+      this.eventsWindowEnd = this.events.length;
+      this.eventsPreviousCursor = null;
+      this.eventsNextCursor = this.eventsWindowEnd < this.eventsFilteredTotal ? String(this.eventsWindowEnd) : null;
+      this.eventsHasPrevious = false;
+      this.eventsHasNext = this.eventsNextCursor !== null;
+      this.eventsHasMore = this.eventsHasNext;
     },
     applyRuntimeEvent(event: WanEvent) {
       if (!event.wan_id) {
@@ -1002,7 +1160,19 @@ export const useAppStore = defineStore("app", {
       if (eventsResult.status === "fulfilled") {
         this.setEventsPage(eventsResult.value, null);
       } else {
-        this.setEventsPage({ items: [], next_cursor: null, has_more: false, total: 0 }, null);
+        this.setEventsPage(
+          {
+            items: [],
+            next_cursor: null,
+            previous_cursor: null,
+            has_more: false,
+            has_next: false,
+            has_previous: false,
+            total: 0,
+            filtered_total: 0,
+          },
+          null,
+        );
       }
 
       if (statusResult.status === "fulfilled") {
@@ -1031,28 +1201,46 @@ export const useAppStore = defineStore("app", {
       this.runtimeStatusRefreshPromise = promise;
       return promise;
     },
-    async loadEventsPage(cursor: string | null = null, filters: EventFilters | null = null) {
+    async loadEventsPage(cursor: string | null = null, filters: EventFilters | null = null, direction: "next" | "previous" = "next") {
       if (cursor === null) {
         this.eventsLoadingInitial = true;
         this.eventFilters = { ...(filters ?? this.eventFilters) };
       } else {
-        this.eventsLoadingMore = true;
+        if (direction === "previous") {
+          this.eventsLoadingPrevious = true;
+        } else {
+          this.eventsLoadingMore = true;
+        }
       }
 
       try {
-        const page = await fetchEvents({ limit: 50, cursor, ...this.eventFilters });
-        this.setEventsPage(page, cursor);
+        const page = await fetchEvents({ limit: 50, cursor, direction, ...this.eventFilters });
+        if (cursor === null) {
+          this.setEventsPage(page, cursor);
+        } else if (direction === "previous") {
+          this.prependEventsPage(page, cursor);
+        } else {
+          this.appendEventsPage(page, cursor);
+        }
       } finally {
         this.eventsLoadingInitial = false;
         this.eventsLoadingMore = false;
+        this.eventsLoadingPrevious = false;
       }
     },
     async loadMoreEvents() {
-      if (!this.eventsHasMore || this.eventsLoadingMore || this.eventsNextCursor === null) {
+      if (!this.eventsHasNext || this.eventsLoadingMore || this.eventsNextCursor === null) {
         return;
       }
 
       await this.loadEventsPage(this.eventsNextCursor);
+    },
+    async loadPreviousEvents() {
+      if (!this.eventsHasPrevious || this.eventsLoadingPrevious || this.eventsPreviousCursor === null) {
+        return;
+      }
+
+      await this.loadEventsPage(this.eventsPreviousCursor, null, "previous");
     },
     async runMaintenanceAction(actionId: SystemMaintenanceActionId) {
       const actionIndex = this.maintenanceActions.findIndex((action) => action.id === actionId);

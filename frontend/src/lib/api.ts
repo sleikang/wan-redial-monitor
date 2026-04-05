@@ -76,13 +76,22 @@ export function patchWan(wanId: string, patch: Partial<WanConfigPayload>) {
   });
 }
 
-export function fetchEvents(params: { limit?: number; cursor?: string | null } & Partial<EventFilters> = {}) {
+type EventQueryParams = {
+  limit?: number;
+  cursor?: string | null;
+  direction?: "next" | "previous";
+} & Partial<EventFilters>;
+
+export function fetchEvents(params: EventQueryParams = {}) {
   const search = new URLSearchParams();
   if (params.limit !== undefined) {
     search.set("limit", String(params.limit));
   }
   if (params.cursor !== undefined && params.cursor !== null) {
     search.set("cursor", params.cursor);
+  }
+  if (params.direction && params.direction !== "next") {
+    search.set("direction", params.direction);
   }
   if (params.search) {
     search.set("search", params.search);

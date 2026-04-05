@@ -2,6 +2,8 @@ import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, expect, test, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import LogFilters from "../logs/LogFilters.vue";
 import * as api from "../../lib/api";
@@ -23,7 +25,10 @@ beforeEach(() => {
   vi.mocked(api.fetchEvents).mockResolvedValue({
     items: [],
     next_cursor: null,
+    previous_cursor: null,
     has_more: false,
+    has_next: false,
+    has_previous: false,
     total: 0,
     filtered_total: 0,
   });
@@ -153,7 +158,7 @@ test("updates filters through the controls and reloads the filtered event page f
   });
 
   const triggers = wrapper.findAll('[data-glass-select-trigger]');
-  expect(triggers).toHaveLength(3);
+  expect(triggers).toHaveLength(4);
 
   await triggers[0].trigger("click");
   (document.body.querySelector('[data-glass-select-option="error"]') as HTMLButtonElement)?.click();
@@ -173,5 +178,30 @@ test("updates filters through the controls and reloads the filtered event page f
     type: "recovery_failed",
     sort: "asc",
   });
+
+  await triggers[3].trigger("click");
+  (document.body.querySelector('[data-glass-select-option="1000"]') as HTMLButtonElement)?.click();
+  await nextTick();
+  expect(logsStore.cacheLimit).toBe("1000");
+  expect(appStore.eventsWindowLimit).toBe(1000);
   wrapper.unmount();
+});
+
+test("uses the desktop filter layout with the header spanning two control rows", () => {
+  const source = readFileSync(resolve(__dirname, "../logs/LogFilters.vue"), "utf8");
+
+  expect(source).toContain('class="log-filters__desktop-layout"');
+  expect(source).toContain('class="log-filters__top-controls"');
+  expect(source).toContain('class="log-filters__bottom-controls"');
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__desktop-layout\s*\{[\s\S]*grid-template-columns:\s*max-content\s*minmax\(0,\s*1fr\);[\s\S]*grid-template-areas:[\s\S]*"header top"[\s\S]*"header bottom"[\s\S]*align-items:\s*start;[\s\S]*column-gap:\s*14px;/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__header\s*\{[\s\S]*grid-area:\s*header;[\s\S]*align-self:\s*start;[\s\S]*justify-self:\s*start;/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__top-controls\s*\{[\s\S]*grid-area:\s*top;/);
+  expect(source).toMatch(/@media\s*\(min-width:\s*1261px\)\s*\{[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-area:\s*bottom;/);
+});
+
+test("uses a single-column mobile filter layout below the logs mobile breakpoint", () => {
+  const source = readFileSync(resolve(__dirname, "../logs/LogFilters.vue"), "utf8");
+
+  expect(source).toMatch(/@media\s*\(max-width:\s*1260px\)\s*\{[\s\S]*\.log-filters__top-controls,\s*[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-template-columns:\s*1fr;/);
+  expect(source).not.toMatch(/@media\s*\(max-width:\s*1260px\)\s*\{[\s\S]*\.log-filters__top-controls,\s*[\s\S]*\.log-filters__bottom-controls\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/);
 });
