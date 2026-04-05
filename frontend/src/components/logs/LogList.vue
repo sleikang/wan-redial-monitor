@@ -1,7 +1,7 @@
 <template>
   <section class="log-list log-list--fixed-height" aria-label="Event list">
     <div class="log-list__header">
-      <h2>{{ t(resolvedLocale, "logs.list.title") }}</h2>
+      <h2 style="margin: 0">{{ t(resolvedLocale, "logs.list.title") }}</h2>
       <p class="log-list__summary">
         {{ t(resolvedLocale, "logs.list.summary", { loaded: events.length, total: eventsFilteredTotal }) }}
       </p>

@@ -71,6 +71,31 @@ test("shows loaded and filtered event totals from backend metadata in the summar
   expect(wrapper.find(".log-list__header").text()).toContain("Event list");
   expect(wrapper.find(".log-list__header").text()).toContain("Loaded 2 / Filtered 400");
   expect(wrapper.find(".log-list__footer-slot").text()).toContain("Limit");
+  expect(wrapper.get("h2").attributes("style") ?? "").toContain("margin: 0");
+});
+
+test("resets the event list title margin so it aligns with the detail panel header", () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("en-US");
+
+  const appStore = useAppStore();
+  appStore.events = [{ type: "event-1" } as never];
+
+  const logsStore = useLogsStore();
+  logsStore.selectEvent(appStore.events[0]);
+
+  const wrapper = mount(LogList, {
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  const headingStyle = window.getComputedStyle(wrapper.get("h2").element);
+  expect(headingStyle.marginTop).toBe("0px");
+  expect(headingStyle.marginBottom).toBe("0px");
 });
 
 test("keeps a reserved footer slot so list height stays aligned with the detail panel", () => {
