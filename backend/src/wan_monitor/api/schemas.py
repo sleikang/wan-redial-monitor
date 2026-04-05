@@ -32,13 +32,20 @@ def serialize_paginated_events(
     total = len(items)
     ordered = sort_events(items, sort=sort)
     filtered = filter_events(ordered, search=search, outcome=outcome, event_type=event_type)
-    page = filtered[cursor : cursor + limit]
-    next_cursor = cursor + limit
-    has_more = next_cursor < len(filtered)
+    start = cursor
+    end = cursor + limit
+    page = filtered[start:end]
+    next_cursor = end if end < len(filtered) else None
+    previous_cursor = max(0, start - limit) if start > 0 else None
+    has_next = next_cursor is not None
+    has_previous = start > 0
     return {
         "items": page,
-        "next_cursor": str(next_cursor) if has_more else None,
-        "has_more": has_more,
+        "next_cursor": str(next_cursor) if next_cursor is not None else None,
+        "previous_cursor": str(previous_cursor) if previous_cursor is not None else None,
+        "has_more": has_next,
+        "has_next": has_next,
+        "has_previous": has_previous,
         "total": total,
         "filtered_total": len(filtered),
     }

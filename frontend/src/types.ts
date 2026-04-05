@@ -142,7 +142,10 @@ export interface WanEvent {
 export interface PaginatedEventsResponse {
   items: WanEvent[];
   next_cursor: string | null;
+  previous_cursor: string | null;
   has_more: boolean;
+  has_next: boolean;
+  has_previous: boolean;
   total: number;
   filtered_total: number;
 }

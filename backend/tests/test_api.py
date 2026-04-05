@@ -109,7 +109,10 @@ def test_get_events_returns_items(tmp_path: Path):
     assert response.json == {
         "items": [],
         "next_cursor": None,
+        "previous_cursor": None,
         "has_more": False,
+        "has_next": False,
+        "has_previous": False,
         "total": 0,
         "filtered_total": 0,
     }
@@ -138,7 +141,10 @@ def test_events_endpoint_returns_paginated_slice(tmp_path: Path):
     assert response.status_code == 200
     assert response.json["items"] == [{"type": "event-3"}, {"type": "event-2"}]
     assert response.json["has_more"] is True
+    assert response.json["has_next"] is True
+    assert response.json["has_previous"] is False
     assert response.json["next_cursor"] == "2"
+    assert response.json["previous_cursor"] is None
     assert response.json["total"] == 3
 
 
@@ -155,8 +161,37 @@ def test_events_endpoint_returns_next_page_with_cursor(tmp_path: Path):
     assert response.status_code == 200
     assert response.json["items"] == [{"type": "event-1"}]
     assert response.json["has_more"] is False
+    assert response.json["has_next"] is False
+    assert response.json["has_previous"] is True
     assert response.json["next_cursor"] is None
+    assert response.json["previous_cursor"] == "0"
     assert response.json["total"] == 3
+
+
+def test_events_endpoint_returns_previous_page_cursor_for_bidirectional_paging(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
+    client = SanicTestClient(app)
+    app.ctx.event_bus.events = [
+        {"type": "event-1"},
+        {"type": "event-2"},
+        {"type": "event-3"},
+        {"type": "event-4"},
+        {"type": "event-5"},
+    ]
+
+    _, first_response = client.get("/api/events?limit=2")
+    _, second_response = client.get("/api/events?limit=2&cursor=2&direction=next")
+    _, backward_response = client.get("/api/events?limit=2&cursor=0&direction=previous")
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 200
+    assert backward_response.status_code == 200
+    assert first_response.json["items"] == [{"type": "event-5"}, {"type": "event-4"}]
+    assert second_response.json["items"] == [{"type": "event-3"}, {"type": "event-2"}]
+    assert second_response.json["previous_cursor"] == "0"
+    assert second_response.json["has_previous"] is True
+    assert backward_response.json["items"] == first_response.json["items"]
+    assert backward_response.json["has_next"] is True
 
 
 def test_events_endpoint_filters_before_pagination_and_reports_filtered_total(tmp_path: Path):
@@ -235,6 +270,14 @@ def test_events_endpoint_rejects_invalid_pagination_query(tmp_path: Path):
     app = _create_empty_config_app(tmp_path)
 
     request, response = SanicTestClient(app).get("/api/events?limit=0&cursor=nope")
+
+    assert response.status_code == 400
+
+
+def test_events_endpoint_rejects_invalid_pagination_direction(tmp_path: Path):
+    app = _create_empty_config_app(tmp_path)
+
+    request, response = SanicTestClient(app).get("/api/events?direction=sideways")
 
     assert response.status_code == 400
 

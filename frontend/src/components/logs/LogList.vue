@@ -2,9 +2,20 @@
   <section class="log-list log-list--fixed-height" aria-label="Event list">
     <div class="log-list__header">
       <h2>{{ t(resolvedLocale, "logs.list.title") }}</h2>
-      <p class="log-list__summary">
-        {{ t(resolvedLocale, "logs.list.summary", { loaded: events.length, total: eventsFilteredTotal }) }}
-      </p>
+      <div class="log-list__summary-row">
+        <p class="log-list__summary">
+          {{ t(resolvedLocale, "logs.list.summary", { loaded: events.length, total: eventsFilteredTotal }) }}
+        </p>
+        <label class="log-list__limit-control">
+          <span class="log-list__limit-label">{{ t(resolvedLocale, "logs.list.limitLabel") }}</span>
+          <GlassSelect
+            :model-value="cacheLimit"
+            :options="cacheLimitOptions"
+            :label="t(resolvedLocale, 'logs.list.limitLabel')"
+            @update:model-value="handleCacheLimitChange"
+          />
+        </label>
+      </div>
     </div>
 
     <p v-if="filteredEvents.length === 0" class="log-list__empty">
@@ -12,6 +23,9 @@
     </p>
 
     <ul v-else ref="listRef" class="log-list__items" @scroll="onScroll">
+      <li v-if="eventsLoadingPrevious" class="log-list__window-status">
+        {{ t(resolvedLocale, "logs.list.loadingPrevious") }}
+      </li>
       <li v-for="item in annotatedFilteredEvents" :key="item.key">
         <button
           type="button"
@@ -42,7 +56,7 @@
       <p v-if="eventsLoadingMore" class="log-list__footer">
         {{ t(resolvedLocale, "logs.list.loadingMore") }}
       </p>
-      <p v-else-if="!eventsHasMore && filteredEvents.length > 0" class="log-list__footer">
+      <p v-else-if="!eventsHasNext && filteredEvents.length > 0" class="log-list__footer">
         {{ t(resolvedLocale, "logs.list.end") }}
       </p>
     </div>
@@ -53,6 +67,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 
+import GlassSelect from "../ui/GlassSelect.vue";
 import { t } from "../../i18n";
 import { formatLocalTimestamp } from "../../lib/dateTime";
 import { resolveEventMessage } from "../../lib/eventMessage";
@@ -65,17 +80,30 @@ const localeStore = useLocaleStore();
 const { resolvedLocale } = storeToRefs(localeStore);
 
 const logsStore = useLogsStore();
-const { filteredEvents } = storeToRefs(logsStore);
+const { filteredEvents, cacheLimit } = storeToRefs(logsStore);
 const { selectedEventKey } = storeToRefs(logsStore);
-const { selectEvent } = logsStore;
+const { selectEvent, setCacheLimit } = logsStore;
 const emit = defineEmits<{
   (event: "select"): void;
 }>();
 const appStore = useAppStore();
-const { events, eventsFilteredTotal, eventsHasMore, eventsLoadingMore } = storeToRefs(appStore);
+const {
+  events,
+  eventsFilteredTotal,
+  eventsHasNext,
+  eventsHasPrevious,
+  eventsLoadingMore,
+  eventsLoadingPrevious,
+} = storeToRefs(appStore);
 const listRef = ref<HTMLElement | null>(null);
 const loadMoreRef = ref<HTMLElement | null>(null);
 let loadMoreObserver: IntersectionObserver | null = null;
+const prependAnchor = ref<{ scrollHeight: number; scrollTop: number } | null>(null);
+const cacheLimitOptions = [
+  { value: "200", label: "200" },
+  { value: "500", label: "500" },
+  { value: "1000", label: "1000" },
+];
 const annotatedFilteredEvents = computed(() =>
   filteredEvents.value.map((event) => ({
     event,
@@ -88,10 +116,37 @@ const eventTimestampLabel = (event: WanEvent) => formatLocalTimestamp(event.time
 
 function onScroll(event: Event) {
   const element = event.target as HTMLElement;
+  if (element.scrollTop < 96 && eventsHasPrevious.value && !eventsLoadingPrevious.value) {
+    prependAnchor.value = {
+      scrollHeight: element.scrollHeight,
+      scrollTop: element.scrollTop,
+    };
+    void appStore.loadPreviousEvents().then(() => {
+      void nextTick(() => {
+        if (!listRef.value || !prependAnchor.value) {
+          return;
+        }
+
+        const offset = listRef.value.scrollHeight - prependAnchor.value.scrollHeight;
+        listRef.value.scrollTop = prependAnchor.value.scrollTop + offset;
+        prependAnchor.value = null;
+      });
+    });
+  }
+
   const distanceToBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
-  if (distanceToBottom < 96 && eventsHasMore.value && !eventsLoadingMore.value) {
+  if (distanceToBottom < 96 && eventsHasNext.value && !eventsLoadingMore.value) {
     void appStore.loadMoreEvents();
   }
+}
+
+function handleCacheLimitChange(value: string) {
+  if (value !== "200" && value !== "500" && value !== "1000") {
+    return;
+  }
+
+  setCacheLimit(value);
+  void appStore.loadEventsPage(null, appStore.eventFilters);
 }
 
 function handleSelect(event: WanEvent) {
@@ -103,7 +158,12 @@ function syncLoadMoreObserver() {
   loadMoreObserver?.disconnect();
   loadMoreObserver = null;
 
-  if (typeof window === "undefined" || !listRef.value || !loadMoreRef.value) {
+  if (
+    typeof window === "undefined"
+    || typeof IntersectionObserver === "undefined"
+    || !listRef.value
+    || !loadMoreRef.value
+  ) {
     return;
   }
 
@@ -111,7 +171,7 @@ function syncLoadMoreObserver() {
     (entries) => {
       if (
         entries.some((entry) => entry.isIntersecting)
-        && eventsHasMore.value
+        && eventsHasNext.value
         && !eventsLoadingMore.value
         && listRef.value
         && listRef.value.scrollHeight > listRef.value.clientHeight + 48
@@ -138,7 +198,7 @@ onBeforeUnmount(() => {
   loadMoreObserver = null;
 });
 
-watch([annotatedFilteredEvents, eventsHasMore], () => {
+watch([annotatedFilteredEvents, eventsHasNext], () => {
   void nextTick(syncLoadMoreObserver);
 });
 </script>
@@ -165,9 +225,7 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
 }
 
 .log-list__header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  display: grid;
   gap: 12px;
 }
 
@@ -176,13 +234,38 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   font-size: 1.08rem;
 }
 
+.log-list__summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
 .log-list__summary,
 .log-list__empty,
 .log-list__footer,
+.log-list__window-status,
 .log-list__meta,
 .log-list__message {
   margin: 0;
   color: var(--muted);
+}
+
+.log-list__limit-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.log-list__limit-label {
+  color: var(--muted);
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.log-list__limit-control :deep(.glass-select) {
+  min-width: 88px;
 }
 
 .log-list__items {
@@ -261,6 +344,12 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   font-size: 0.84rem;
 }
 
+.log-list__window-status {
+  padding: 4px 0 2px;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
 .log-list__footer-slot {
   min-height: 1.5rem;
   display: flex;
@@ -286,5 +375,11 @@ watch([annotatedFilteredEvents, eventsHasMore], () => {
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
   background-clip: padding-box;
+}
+
+@media (max-width: 720px) {
+  .log-list__limit-control {
+    margin-left: 0;
+  }
 }
 </style>

@@ -30,6 +30,7 @@ export const useLogsStore = defineStore("logs", {
     outcomeFilter: "all" as LogOutcomeFilter,
     typeFilter: "all" as LogTypeFilter,
     sortOrder: "desc" as LogSortOrder,
+    cacheLimit: "500" as "200" | "500" | "1000",
     selectedEventKey: null as string | null,
   }),
   getters: {
@@ -71,6 +72,10 @@ export const useLogsStore = defineStore("logs", {
     setSortOrder(sortOrder: LogSortOrder) {
       this.sortOrder = sortOrder;
     },
+    setCacheLimit(cacheLimit: "200" | "500" | "1000") {
+      this.cacheLimit = cacheLimit;
+      useAppStore().setEventsWindowLimit(Number.parseInt(cacheLimit, 10));
+    },
     selectEvent(event: WanEvent) {
       this.selectedEventKey = getEventKey(event);
     },
@@ -79,6 +84,7 @@ export const useLogsStore = defineStore("logs", {
       this.outcomeFilter = "all";
       this.typeFilter = "all";
       this.sortOrder = "desc";
+      this.cacheLimit = "500";
       this.selectedEventKey = null;
     },
   },

@@ -23,7 +23,10 @@ beforeEach(() => {
   vi.mocked(api.fetchEvents).mockResolvedValue({
     items: [],
     next_cursor: null,
+    previous_cursor: null,
     has_more: false,
+    has_next: false,
+    has_previous: false,
     total: 0,
     filtered_total: 0,
   });
