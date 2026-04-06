@@ -75,3 +75,49 @@ test("preserves textarea newlines while editing and commits cleaned lines on blu
     },
   ]);
 });
+
+test("switches textarea content immediately when draft scope changes", async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+
+  const localeStore = useLocaleStore();
+  localeStore.setLocaleMode("zh-CN");
+
+  const firstChecks = [
+    {
+      type: "ping" as const,
+      enabled: true,
+      targets: ["223.5.5.5"],
+      timeout_seconds: 3,
+    },
+  ];
+
+  const secondChecks = [
+    {
+      type: "ping" as const,
+      enabled: true,
+      targets: ["1.1.1.1", "8.8.8.8"],
+      timeout_seconds: 3,
+    },
+  ];
+
+  const wrapper = mount(ChecksEditor, {
+    props: {
+      modelValue: firstChecks,
+      checkMode: "all",
+      draftScopeKey: "wan-main",
+    },
+    global: {
+      plugins: [pinia],
+    },
+  });
+
+  expect((wrapper.get("textarea").element as HTMLTextAreaElement).value).toBe("223.5.5.5");
+
+  await wrapper.setProps({
+    modelValue: secondChecks,
+    draftScopeKey: "wan-backup",
+  });
+
+  expect((wrapper.get("textarea").element as HTMLTextAreaElement).value).toBe("1.1.1.1\n8.8.8.8");
+});

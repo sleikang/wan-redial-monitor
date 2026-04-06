@@ -157,6 +157,7 @@ import GlassSelect from "../ui/GlassSelect.vue";
 const props = defineProps<{
   modelValue: WanCheckConfig[];
   checkMode: "all" | "any";
+  draftScopeKey?: string | number | null;
 }>();
 
 const emit = defineEmits<{
@@ -347,6 +348,13 @@ watch(
     textDrafts.value = nextDrafts;
   },
   { immediate: true, deep: true },
+);
+
+watch(
+  () => props.draftScopeKey,
+  () => {
+    textDrafts.value = {};
+  },
 );
 </script>
 

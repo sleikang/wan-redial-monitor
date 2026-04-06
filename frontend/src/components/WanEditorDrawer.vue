@@ -270,6 +270,7 @@ const DrawerContent = defineComponent({
               }),
             ]),
             h(ChecksEditor, {
+              draftScopeKey: draft.value?.id ?? null,
               checkMode: draft.value?.check_mode ?? "all",
               modelValue: draft.value?.checks ?? [],
               "onUpdate:modelValue": (checks) => {
